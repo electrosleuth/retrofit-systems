@@ -2,3 +2,11 @@
 	path = firmware/esp/esp-idf
 	url = ../esp-idf.git
 	branch = es/v5.3.1
+[submodule "firmware/es-components/speexdsp/git"]
+	path = firmware/es-components/speexdsp/git
+	url = ../speexdsp.git
+	branch = es/main
+[submodule "firmware/es-components/tinywav/git"]
+	path = firmware/es-components/tinywav/git
+	url = ../tinywav.git
+	branch = es/main
