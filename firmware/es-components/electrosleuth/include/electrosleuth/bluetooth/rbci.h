@@ -1,0 +1,122 @@
+//
+//  rbci.h
+//
+//  Created by Jay Coggin on 12/3/26
+//  SPDX-FileCopyrightText: 2026 Jay Coggin <jay@electrosleuth.com>
+//  SPDX-License-Identifier: MPL-2.0
+//
+
+#pragma once
+
+#include <stdint.h>
+#include <array>
+#include "electrosleuth/platform/radio_id.h"
+
+// RS-1 Bluetooth Control Interface (RBCI)
+// Defines the messages sent between main processor (RP2040) and BT module (ESP32)
+namespace rbci {
+
+enum class Error : uint8_t {
+    none,
+    timeout,
+    insufficient_args_len,
+    invalid_reqrsp_flag,
+    invalid_domain,
+    invalid_method,
+    invalid_args,
+};
+
+enum class Domain : uint8_t {
+    system,
+    connection,
+    media
+};
+
+enum class System_Method : uint8_t {
+    btm_booted,
+    checkin,
+    power_down,
+};
+
+enum class Media_Method : uint8_t {
+    transport_ctl,
+    a2dp_state_change
+};
+
+// An opcode byte is composed of: [ 4 bit domain | 3 bit method | 1 bit request/response ]
+struct Opcode {
+    Domain domain;
+    uint8_t method;
+    bool is_response;
+
+    Opcode(uint8_t opcode) {
+        domain = static_cast<Domain>((opcode >> 4) & 0x0F);
+        method = (opcode >> 1) & 0x07;
+        is_response = (opcode & 0x01) != 0;
+    }
+
+    Opcode(Domain domain, uint8_t method, bool is_response)
+        : domain(domain), method(method), is_response(is_response) {}
+
+    uint8_t encode() const {
+        return (((static_cast<uint8_t>(domain) & 0x0F) << 4) | ((method & 0x07) << 1) | (is_response ? 1 : 0));
+    }
+};
+
+namespace system {
+
+    struct Checkin_Req_Args {
+        uint8_t host_version_major;
+        uint8_t host_version_minor;
+        uint16_t host_version_patch;
+        char bt_name[48];
+    } __attribute__((packed));
+
+    struct Checkin_Rsp_Args {
+        uint8_t btm_version_major;
+        uint8_t btm_version_minor;
+        uint16_t btm_version_patch;
+    } __attribute__((packed));
+
+    struct Power_Down_Req_Args {
+        uint8_t reserved;
+    } __attribute__((packed));
+}
+
+namespace media {
+
+    enum class Transport_Ctl : uint8_t {
+        reserved,
+        play,
+        pause,
+        next_track,
+        previous_track
+    };
+
+    struct Transport_Ctl_Req_Args {
+        Transport_Ctl action;
+        uint8_t arg;
+    } __attribute__((packed));
+
+    enum class Transport_State : uint8_t {
+        unknown,
+        playing,
+        paused,
+        fastForwarding,
+        rewinding
+    };
+
+    struct A2DP_State_Change_Notification_Args {
+        bool connected;
+        Transport_State transport;
+        uint8_t connected_dev_addr[6];
+        uint16_t artist_str_len;
+        uint16_t album_str_len;
+        uint16_t track_str_len;
+        // followed by artist, album, and track strings of the specified lengths
+        char strings[1];
+
+    } __attribute__((packed));
+}
+
+}
