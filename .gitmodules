@@ -25,9 +25,6 @@
 [submodule "firmware/pico/FreeRTOS-Kernel"]
 	path = firmware/pico/FreeRTOS-Kernel
 	url = https://github.com/FreeRTOS/FreeRTOS-Kernel.git
-[submodule "firmware/pico/lcdgfx"]
-	path = firmware/pico/lcdgfx
-	url = https://github.com/gaby64/lcdgfx.git
 [submodule "firmware/pico/openocd"]
 	path = firmware/pico/openocd
 	url = ../openocd.git
