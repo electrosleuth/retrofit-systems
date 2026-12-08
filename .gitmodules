@@ -10,3 +10,31 @@
 	path = firmware/es-components/tinywav/git
 	url = ../tinywav.git
 	branch = es/main
+[submodule "firmware/es-components/nlohmann-json/git"]
+	path = firmware/es-components/nlohmann-json/git
+	url = https://github.com/nlohmann/json.git
+[submodule "firmware/es-components/fmt/git"]
+	path = firmware/es-components/fmt/git
+	url = https://github.com/fmtlib/fmt.git
+[submodule "firmware/es-components/emio/git"]
+	path = firmware/es-components/emio/git
+	url = https://github.com/Viatorus/emio.git
+[submodule "firmware/es-components/magic_enum/git"]
+	path = firmware/es-components/magic_enum/git
+	url = https://github.com/Neargye/magic_enum.git
+[submodule "firmware/es-components/webrtc-aecm/git"]
+	path = firmware/es-components/webrtc-aecm/git
+	url = https://github.com/cpuimage/WebRTC_AECM.git
+[submodule "firmware/pico/pico-sdk"]
+	path = firmware/pico/pico-sdk
+	url = https://github.com/raspberrypi/pico-sdk.git
+[submodule "firmware/pico/FreeRTOS-Kernel"]
+	path = firmware/pico/FreeRTOS-Kernel
+	url = https://github.com/FreeRTOS/FreeRTOS-Kernel.git
+[submodule "firmware/pico/lcdgfx"]
+	path = firmware/pico/lcdgfx
+	url = https://github.com/gaby64/lcdgfx.git
+[submodule "firmware/pico/openocd"]
+	path = firmware/pico/openocd
+	url = ../openocd.git
+	branch = es/picoprobe
