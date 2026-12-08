@@ -1,0 +1,9 @@
+# rsbt_app Partition Table
+# Name,   Type, SubType,  Offset,   Size,  Flags
+otadata,  data, ota,      0xC000,   8K,
+phy_init, data, phy,      ,         4K,
+coredump, data, coredump, 0x10000,  128K,  encrypted
+nvs,      data, nvs,      ,         128K,
+files,    data, fat,      ,         528K,
+ota_0,    app,  ota_0,    ,         3500K,
+ota_1,    app,  ota_1,    ,         3500K,

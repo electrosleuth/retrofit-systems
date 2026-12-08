@@ -1,0 +1,12 @@
+{
+  "fw_proj_name": "RS-1",
+  "product_id": 208,
+  "hw_variant": "Z",
+  "hw_revision": "F",
+  "cm_id": "J",
+  "week": 1,
+  "year": 26,
+  "sequence": 1,
+  "serial_device": "/dev/ttyUSB0",
+  "assets_folder": "/path/to/firmware-release"
+}

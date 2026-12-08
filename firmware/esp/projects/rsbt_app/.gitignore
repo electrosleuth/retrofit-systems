@@ -1,0 +1,8 @@
+build/
+managed_components/
+dependencies.lock
+sdkconfig.old
+
+# Machine-specific production state
+scripts/production/session.json
+scripts/production/serial_database.json

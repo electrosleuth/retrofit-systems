@@ -1,0 +1,398 @@
+//
+//  Created by Jay Coggin on 3/20/23.
+//  SPDX-FileCopyrightText: 2023 Jay Coggin <jay@electrosleuth.com>
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
+#include "MediaApp.h"
+#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/bluetooth/A2DPApp.h"
+#include "electrosleuth/platform/GPIO.h"
+#include "electrosleuth/platform/Settings.h"
+#include "sause/Server.h"
+#include "main.h"
+
+using namespace std;
+using namespace es;
+
+namespace es {
+
+#define LOGTAG "RS1MED"
+
+#define NVS_KEY_HIJACK_SHARED_SRC        "hijakshsrc"
+
+RSBTMediaApp::RSBTMediaApp(Config const& conf)
+    : mConfig(conf)
+{
+    media::init({
+        .defaultSource = media::Source::none,
+        .onStateChange = [this](media::State const& state) {
+            handleMediaStateChange(state);
+            if (mStateChangeCb) {
+                mStateChangeCb(state);
+            }
+        },
+        .forceToneGenerationOnStart = false
+    });
+
+    mOESource = make_unique<OESource>(OESource::Config({
+
+    }));
+
+    mCurrState.currentSource = media::currentForegroundSource();
+
+    // initialize caches of settings
+    mEnableUISounds = std::get<bool>(*settings::getSettingValue("med.uisnden"));
+
+    mNVS = make_unique<PersistentStore>("sqdmedia");
+    auto hijackSharedSourcePair = mNVS->get<bool>(NVS_KEY_HIJACK_SHARED_SRC);
+
+    // recall whether squid or the oe source was active last time the shared source was active. Default to hijacking on first boot
+    mHijackSharedSource = hijackSharedSourcePair.first != ESP_OK ? true : hijackSharedSourcePair.second;
+}
+
+void RSBTMediaApp::setRadioProperties(RadioProperties const* radioProps)
+{
+    if (radioProps) {
+        mRadioProps = *radioProps;
+        mOESource->setInputIsMono(mRadioProps.audio_tap_is_mono_left);
+
+        // if the shared source (eg. AM) has been permanently disabled for audio fidelity reasons,
+        // we don't need to share the source with Bluetooth, Bluetooth _always_ hijacks the shared source
+        if (mRadioProps.shared_source_disabled) {
+            mHijackSharedSource = true;
+        }
+    }
+}
+
+void RSBTMediaApp::runLateInit(State_Change_Callback cb)
+{
+    mStateChangeCb = cb;
+
+    using ScrubDirection = media::ScrubDirection;
+    mScrubExpectTimer = make_unique<Timer>(0.7f, false, [this]{
+        if ((mA2DPScrubDir == ScrubDirection::forward && mCurrState.a2dp->transport != a2dp::State::Transport::fastForwarding) ||
+            (mA2DPScrubDir == ScrubDirection::backward && mCurrState.a2dp->transport != a2dp::State::Transport::rewinding)) {
+                CRTLogWarn("Continuous scrubbing not implemented by current now-playing app");
+
+                // in case of any funny business, still send an end-scrub command
+                if (mA2DPScrubDir == ScrubDirection::forward) {
+                    media::execute(media::cmd::FastForwardEnd());
+                } else {
+                    media::execute(media::cmd::RewindEnd());
+                }
+                mA2DPScrubDir = ScrubDirection::none;
+        }
+    });
+
+    settings::addListener([this](const char* k, settings::SettingsValue value) {
+        string key = string(k);
+        if (key == "med.uisnden") {
+            mEnableUISounds = std::get<bool>(value);
+            CRTLogInfo("UI Sounds {}", mEnableUISounds ? "ENABLED" : "DISABLED");
+        }
+    });
+
+    a2dp::start({
+        .eraseSavedDevices = false,
+        .autoReconnect = true,
+        .dBLevelAtVol1 = -40,
+        .tapInputToWAV = false
+    });
+    media::registerEndpoint(a2dp::getMediaEndpoint());
+
+    media::registerEndpoint(mOESource->getMediaEndpoint());
+
+    media::start();
+}
+
+void RSBTMediaApp::onRadioStateChange(RadioState const& rs)
+{
+    bool sharedSourceToggled = false;
+
+    // only react to button presses when the radio is set to the shared source
+    if (rs.source == RadioSource::shared) {
+
+        // always react to the shared source toggle button when the shared source is selected
+        if (rs.btn_sharedSrcToggle && !mPrevState.btn_sharedSrcToggle) {
+            onSharedSourceTogglePress();
+            sharedSourceToggled = true;
+        }
+
+        // only react to other buttons when we're hijacking the shared source
+        else if (mHijackSharedSource) {
+
+            // handle new button presses
+            if (rs.btn_playPause && !mPrevState.btn_playPause) {
+                onPlayPauseButtonPress();
+            }
+            if (rs.btn_prev && !mPrevState.btn_prev) {
+                onPrevButtonPress();
+            }
+            if (rs.btn_next && !mPrevState.btn_next) {
+                onNextButtonPress();
+            }
+            if (rs.btn_rwd && !mPrevState.btn_rwd) {
+                onRwdButtonPress();
+            }
+            if (rs.btn_ff && !mPrevState.btn_ff) {
+                onFfButtonPress();
+            }
+        }
+    }
+
+    using Source = media::Source;
+
+    // if the source changed, select the new source
+    Source src;
+    switch (rs.source) {
+
+        case RadioSource::none:
+            src = Source::none;
+            break;
+        // in some cases where I2C sniffing is used to determine source, we may not know the source yet,
+        // so we don't change the source
+        case RadioSource::unknown:
+            src = Source::unknown;
+            break;
+        case RadioSource::shared:
+            src = mHijackSharedSource ? Source::a2dp : Source::oe;
+            break;
+        case RadioSource::notShared:
+        case RadioSource::fm:
+        case RadioSource::wb:
+        case RadioSource::tape:
+        case RadioSource::cd:
+            src = media::Source::oe;
+            break;
+        default:
+            assert(0);
+    }
+
+    // changing sources
+    if (src != Source::unknown && mCurrState.currentSource != src) {
+
+        selectSource(src);
+
+        // if we toggled the shared source, mute the output, delay and trigger the appropriate UI sound to announce the new source
+        if (sharedSourceToggled) {
+
+            muteCodecWithDelayedUnmute(mRadioProps.sharedSrcToggleMuteTimeMs);
+
+            if (mEnableUISounds) {
+                ui_sound_id_t oe_snd = UISOUND_SOURCE_AM;
+                switch (mRadioProps.sharedSource) {
+                    case SHARED_SOURCE_AM: oe_snd = UISOUND_SOURCE_AM; break;
+                    case SHARED_SOURCE_FM: oe_snd = UISOUND_SOURCE_FM; break;
+                    case SHARED_SOURCE_WB: oe_snd = UISOUND_SOURCE_WB; break;
+                    default: break;
+                }
+                ui_sound_id_t nextSrcAnnounceSound = src == Source::a2dp ? UISOUND_SOURCE_BT : oe_snd;
+
+                float srcAnnounceDelay_secs = (float)mRadioProps.preSrcAnnounceDelayMs / 1000.f;
+
+                mSrcAnnounceDelayTimer = nullptr;
+                mSrcAnnounceDelayTimer = make_unique<Timer>(srcAnnounceDelay_secs, false, [this, nextSrcAnnounceSound]() {
+                    uisound_trigger(nextSrcAnnounceSound, -3);
+                });
+                mSrcAnnounceDelayTimer->start();
+            }
+        }
+    }
+    mCurrState.currentSource = src;
+
+    mPrevState = rs;
+}
+
+void RSBTMediaApp::handleMediaStateChange(media::State const& state)
+{
+    using Transport = a2dp::State::Transport;
+    using ScrubDirection = media::ScrubDirection;
+
+    if (state.a2dp) {
+
+        // if our transport state changes from scrubbing to not, update our scrub dir to reflect
+        if ((state.a2dp->transport == Transport::playing || state.a2dp->transport == Transport::paused) &&
+            mCurrState.a2dp && (mCurrState.a2dp->transport == Transport::fastForwarding || mCurrState.a2dp->transport == Transport::rewinding)) {
+                mA2DPScrubDir = ScrubDirection::none;
+        }
+        // if A2DP connects, trigger the BT connected ui sound
+        if (mEnableUISounds && state.currentSource == media::Source::a2dp && state.a2dp->connected &&
+            (!mCurrState.a2dp || !mCurrState.a2dp->connected)) {
+            uisound_trigger(UISOUND_BT_CONNECTED, -6);
+        }
+        // if it disconnects, trigger the BT disconnected ui sound
+        if (mEnableUISounds && state.currentSource == media::Source::a2dp && mCurrState.a2dp &&
+            mCurrState.a2dp->connected && !state.a2dp->connected) {
+            uisound_trigger(UISOUND_BT_DISCONNECTED, -6);
+        }
+    }
+    mCurrState = state;
+}
+
+void RSBTMediaApp::startUnmuteTimer(uint16_t period_ms)
+{
+    float period_secs = (float)period_ms / 1000.f;
+    if (!mUnmuteTimer) {
+        mUnmuteTimer = make_unique<Timer>(period_secs, false, [this]() {
+            CRTLogDebug("UNMUTING codec output");
+            sause::server::setOutputMute(false);
+        });
+        mUnmuteTimer->start();
+    } else {
+        mUnmuteTimer->setPeriodAndRestart(period_secs);
+    }
+}
+
+void RSBTMediaApp::muteCodecWithDelayedUnmute(uint16_t delay_ms)
+{
+    // do nothing for a zero delay
+    if (delay_ms > 0) {
+        CRTLogDebug("MUTING codec output for {} ms", delay_ms);
+        sause::server::setOutputMute(true);
+        startUnmuteTimer(delay_ms);
+    }
+}
+
+void RSBTMediaApp::issuePlayCommand()
+{
+    CRTLogDebug("Issuing A2DP transport command: PLAY");
+    media::execute(media::Command(media::cmd::Play()));
+    mPendingA2DPPlaying = 1;
+}
+
+void RSBTMediaApp::onPlayPauseButtonPress()
+{
+    if (mCurrState.a2dp->transport == a2dp::State::Transport::playing || mPendingA2DPPlaying == 1) {
+        CRTLogDebug("Issuing A2DP transport command: PAUSE");
+        media::execute(media::Command(media::cmd::Pause()));
+        mPendingA2DPPlaying = 0;
+        muteCodecWithDelayedUnmute(mRadioProps.playPauseMuteTimeMs);
+    } else {
+        if (!mRadioProps.prePlayCmdDelayMs) {
+            issuePlayCommand();
+            if (!mPlayPauseExpectTimer) {
+                mPlayPauseExpectTimer = make_unique<Timer>(1.f, false, [this]() {
+                    mPendingA2DPPlaying = -1;
+                });
+            }
+            mPlayPauseExpectTimer->start();
+        } else {
+            if (!mPlayDelayTimer) {
+                mPlayDelayTimer = make_unique<Timer>((uint32_t)(mRadioProps.prePlayCmdDelayMs), false, [this]() {
+                    issuePlayCommand();
+                    if (!mPlayPauseExpectTimer) {
+                        mPlayPauseExpectTimer = make_unique<Timer>(1.f, false, [this]() {
+                            mPendingA2DPPlaying = -1;
+                        });
+                    }
+                    mPlayPauseExpectTimer->start();
+                });
+            }
+            mPlayDelayTimer->start();
+        }
+        muteCodecWithDelayedUnmute(mRadioProps.playPauseMuteTimeMs);
+    }
+}
+void RSBTMediaApp::onPrevButtonPress()
+{
+    if (!mRadioProps.prePrevCmdDelayMs) {
+        CRTLogDebug("Issuing A2DP transport command: PREVIOUS");
+        media::execute(media::cmd::Previous());
+    }
+    else {
+        if (!mPrevDelayTimer) {
+            mPrevDelayTimer = make_unique<Timer>((uint32_t)mRadioProps.prePrevCmdDelayMs, false, [this]() {
+                CRTLogDebug("Issuing A2DP transport command: PREVIOUS");
+                media::execute(media::cmd::Previous());
+            });
+        }
+        mPrevDelayTimer->start();
+    }
+    muteCodecWithDelayedUnmute(mRadioProps.prevNextMuteTimeMs);
+}
+void RSBTMediaApp::onNextButtonPress()
+{
+    if (!mRadioProps.preNextCmdDelayMs) {
+        CRTLogDebug("Issuing A2DP transport command: NEXT");
+        media::execute(media::cmd::Next());
+    }
+    else {
+        if (!mNextDelayTimer) {
+            mNextDelayTimer = make_unique<Timer>((uint32_t)mRadioProps.preNextCmdDelayMs, false, [this]() {
+                CRTLogDebug("Issuing A2DP transport command: NEXT");
+                media::execute(media::cmd::Next());
+            });
+        }
+        mNextDelayTimer->start();
+    }
+    muteCodecWithDelayedUnmute(mRadioProps.prevNextMuteTimeMs);
+}
+void RSBTMediaApp::onRwdButtonPress()
+{
+    using ScrubDirection = media::ScrubDirection;
+    switch (mA2DPScrubDir) {
+        case ScrubDirection::none:
+            media::execute(media::cmd::RewindBegin());
+            mA2DPScrubDir = ScrubDirection::backward;
+            break;
+        case ScrubDirection::backward:
+            media::execute(media::cmd::RewindEnd());
+            mA2DPScrubDir = ScrubDirection::none;
+            break;
+        case ScrubDirection::forward:
+            media::execute(media::cmd::FastForwardEnd());
+            media::execute(media::cmd::RewindBegin());
+            mA2DPScrubDir = ScrubDirection::backward;
+            break;
+        default:
+            break;
+    }
+    if (mA2DPScrubDir != ScrubDirection::none && mScrubExpectTimer) {
+        mScrubExpectTimer->start();
+    }
+}
+void RSBTMediaApp::onFfButtonPress()
+{
+    using ScrubDirection = media::ScrubDirection;
+    switch (mA2DPScrubDir) {
+        case ScrubDirection::none:
+            media::execute(media::cmd::FastForwardBegin());
+            mA2DPScrubDir = ScrubDirection::forward;
+            break;
+        case ScrubDirection::forward:
+            media::execute(media::cmd::FastForwardEnd());
+            mA2DPScrubDir = ScrubDirection::none;
+            break;
+        case ScrubDirection::backward:
+            media::execute(media::cmd::RewindEnd());
+            media::execute(media::cmd::FastForwardBegin());
+            mA2DPScrubDir = ScrubDirection::forward;
+            break;
+        default:
+            break;
+    }
+    if (mA2DPScrubDir != ScrubDirection::none && mScrubExpectTimer) {
+        mScrubExpectTimer->start();
+    }
+}
+void RSBTMediaApp::onSharedSourceTogglePress()
+{
+    if (mRadioProps.shared_source_disabled) {
+        CRTLogWarn("Shared source toggle pressed, but shared source is disabled");
+        return;
+    }
+
+    // toggle OE shared source vs. squid source when the toggle button is pressed, enacted below
+    mHijackSharedSource = !mHijackSharedSource;
+
+    // update whether we hijack the shared source in NVS for next boot
+    mNVS->set(NVS_KEY_HIJACK_SHARED_SRC, mHijackSharedSource);
+}
+
+void RSBTMediaApp::selectSource(es::media::Source source)
+{
+    media::selectSource(source);
+}
+
+}   // namespace rsbt

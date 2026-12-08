@@ -1,0 +1,177 @@
+//
+//  rbci_handler.h
+//
+//  Created by Jay Coggin on 12/5/26
+//  SPDX-FileCopyrightText: 2026 Jay Coggin <jay@electrosleuth.com>
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
+#pragma once
+
+#include "main.h"
+#include "electrosleuth/media/Endpoint.h"
+#include "electrosleuth/media/MediaCenter.h"
+#include "electrosleuth/platform/Platform.h"
+
+namespace rbci {
+
+class Request_Handler 
+{
+public:
+
+    static constexpr const char* LOGTAG = "RBCI";
+
+    void init(App_Context* ctx) {
+        _ctx = ctx;
+    }
+
+    uint16_t handle_message(uint8_t const* payload, uint16_t payload_len, uint8_t* rsp_buffer, uint16_t rsp_buffer_len) {
+        Opcode opcode(payload[0]);
+        uint8_t const* args_start = payload + 1;
+        uint16_t args_len = payload_len - 1;
+
+        assert(rsp_buffer != nullptr);
+        assert(rsp_buffer_len >= 2); // at least two bytes for the opcode and error code
+
+        if (opcode.is_response) {
+            CRTLogInfo("Received response message, but this handler only processes requests");
+            return error_result(Error::invalid_reqrsp_flag);
+        }
+
+        // modify opcode for response and place at start of response buffer
+        opcode.is_response = true;
+        rsp_buffer[0] = opcode.encode();
+
+        // save the pointer and size of the response buffer, sub-handler functions will copy into this buffer on return
+        // using the success_result function
+        _rsp_args_buffer = rsp_buffer + 1;           // skip the first byte, where the response opcode is stored
+        _rsp_args_buffer_len = rsp_buffer_len - 1;
+
+        switch (opcode.domain) {
+            case Domain::media:
+                return handle_rbci_media_request(static_cast<rbci::Media_Method>(opcode.method), args_start, args_len);
+            case Domain::system:
+                return handle_rbci_system_request(static_cast<rbci::System_Method>(opcode.method), args_start, args_len);
+            default:
+                CRTLogWarn("Unhandled RBCI domain: {}", static_cast<int>(opcode.domain));
+                return error_result(Error::invalid_domain);
+        }
+    }
+
+private:
+
+    uint16_t error_result(Error error)
+    {
+        // first byte after opcode in a response is the error code
+        _rsp_args_buffer[0] = static_cast<uint8_t>(error);
+        return 2;
+    }
+
+    uint16_t success_result(uint8_t const* rsp_args, uint16_t rsp_args_len)
+    {
+        assert(rsp_args_len <= _rsp_args_buffer_len - 1);
+
+        // first byte after opcode in a response is the error code
+        _rsp_args_buffer[0] = static_cast<uint8_t>(Error::none);
+
+        // copy into our response args buffer
+        if (rsp_args) {
+            std::copy(rsp_args, rsp_args + rsp_args_len, _rsp_args_buffer + 1);
+        }
+
+        return 2 + rsp_args_len; // 2 bytes for the opcode and error code, plus the length of the response args
+    }
+
+    void handle_rbci_transport_ctl_request(rbci::media::Transport_Ctl_Req_Args const* args) {
+        switch (args->action) {
+            case rbci::media::Transport_Ctl::play:
+                CRTLogInfo("PLAY cmd received");
+                es::media::execute(es::media::Command(es::media::cmd::Play()));
+                break;
+            case rbci::media::Transport_Ctl::pause:
+                CRTLogInfo("PAUSE cmd received");
+                es::media::execute(es::media::Command(es::media::cmd::Pause()));
+                break;
+            case rbci::media::Transport_Ctl::next_track:
+                CRTLogInfo("NEXT TRACK cmd received");
+                es::media::execute(es::media::Command(es::media::cmd::Next()));
+                break;
+            case rbci::media::Transport_Ctl::previous_track:
+                CRTLogInfo("PREVIOUS TRACK cmd received");
+                es::media::execute(es::media::Command(es::media::cmd::Previous()));
+                break;
+            default:
+                CRTLogWarn("Unhandled transport control action: {}", static_cast<int>(args->action));
+                break;
+        }
+    }
+
+    uint16_t handle_rbci_media_request(rbci::Media_Method method, uint8_t const* data, uint16_t len) {
+        switch (method) {
+            case rbci::Media_Method::transport_ctl: {
+                if (len >= sizeof(rbci::media::Transport_Ctl_Req_Args)) {
+                    auto* args = reinterpret_cast<const rbci::media::Transport_Ctl_Req_Args*>(data);
+                    handle_rbci_transport_ctl_request(args);
+                }
+                return success_result(nullptr, 0);
+            }
+            default:
+                CRTLogWarn("Unhandled media method: {}", static_cast<int>(method));
+                return error_result(Error::invalid_method);
+        }
+    }
+
+    uint16_t handle_rbci_system_request(rbci::System_Method method, uint8_t const* data, uint16_t len) {
+        switch (method) {
+            case rbci::System_Method::checkin: {
+                if (len < sizeof(rbci::system::Checkin_Req_Args)) {
+                    return error_result(Error::insufficient_args_len);
+                }
+                auto* args = reinterpret_cast<const rbci::system::Checkin_Req_Args*>(data);
+                CRTLogInfo("Host processor checked in. Version = {}.{}.{}. BT name = {}",
+                    args->host_version_major, args->host_version_minor, args->host_version_patch, args->bt_name);
+                
+                // save the BT name to NVS. It will be used at next startup
+                _ctx->nvs->set(NVS_KEY_BT_NAME, std::string(args->bt_name));
+
+                rbci::system::Checkin_Rsp_Args rsp_args = {
+                    .btm_version_major = 0,
+                    .btm_version_minor = 61,
+                    .btm_version_patch = 48,
+                };
+                return success_result(reinterpret_cast<uint8_t*>(&rsp_args), sizeof(rsp_args));
+            }
+            case rbci::System_Method::power_down: {
+                if (len < sizeof(rbci::system::Power_Down_Req_Args)) {
+                    return error_result(Error::insufficient_args_len);
+                }
+                CRTLogInfo("Power down request received from host processor");
+
+                // stop all media sources
+                es::media::stop();
+
+                // disconnect BT classic profiles and don't allow ourselves to be connectable
+                es::platform::setBluetoothDiscoverable(false);
+                es::a2dp::execute(es::media::Command(es::media::cmd::Disconnect()));
+
+                // stop rendering audio alltogether
+                sause::server::stop();
+
+                CRTLogInfo("Power down preparation complete");
+
+                break;
+            }
+            default:
+                CRTLogWarn("Unhandled system method: {}", static_cast<int>(method));
+                return error_result(Error::invalid_method);
+        }
+        return success_result(nullptr, 0);
+    }
+
+    uint8_t* _rsp_args_buffer = nullptr;
+    uint16_t _rsp_args_buffer_len = 0;
+
+    App_Context* _ctx = nullptr;
+};
+
+}   // namespace rbci
