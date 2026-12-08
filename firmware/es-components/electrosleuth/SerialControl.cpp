@@ -26,8 +26,7 @@ namespace es {
 
 static constexpr auto kConsoleUart = static_cast<uart_port_t>(CONFIG_ESP_CONSOLE_UART_NUM);
 
-// 635166546A576E5A7234743777217A25
-static constexpr uint8_t kAES128Key[] = {0x63, 0x51, 0x66, 0x54, 0x6A, 0x57, 0x6E, 0x5A, 0x72, 0x34, 0x74, 0x37, 0x77, 0x21, 0x7A, 0x25};
+static constexpr uint8_t kAES128Key[] = {0xd5, 0xb1, 0xb1, 0x3b, 0xec, 0x04, 0x2a, 0x0b, 0x00, 0x9b, 0xb4, 0x85, 0x9e, 0xa1, 0x03, 0x97};
 
 SerialConntrolServer::SerialConntrolServer()
 {
@@ -189,6 +188,8 @@ nlohmann::json SerialConntrolServer::handleRxMessage(nlohmann::json const& msg)
             uint8_t iv[16];
 	        memset( iv, 0, sizeof( iv ) );
             esp_aes_context ctx;
+            ctx.key_bytes = sizeof(kAES128Key);
+            memcpy(ctx.key, kAES128Key, sizeof(kAES128Key));
             esp_aes_crypt_cbc(&ctx, ESP_AES_DECRYPT, buf.size(), iv, buf.data(), decrypted.data());
 
             auto espErr = esp_ota_write(mOTAHandle, (void const*)decrypted.data(), decrypted.size());
