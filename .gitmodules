@@ -1,0 +1,4 @@
+[submodule "firmware/esp/esp-idf"]
+	path = firmware/esp/esp-idf
+	url = ../esp-idf.git
+	branch = es/v5.3.1
