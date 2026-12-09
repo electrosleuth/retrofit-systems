@@ -1,9 +1,10 @@
+#!/usr/bin/env python3
 
 import json
 import argparse
 import os
 
-# Example: python scripts/make-crbin.py --input build/BA30.bin --compat cr-ba30 --version 2.0.2
+# Example: ./scripts/make-rp-only-rsbin.py --input projects/SquidCopro/build/SquidCopro.bin --compat cr-a208 --version 0.0.5 --output projects/SquidCopro/build/SquidCopro.crbin
 
 if __name__ == "__main__":
 
@@ -25,20 +26,42 @@ if __name__ == "__main__":
     encryptedBinFilePath = f'{dirName}/{filename}.binenc'
     crBinFilePath = os.path.abspath(args.output)
 
-    aesCmd = f'openssl enc -aes-128-cbc -K 64af72cc02be35c854e4649c3305f340 -iv 0 -in {args.input} -out {encryptedBinFilePath}'
-    os.system(aesCmd)
+    binFile = open(args.input, 'rb')
+
+    # get the length of the file
+    binFile.seek(0, os.SEEK_END)
+    binFileSize = binFile.tell()
+    binFile.seek(0)
+
+    # calculate the CRC of the binary according to IEEE802.3 CRC-32 standard
+    crc = 0xFFFFFFFF
+    for byte in binFile.read():
+        crc ^= byte
+        for _ in range(8):
+            if crc & 1:
+                crc = (crc >> 1) ^ 0xEDB88320
+            else:
+                crc >>= 1
+    crc = crc ^ 0xFFFFFFFF
 
     header = {
         "compat": args.compat,
-        "version": args.version
+        "version": args.version,
+        "bins": {
+            "copro": {
+                "offset": 0,
+                "len": binFileSize,
+                "crc": crc,
+            },
+        }
     }
     headerStr = json.dumps(header, separators=(',', ':'))
 
-    encBinFile = open(encryptedBinFilePath, 'rb')
     crBinFile = open(crBinFilePath, "wb")
     crBinFile.write(bytes(headerStr, 'utf-8'))
     crBinFile.write(b'\x00')
-    crBinFile.write(encBinFile.read())
+    binFile.seek(0)
+    crBinFile.write(binFile.read())
 
     crBinFile.close()
 
