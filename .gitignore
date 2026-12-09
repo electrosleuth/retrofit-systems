@@ -80,6 +80,7 @@ sdkconfig.old
 *.lck
 *.bak
 **/.history/
+fp-info-cache
 
 3p-code/
 *dependencies.lock
