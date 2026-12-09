@@ -29,3 +29,7 @@
 	path = firmware/pico/openocd
 	url = ../openocd.git
 	branch = es/picoprobe
+[submodule "firmware/pico/projects/rs1_app/rp2040-serial-bootloader"]
+	path = firmware/pico/projects/rs1_app/rp2040-serial-bootloader
+	url = ../rp2040-serial-bootloader.git
+	branch = es/rs1
