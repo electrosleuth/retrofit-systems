@@ -20,18 +20,30 @@ source, notices, and third-party exclusions.
 
 ## Software Setup
 
-All designs are done in KiCad PCB software, v8.0.5. KiCad is cross-platform, but we've mostly used it from MacOS. Setup for Linux would probably be very similar:
+All designs are done in KiCad PCB software. The designs were originally created
+with KiCad 8 and can be opened with current stable KiCad releases, including
+KiCad 10. KiCad is cross-platform, but we've mostly used it from macOS.
 
-1. Download [KiCad 8.0.5](https://downloads.kicad.org/kicad/macos/explore/stable) and install normally
+1. Install a current stable [KiCad](https://www.kicad.org/download/) release.
 1. Launch KiCad
-1. In the top bar, select "Preferences" -> "Configure Paths"
+1. In the top bar, select **Preferences** -> **Configure Paths**. In some
+   versions or editor windows, this is labelled **Environment Variables**.
 1. Click the "+" button to add a new path
 1. Set the fields to:
     * **Name**: `ES_KICAD_LIB`
     * **Path**: `path/to/hardware/kicad-lib`
 
-    Set **Path** to the absolute path to the `kicad-lib` folder on your machine
+    Set **Path** to the absolute path to the `kicad-lib` folder on your machine,
+    not the `es-parts.pretty` subdirectory. On Linux, for example, it may look
+    like `/path/to/retrofit-systems/hardware/kicad-lib/`.
 1. Click OK
+1. Open the project's PCB editor and verify the same `ES_KICAD_LIB` path in
+   **Preferences** -> **Configure Paths** or **Environment Variables**. If it
+   is not present there, add it again using the same name and path.
+
+The schematic and PCB editors both need the variable. The schematic resolves
+library assets, while footprints reference 3D models using paths such as
+`${ES_KICAD_LIB}/external/...`.
 
 That's it for one-time setup. Now open a project's `.kicad_pro` file to open it up in KiCad.
 
