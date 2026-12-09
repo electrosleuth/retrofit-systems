@@ -39,7 +39,7 @@ public:
         // mQueue = xQueueCreate(4, sizeof(cns::Command));
         // xTaskCreate([](void* arg) {
             // ((Console*)arg)->runInputLoop();
-        // }, "CM5908-Console", 3072, this, configMAX_PRIORITIES - 8, NULL);
+        // }, "Console", 3072, this, configMAX_PRIORITIES - 8, NULL);
         // runInputLoop();
     }
 

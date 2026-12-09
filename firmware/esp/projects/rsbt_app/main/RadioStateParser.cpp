@@ -273,67 +273,6 @@ public:
     }
 };
 
-class RSP_BMW_CM5907 : public RadioStateParser
-{
-public:
-    virtual RadioState parseStateVector(uint8_t* svData, uint16_t len)
-    {
-        crsv_bmw_cm5907_t* sv = (crsv_bmw_cm5907_t*)svData;
-        RadioState state;
-        state.source = sv->shsrc_selected ? RadioSource::shared : RadioSource::notShared;
-
-        // parse button bitfield by mapping physical button in bitfield to logical button
-        state.btn_sharedSrcToggle = sv->btn_bitfield & crsv_bmw_cm5907_t::BTNMASK_NUM_5;
-        state.btn_playPause = sv->btn_bitfield & crsv_bmw_cm5907_t::BTNMASK_NUM_4;
-        state.btn_prev = sv->btn_bitfield & crsv_bmw_cm5907_t::BTNMASK_TUNE_LEFT;
-        state.btn_next = sv->btn_bitfield & crsv_bmw_cm5907_t::BTNMASK_TUNE_RIGHT;
-        state.btn_rwd = false;
-        state.btn_ff = false;
-        state.btn_conn = false;
-
-        return state;
-    }
-};
-
-class RSP_BMW_CM5908 : public RadioStateParser
-{
-public:
-
-    RSP_BMW_CM5908(bool am_disabled = false)
-        : _am_disabled(am_disabled)
-    {
-    }
-
-    virtual RadioProperties getProperties()
-    {
-        RadioProperties props;
-        props.prePlayCmdDelayMs = 450;
-        props.prePrevCmdDelayMs = 450;
-        props.preNextCmdDelayMs = 450;
-        props.preSrcAnnounceDelayMs = 800;
-        props.shared_source_disabled = _am_disabled;
-        return props;
-    }
-
-    virtual RadioState parseStateVector(uint8_t* svData, uint16_t len)
-    {
-        crsv_bmw_cm5908_t* sv = (crsv_bmw_cm5908_t*)svData;
-        RadioState state;
-        state.source = sv->shsrc_selected ? RadioSource::shared : RadioSource::notShared;
-
-        // parse button bitfield by mapping physical button in bitfield to logical button
-        state.btn_sharedSrcToggle = sv->btn_bitfield & crsv_bmw_cm5908_t::BTNMASK_NUM_6;
-        state.btn_playPause = sv->btn_bitfield & crsv_bmw_cm5908_t::BTNMASK_NUM_2;
-        state.btn_prev = sv->btn_bitfield & crsv_bmw_cm5908_t::BTNMASK_PAD_LEFT;
-        state.btn_next = sv->btn_bitfield & crsv_bmw_cm5908_t::BTNMASK_PAD_RIGHT;
-
-        return state;
-    }
-
-private:
-    bool _am_disabled = false;
-};
-
 class RSP_BMW_C33 : public RadioStateParser
 {
 public:
@@ -695,12 +634,6 @@ std::unique_ptr<RadioStateParser> createRadioStateParser(cr_radio_id_t radioId)
     switch (radioId) {
         case CR_RADIO_ID_GENERIC:
             return std::make_unique<RSP_Generic>();
-        case CR_RADIO_ID_BMW_CM5907:
-            return std::make_unique<RSP_BMW_CM5907>();
-        case CR_RADIO_ID_BMW_CM5908:
-            return std::make_unique<RSP_BMW_CM5908>(false);
-        case CR_RADIO_ID_BMW_CM5908_AMDIS:
-            return std::make_unique<RSP_BMW_CM5908>(true);
         case CR_RADIO_ID_BMW_CM5903L:
             return std::make_unique<RSP_BMW_CM5903L>();
         case CR_RADIO_ID_BMW_C33:
@@ -725,8 +658,6 @@ void get_supported_radio_ids(std::vector<cr_radio_id_t>& out_radio_ids)
     out_radio_ids.push_back((cr_radio_id_t)CR_RADIO_ID_BMW_C33);
     out_radio_ids.push_back((cr_radio_id_t)CR_RADIO_ID_BMW_C43);
     out_radio_ids.push_back((cr_radio_id_t)CR_RADIO_ID_BMW_CM5903L);
-    out_radio_ids.push_back((cr_radio_id_t)CR_RADIO_ID_BMW_CM5908);
-    out_radio_ids.push_back((cr_radio_id_t)CR_RADIO_ID_BMW_CM5908_AMDIS);
     // out_radio_ids.push_back((cr_radio_id_t)CR_RADIO_ID_MB_CM1910);
     out_radio_ids.push_back((cr_radio_id_t)CR_RADIO_ID_MB_CM2191);
 }

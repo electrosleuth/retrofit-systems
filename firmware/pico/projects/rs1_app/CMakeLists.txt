@@ -1,0 +1,137 @@
+# SPDX-FileCopyrightText: 2024-2026 Jay Coggin <jay@electrosleuth.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# What CMake to start at
+cmake_minimum_required(VERSION 3.12)
+ 
+# Include the subsidiary .cmake file to get the SDK
+set(PICO_SDK_PATH ${CMAKE_CURRENT_LIST_DIR}/../../pico-sdk)
+include(cmake/pico_sdk_import.cmake)
+
+set(COMMON_SRC_PATH ${CMAKE_CURRENT_LIST_DIR}/../common)
+
+# Include the FreeRTOS Kernel
+include_directories(BEFORE ${CMAKE_CURRENT_LIST_DIR})
+set(FREERTOS_KERNEL_PATH ${CMAKE_CURRENT_LIST_DIR}/../../FreeRTOS-Kernel)
+include(cmake/FreeRTOS_Kernel_import.cmake)
+ 
+# Set the name and version of the project
+project(rs1_app VERSION 0.1)
+
+# Initalise the SDK
+pico_sdk_init()
+add_subdirectory(rp2040-serial-bootloader)
+
+# Path to common sources shared by Electrosleuth pico projects
+set(COMMON_SRC_PATH ${CMAKE_CURRENT_LIST_DIR}/../common)
+
+set(ESCOMPONENTS_DIR ${CMAKE_CURRENT_LIST_DIR}/../../../es-components)
+set(MAGIC_ENUM_DIR ${ESCOMPONENTS_DIR}/magic_enum/git)
+set(NLOHMANN_JSON_DIR ${ESCOMPONENTS_DIR}/nlohmann-json/git)
+
+# Setup variables for PIO pin definitions-setting prebuild script
+set(PREBUILD_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/../../scripts/prebuild.py")
+set(REBUILD_PLATOFRM_DEFS_FILE ${CMAKE_CURRENT_LIST_DIR}/app_statics.h)
+set(PREBUILD_PIO_FILES
+    "${COMMON_SRC_PATH}/RadioStateWidgets.pio"
+)
+# Add a custom command that runs the prebuild script
+add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/prebuild_done # Dummy output to trigger this command
+    COMMAND ${Python3_EXECUTABLE} ${PREBUILD_SCRIPT} ${RS1_HARDWARE_ID} ${REBUILD_PLATOFRM_DEFS_FILE} ${PREBUILD_PIO_FILES}
+    DEPENDS ${PREBUILD_SCRIPT} # Script dependency
+    COMMENT "Running pre-build script"
+)
+# Define a custom target that depends on the custom command
+add_custom_target(prebuild ALL
+    DEPENDS ${CMAKE_BINARY_DIR}/prebuild_done
+)
+ 
+# Link the Project to a source file (step 4.6)
+add_executable(rs1_app
+  main.cpp
+  ${COMMON_SRC_PATH}/crp_platform.cpp
+#   ${COMMON_SRC_PATH}/RadioStateWidgets.cpp
+  ${COMMON_SRC_PATH}/NVSOnboard.cpp
+  ${ESCOMPONENTS_DIR}/electrosleuth/Timer.cpp
+#   ${CMAKE_CURRENT_LIST_DIR}/rs_drivers/porsche_cr210.cpp
+)
+
+# Link the prebuild target to your main target to ensure the prebuild runs first
+add_dependencies(rs1_app prebuild)
+
+set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O2")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2")
+set(CMAKE_BUILD_TYPE Release)
+
+target_include_directories(rs1_app PUBLIC
+    ${ESCOMPONENTS_DIR}
+    ${ESCOMPONENTS_DIR}/electrosleuth/include
+    ${ESCOMPONENTS_DIR}/magic_enum/git/include
+    ${ESCOMPONENTS_DIR}/emio/git/include
+    ${MAGIC_ENUM_DIR}/include
+    ${NLOHMANN_JSON_DIR}/include
+    ${FREERTOS_KERNEL_PATH}/include
+    ${COMMON_SRC_PATH}
+    ${CMAKE_CURRENT_LIST_DIR}/rs_drivers
+)
+
+target_compile_definitions(rs1_app PRIVATE
+    PICO_DEFAULT_I2C_SDA_PIN=20
+    PICO_DEFAULT_I2C_SCL_PIN=21
+    CRC8_FAST_CALCULATION=1
+    RS1_HARDWARE_ID=${RS1_HARDWARE_ID}
+    RPI_PICO_PLATFORM=1
+    PROJECT_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+    PROJECT_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+    IRB_RADIO_ID=${IRB_RADIO_ID}
+    NVS_CORES=1
+)
+
+# nlohmann::json instantiates std::map's ABI-sensitive iterator signatures and
+# emits GCC's legacy GCC-7.1 psABI-change note on ARM.
+target_compile_options(rs1_app PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:-Wno-psabi>
+)
+
+# Link the Project to an extra library (pico_stdlib)
+target_link_libraries(rs1_app
+    pico_stdlib
+    pico_stdio
+    pico_i2c_slave
+    pico_unique_id
+    hardware_pio
+    hardware_dma
+    hardware_pwm
+    hardware_adc
+    hardware_watchdog
+    FreeRTOS-Kernel
+    FreeRTOS-Kernel-Heap4
+)
+
+pico_generate_pio_header(rs1_app ${COMMON_SRC_PATH}/RadioStateWidgets.pio)
+pico_generate_pio_header(rs1_app ${COMMON_SRC_PATH}/i2c_sniffer.pio)
+
+pico_enable_stdio_uart(rs1_app 1)
+ 
+# Enable extra outputs (SWD?)
+pico_add_extra_outputs(rs1_app)
+
+# Report Flash/RAM usage (with size, percentage of total, and diff vs. the previous build)
+# after every build. History is tracked per-target in the build directory.
+set(FIRMWARE_SIZE_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/../../scripts/firmware_size.py")
+add_custom_command(TARGET rs1_app POST_BUILD
+    COMMAND ${FIRMWARE_SIZE_SCRIPT}
+        --elf $<TARGET_FILE:rs1_app>
+        --readelf ${CMAKE_READELF}
+        --nm ${CMAKE_NM}
+        --name $<TARGET_FILE_NAME:rs1_app>
+        --history ${CMAKE_BINARY_DIR}/firmware_size_history.csv
+    VERBATIM
+)
+
+# Sets the custom linker script that makes the binary compatible with our serial bootloader as opposed
+# to the default standalone run location.
+if(BUILD_BOOTLOADER_COMBINED)
+    bootloader_build_combined(rs1_app)
+endif()

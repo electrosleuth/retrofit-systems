@@ -1,0 +1,28 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "Pico Debug",
+      "device": "RP2040",
+      "gdbPath": "arm-none-eabi-gdb",
+      "cwd": "${workspaceFolder}",
+      // "executable": "${command:cmake.launchTargetPath}",
+      "executable": "build/rs1_app.elf",
+      "request": "launch",
+      "type": "cortex-debug",
+      "preLaunchTask": "CMake: build",
+      "servertype": "openocd",
+      "searchDir": ["${workspaceFolder}/../../openocd/tcl/"],
+      "configFiles": [
+        "interface/picoprobe.cfg",
+        /*"${workspaceFolder}/.vscode/picoprobe_serial.cfg",*/
+        "target/rp2040.cfg"
+      ],
+      "svdFile": "${env:PICO_SDK_PATH}/src/rp2040/hardware_regs/rp2040.svd",
+      "postRestartCommands": [
+        "break main",
+        "continue"
+      ]
+      //, "runToEntryPoint": "main",
+    }
+  ]
+ }
