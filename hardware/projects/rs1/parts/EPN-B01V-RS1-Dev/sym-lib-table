@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "es-parts") (type "KiCad") (uri "${KIPRJMOD}/../../../../kicad-lib/es-parts.kicad_sym") (options "") (descr "Electrosleuth schematic symbols"))
+)

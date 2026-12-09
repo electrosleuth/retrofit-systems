@@ -714,5 +714,7 @@
       "AudioCodec_WM8904"
     ]
   ],
-  "text_variables": {}
+  "text_variables": {
+    "ES_KICAD_LIB": "${KIPRJMOD}/../../../../kicad-lib"
+  }
 }

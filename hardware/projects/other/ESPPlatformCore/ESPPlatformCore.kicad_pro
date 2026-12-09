@@ -367,5 +367,7 @@
     "subpart_id_separator": 0
   },
   "sheets": [],
-  "text_variables": {}
+  "text_variables": {
+    "ES_KICAD_LIB": "${KIPRJMOD}/../../../kicad-lib"
+  }
 }

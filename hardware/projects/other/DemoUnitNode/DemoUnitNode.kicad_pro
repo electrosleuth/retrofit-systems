@@ -332,5 +332,7 @@
       "HeadUnitNode"
     ]
   ],
-  "text_variables": {}
+  "text_variables": {
+    "ES_KICAD_LIB": "${KIPRJMOD}/../../../kicad-lib"
+  }
 }

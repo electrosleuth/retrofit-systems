@@ -76,8 +76,10 @@ Debug
 # ESP-IDF
 sdkconfig.old
 
-# KiCad editor lock files
+# KiCad generated state
 *.lck
+*.bak
+**/.history/
 
 3p-code/
 *dependencies.lock
