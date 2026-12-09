@@ -15,8 +15,8 @@ Install the VS Code `Cortex-Debug` extension and clone the repository with all
 of its submodules:
 
 ```bash
-git clone --recurse-submodules https://github.com/electrosleuth/radio-retrofits.git
-cd radio-retrofits
+git clone --recurse-submodules https://github.com/electrosleuth/retrofit-systems.git
+cd retrofit-systems
 git submodule update --init --recursive
 ```
 
