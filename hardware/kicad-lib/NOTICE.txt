@@ -1,0 +1,12 @@
+Electrosleuth curated KiCad library
+Copyright (c) 2026 Jay Coggin
+
+The es-parts.kicad_sym file and es-parts.pretty directory are licensed under
+the CERN Open Hardware Licence Version 2 - Strongly Reciprocal
+(CERN-OHL-S-2.0). See ../projects/rs1/parts/LICENSE.txt.
+
+Source:
+https://github.com/electrosleuth/retrofit-systems
+
+The external directory contains third-party assets and is excluded from this
+license. Those assets retain their original licenses, terms, and notices.

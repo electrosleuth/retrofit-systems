@@ -1,0 +1,9 @@
+EPN-B04-RS1-Pogo
+Copyright (c) 2026 Jay Coggin
+
+This hardware design is licensed under CERN-OHL-S-2.0.
+License: ../LICENSE.txt
+Source: https://github.com/electrosleuth/retrofit-systems
+
+The design is provided without warranty. Third-party components retain their
+own licenses and are identified where notices accompany the source.

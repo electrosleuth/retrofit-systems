@@ -1,0 +1,35 @@
+EESchema-LIBRARY Version 2.3
+#encoding utf-8
+#(c) SnapEDA 2016 (snapeda.com)
+#This work is licensed under a Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA) with Design Exception 1.0
+#
+# 67503-1020
+#
+DEF 67503-1020 J 0 40 Y Y 1 L N
+F0 "J" 551 200 50 H V L BNN
+F1 "67503-1020" 550 -400 50 H V L BNN
+F2 "67503-1020" 0 0 50 H I L BNN
+F3 "" 0 0 50 H I L BNN
+F4 "" 0 0 50 H I L BNN "Allied_Number"
+F5 "" 0 0 50 H I L BNN "Other_Part_Number"
+F6 "RS" 0 0 50 H I L BNN "Supplier_Name"
+F7 "67503-1020" 0 0 50 H I L BNN "Manufacturer_Part_Number"
+F8 "Molex" 0 0 50 H I L BNN "Manufacturer_Name"
+F9 "0.8mm USB OTG Mini B SMT R/A Sol Tab Molex On-The-Go Series Right Angle SMT Version 2.0 Type B Mini USB Connector,  Receptacle, 30 V ac/dc, 1A" 0 0 50 H I L BNN "Description"
+F10 "" 0 0 50 H I L BNN "3D_Package"
+F11 "6661099P" 0 0 50 H I L BNN "RS_Part_Number"
+F12 "mm" 0 0 50 H I L BNN "Height"
+DRAW
+P 2 0 0 10 200 100 900 100 N
+P 2 0 0 10 900 100 900 -300 N
+P 2 0 0 10 900 -300 200 -300 N
+P 2 0 0 10 200 -300 200 100 N
+X VBUS 1 0 0 200 R 40 40 0 0 P 
+X D+ 3 0 -100 200 R 40 40 0 0 P 
+X GND 5 0 -200 200 R 40 40 0 0 P 
+X D- 2 1100 0 200 L 40 40 0 0 P 
+X ID 4 1100 -100 200 L 40 40 0 0 P 
+ENDDRAW
+ENDDEF
+#
+# End Library
