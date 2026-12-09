@@ -11,10 +11,9 @@
       "type": "cortex-debug",
       "preLaunchTask": "CMake: build",
       "servertype": "openocd",
-      "searchDir": ["${workspaceFolder}/../../openocd/tcl/"],
       "configFiles": [
-        "interface/picoprobe.cfg",
-        /*"${workspaceFolder}/.vscode/picoprobe_serial.cfg",*/
+        "${workspaceFolder}/.vscode/picoprobe.cfg",
+        /* "${workspaceFolder}/.vscode/picoprobe_serial.cfg", */
         "target/rp2040.cfg"
       ],
       "svdFile": "${env:PICO_SDK_PATH}/src/rp2040/hardware_regs/rp2040.svd",

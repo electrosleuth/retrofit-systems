@@ -25,10 +25,6 @@
 [submodule "firmware/pico/FreeRTOS-Kernel"]
 	path = firmware/pico/FreeRTOS-Kernel
 	url = https://github.com/FreeRTOS/FreeRTOS-Kernel.git
-[submodule "firmware/pico/openocd"]
-	path = firmware/pico/openocd
-	url = ../openocd.git
-	branch = es/picoprobe
 [submodule "firmware/pico/projects/rs1_app/rp2040-serial-bootloader"]
 	path = firmware/pico/projects/rs1_app/rp2040-serial-bootloader
 	url = ../rp2040-serial-bootloader.git

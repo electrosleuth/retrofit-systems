@@ -113,7 +113,6 @@
 			"typeindex": "cpp",
 			"variant": "cpp"
 		},
-		"cortex-debug.openocdPath": "${workspaceFolder}/../../openocd/src/openocd",
 		"cSpell.enabled": false
 	},
 }

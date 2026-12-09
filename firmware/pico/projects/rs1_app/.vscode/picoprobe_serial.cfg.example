@@ -1,0 +1,3 @@
+# Optional: copy this file to picoprobe_serial.cfg, replace the placeholder,
+# and enable it in launch.json to select a specific probe.
+adapter serial REPLACE_WITH_PROBE_SERIAL
