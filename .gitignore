@@ -75,7 +75,6 @@ Debug
 
 # ESP-IDF
 sdkconfig.old
-settings.json
 
 3p-code/
 *dependencies.lock

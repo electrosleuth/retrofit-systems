@@ -1,0 +1,10 @@
+{
+    "cmake.configureSettings": {
+        "RS1_HARDWARE_ID": "RS1_HARDWARE_ID_CPN_A208_RS1_REVE",
+        "IRB_RADIO_ID": "CR_RADIO_ID_GENERIC",
+        "BUILD_BOOTLOADER_COMBINED": "ON"
+    },
+    "files.exclude": {
+        "**/build": true
+    }   
+}
