@@ -6,7 +6,7 @@ import argparse
 import subprocess
 
 # Inspect crash info and logs from a crash folder and run espcoredump.py to extract information from the core dump file
-# Example:      ./scripts/inspect-esp-diag.py -i /tmp/diags-download-folder/crash-2 -r ~/fw_release/BA30
+# Example:      ./scripts/inspect-esp-diag.py -i /tmp/diags-download-folder/crash-2 -r ~/fw_release/A208
 
 def main(crash_folder, release_folder):
     # Construct the path to the crash-info.json file
@@ -47,7 +47,7 @@ def main(crash_folder, release_folder):
     
     # Construct the path to the ELF file
     version_folder = f"v{version}"
-    elf_file_name = f"CR-BA30_App_v{version}.elf"
+    elf_file_name = f"ES-RS1_App_v{version}.elf"
     elf_file_path = os.path.join(release_folder, version_folder, elf_file_name)
     
     # Check if the ELF file exists

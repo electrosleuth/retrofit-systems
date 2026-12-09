@@ -26,8 +26,7 @@ KiCad 10. KiCad is cross-platform, but we've mostly used it from macOS.
 
 1. Install a current stable [KiCad](https://www.kicad.org/download/) release.
 1. Launch KiCad
-1. In the top bar, select **Preferences** -> **Configure Paths**. In some
-   versions or editor windows, this is labelled **Environment Variables**.
+1. In the top bar, select **Preferences** -> **Configure Paths**.
 1. Click the "+" button to add a new path
 1. Set the fields to:
     * **Name**: `ES_KICAD_LIB`
@@ -38,7 +37,7 @@ KiCad 10. KiCad is cross-platform, but we've mostly used it from macOS.
     like `/path/to/retrofit-systems/hardware/kicad-lib/`.
 1. Click OK
 1. Open the project's PCB editor and verify the same `ES_KICAD_LIB` path in
-   **Preferences** -> **Configure Paths** or **Environment Variables**. If it
+   **Preferences** -> **Configure Paths**. If it
    is not present there, add it again using the same name and path.
 
 The schematic and PCB editors both need the variable. The schematic resolves
