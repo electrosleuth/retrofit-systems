@@ -144,7 +144,7 @@ public:
         ESP_ERROR_CHECK(platform::initNVStorage());
 
         // ensure this is set before we call platform::getDeviceInfo()
-        platform::setFirmwareCompatString("cr-rs1");
+        platform::setFirmwareCompatString("es-rs1");
 
         // start the background task, which can be needed by the crash reporter
         background_task_conf_t bgTaskConf = {
