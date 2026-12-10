@@ -7,7 +7,7 @@
 //
 
 #include "electrosleuth/platform/GPIO.h"
-#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/platform/elog.h"
 #include "esp_timer.h"
 
 namespace es {

@@ -13,7 +13,7 @@
 #include "electrosleuth/utility/serial_framer.h"
 #include "electrosleuth/bluetooth/rbci.h"
 #include "electrosleuth/platform/Platform.h"
-#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/platform/elog.h"
 
 namespace rbci {
 
@@ -118,26 +118,26 @@ private:
                     }
                     //Event of HW FIFO overflow detected
                     case UART_FIFO_OVF:
-                        // CRTLogError("hw fifo overflow");
+                        // etloge("hw fifo overflow");
                         break;
                     //Event of UART ring buffer full
                     case UART_BUFFER_FULL:
-                        // CRTLogError("ring buffer full");
+                        // etloge("ring buffer full");
                         break;
                     //Event of UART RX break detected
                     case UART_BREAK:
-                        // CRTLogDebug("uart rx break");
+                        // etlogd("uart rx break");
                         break;
                     //Event of UART parity check error
                     case UART_PARITY_ERR:
-                        // CRTLogError("uart parity error");
+                        // etloge("uart parity error");
                         break;
                     //Event of UART frame error
                     case UART_FRAME_ERR:
-                        // CRTLogError("uart frame error");
+                        // etloge("uart frame error");
                         break;
                     default:
-                        // CRTLogDebug("uart event type: {}", (int)event.type);
+                        // etlogd("uart event type: {}", (int)event.type);
                         break;
                 }
             }
@@ -147,7 +147,7 @@ private:
     void framer_rx_msg_callback(es::Framer_Error error, uint8_t const* data, uint16_t len) {
 
         if (error != es::Framer_Error::none) {
-            CRLogError("Framer", "Framer error: {}", static_cast<int>(error));
+            eloge("Framer", "Framer error: {}", static_cast<int>(error));
             return;
         }
 

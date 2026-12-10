@@ -5,7 +5,7 @@
 //
 
 #include "bluetooth/BLEOTA.h"
-#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/platform/elog.h"
 
 #include "aes/esp_aes.h"
 #include "emio/emio.hpp"
@@ -32,11 +32,11 @@ public:
         esp_ota_img_states_t otaState;
         esp_err_t err = esp_ota_get_state_partition(currPart, &otaState);
         if (err != ESP_OK) {
-            CRTLogError("Failed to get OTA state partition: {} ({})", esp_err_to_name(err), err);
+            etloge("Failed to get OTA state partition: {} ({})", esp_err_to_name(err), err);
         }
 
         if (otaState == ESP_OTA_IMG_PENDING_VERIFY) {
-            CRLogInfo(LOGTAG, "First boot after OTA update, waiting for BLE client to commit");
+            elogi(LOGTAG, "First boot after OTA update, waiting for BLE client to commit");
         }
 
         ble::addJSONRPCHandler("ota", [this](string method, nlohmann::json const& params, nlohmann::json& result) -> optional<ble::Error> {
@@ -107,7 +107,7 @@ private:
     {
         // validate that we are supposed to be receiveing update data
         if (mState.step != Step::receiving) {
-            CRLogWarn(LOGTAG, "Received unencrypted firmware fragment when not expected");
+            elogw(LOGTAG, "Received unencrypted firmware fragment when not expected");
             return;
         }
 
@@ -117,17 +117,17 @@ private:
 
         // assemble the 24-bit offset of this fragment, indicated in multiples of 16 bytes
         uint32_t writeOffsetBytes = 16 * ( (uint32_t)data[0] | ((uint32_t)(data[1]) << 8) | ((uint32_t)(data[2]) << 16) );
-        // CRLogDebug(LOGTAG, "Bin write @ {}, len={}", writeOffsetBytes, len);
+        // elogd(LOGTAG, "Bin write @ {}, len={}", writeOffsetBytes, len);
 
         if (writeOffsetBytes != mOTAWriteOffset) {
-            CRLogError(LOGTAG, "Attempting write at offset {} but expected {}, ignoring!", writeOffsetBytes, mOTAWriteOffset);
+            eloge(LOGTAG, "Attempting write at offset {} but expected {}, ignoring!", writeOffsetBytes, mOTAWriteOffset);
             return;
         }
 
         auto espErr = esp_ota_write(mOTAHandle, data + 3, len - 3);
 
         if (espErr) {
-            CRLogError(LOGTAG, "Write failed! {} ({})", esp_err_to_name(espErr), espErr);
+            eloge(LOGTAG, "Write failed! {} ({})", esp_err_to_name(espErr), espErr);
             return;
         }
 
@@ -141,7 +141,7 @@ private:
     {
         // validate that we are supposed to be receiveing update data
         if (mState.step != Step::receiving) {
-            CRLogWarn(LOGTAG, "Received unencrypted firmware fragment when not expected");
+            elogw(LOGTAG, "Received unencrypted firmware fragment when not expected");
             return;
         }
 
@@ -154,11 +154,11 @@ private:
         uint16_t chunkSize = len - 3;
 
         if (writeOffsetBytes != mOTAWriteOffset) {
-            CRLogError(LOGTAG, "Attempting write at offset {} but expected {}, ignoring!", writeOffsetBytes, mOTAWriteOffset);
+            eloge(LOGTAG, "Attempting write at offset {} but expected {}, ignoring!", writeOffsetBytes, mOTAWriteOffset);
             return;
         }
 
-        // CRTLogDebug("Received {} byte chunk @ {}", chunkSize, writeOffsetBytes);
+        // etlogd("Received {} byte chunk @ {}", chunkSize, writeOffsetBytes);
 
         vector<uint8_t> decrypted(chunkSize);
 
@@ -168,13 +168,13 @@ private:
         memcpy(ctx.key, mConfig.aesKey, 16);
         int aesErr = esp_aes_crypt_cbc(&ctx, ESP_AES_DECRYPT, chunkSize, mAESIV, pChunk, decrypted.data());
         if (aesErr) {
-            CRLogError(LOGTAG, "AES decrypt error: {}", aesErr);
+            eloge(LOGTAG, "AES decrypt error: {}", aesErr);
             return;
         }
 
         auto espErr = esp_ota_write(mOTAHandle, decrypted.data(), decrypted.size());
         if (espErr) {
-            CRLogError(LOGTAG, "Write failed! {} ({})", esp_err_to_name(espErr), espErr);
+            eloge(LOGTAG, "Write failed! {} ({})", esp_err_to_name(espErr), espErr);
             return;
         }
 
@@ -188,7 +188,7 @@ private:
     {
         // validate that we are supposed to be receiveing update data
         if (mState.step != Step::coproOTAReceiving) {
-            CRLogWarn(LOGTAG, "Received coprocessor firmware fragment when not expected");
+            elogw(LOGTAG, "Received coprocessor firmware fragment when not expected");
             return;
         }
 
@@ -198,10 +198,10 @@ private:
 
         // assemble the 24-bit offset of this fragment, indicated in multiples of 16 bytes
         uint32_t writeOffsetBytes = 16 * ( (uint32_t)data[0] | ((uint32_t)(data[1]) << 8) | ((uint32_t)(data[2]) << 16) );
-        CRLogDebug(LOGTAG, "Bin write @ {}, len={}", writeOffsetBytes, len);
+        elogd(LOGTAG, "Bin write @ {}, len={}", writeOffsetBytes, len);
 
         if (writeOffsetBytes != mOTAWriteOffset) {
-            CRLogError(LOGTAG, "Attempting write at offset {} but expected {}, ignoring!", writeOffsetBytes, mOTAWriteOffset);
+            eloge(LOGTAG, "Attempting write at offset {} but expected {}, ignoring!", writeOffsetBytes, mOTAWriteOffset);
             return;
         }
 
@@ -232,7 +232,7 @@ private:
         string errorMsg;
         int32_t errorCode = ESP_OK;
 
-        // CRLogDebug(LOGTAG, "Calling method {}", method);
+        // elogd(LOGTAG, "Calling method {}", method);
 
         if (method == "info") {
             esp_app_desc_t const* desc = esp_app_get_description();
@@ -257,7 +257,7 @@ private:
                 } else {
                     mOTAImageSize = params["size"].get<uint32_t>();
 
-                    CRLogInfo(LOGTAG, "Client requesting to start OTA update for binary of size {} bytes!", mOTAImageSize);
+                    elogi(LOGTAG, "Client requesting to start OTA update for binary of size {} bytes!", mOTAImageSize);
 
                     if (mPreStartHook) {
                         mPreStartHook();
@@ -281,7 +281,7 @@ private:
                         mOTATimeoutTimer = make_unique<Timer>(1.f, false, [this]() {
                             esp_ota_abort(mOTAHandle);
                             setStep(Step::idle);
-                            CRLogInfo(LOGTAG, "OTA aborted due to timeout");
+                            elogi(LOGTAG, "OTA aborted due to timeout");
                         });
                         mOTATimeoutTimer->start();
 
@@ -293,7 +293,7 @@ private:
                         chunkSize = chunkSize - (chunkSize % 16);
 
                         result["chunkSize"] = chunkSize;
-                        CRLogInfo(LOGTAG, "OTA starting for image size {} with a chunk size of {}. Updating...", mOTAImageSize, chunkSize);
+                        elogi(LOGTAG, "OTA starting for image size {} with a chunk size of {}. Updating...", mOTAImageSize, chunkSize);
                     }
                 }
             }
@@ -313,7 +313,7 @@ private:
                     mOTAImageSize = params["size"].get<uint32_t>();
                     mCoproImageCRC = params["crc"].get<uint32_t>();
 
-                    CRLogInfo(LOGTAG, "Client requesting to start coprocessor OTA update for binary of size {} bytes with CRC = 0x{:X}", mOTAImageSize, mCoproImageCRC);
+                    elogi(LOGTAG, "Client requesting to start coprocessor OTA update for binary of size {} bytes with CRC = 0x{:X}", mOTAImageSize, mCoproImageCRC);
 
                     // round the image size up to the next multiple of 4k
                     // this is hacky but the copro firmware updater must write full pages of flash at a time, even on the last page, where
@@ -325,14 +325,14 @@ private:
                     // fill with zeros
                     std::fill(mCoproFWBuffer.begin(), mCoproFWBuffer.end(), 0);
 
-                    CRTLogInfo("Allocated RAM buffer to receive coprocessor firmware");
+                    etlogi("Allocated RAM buffer to receive coprocessor firmware");
 
                     mOTAWriteOffset = 0;
                     setStep(Step::coproOTAReceiving);
 
                     mOTATimeoutTimer = make_unique<Timer>(1.f, false, [this]() {
                         setStep(Step::idle);
-                        CRLogInfo(LOGTAG, "Coprocessor OTA aborted due to timeout");
+                        elogi(LOGTAG, "Coprocessor OTA aborted due to timeout");
                     });
                     mOTATimeoutTimer->start();
 
@@ -344,7 +344,7 @@ private:
                     chunkSize = chunkSize - (chunkSize % 16);
 
                     result["chunkSize"] = chunkSize;
-                    CRLogInfo(LOGTAG, "Coprocessor OTA starting for image size {} with a chunk size of {}. Receiving coprocessor firmware image...", mOTAImageSize, chunkSize);
+                    elogi(LOGTAG, "Coprocessor OTA starting for image size {} with a chunk size of {}. Receiving coprocessor firmware image...", mOTAImageSize, chunkSize);
                 }
             }
         }
@@ -363,7 +363,7 @@ private:
                 } else {
                     mOTATimeoutTimer = nullptr;
                     mState.step = Step::finished;
-                    CRLogInfo(LOGTAG, "Finished OTA and updated boot partition!");
+                    elogi(LOGTAG, "Finished OTA and updated boot partition!");
                 }
             }
         } else if (method == "startcpfwinstall") {
@@ -378,15 +378,15 @@ private:
 
                 mOTATimeoutTimer = nullptr;
                 mState.step = Step::coproOTAInstalling;
-                CRLogInfo(LOGTAG, "Finished receiving copro FW image. Checking that CRC matches...");
+                elogi(LOGTAG, "Finished receiving copro FW image. Checking that CRC matches...");
 
                 uint32_t crc = calc_crc(mCoproFWBuffer.data(), mOTAImageSize);
                 if (crc != mCoproImageCRC) {
-                    CRLogError(LOGTAG, "CRC mismatch! Expected 0x{:X} but calculated 0x{:X}", mCoproImageCRC, crc);
+                    eloge(LOGTAG, "CRC mismatch! Expected 0x{:X} but calculated 0x{:X}", mCoproImageCRC, crc);
                     errorCode = -1;
                     errorMsg = "CRC mismatch in received coprocessor firmware image";
                 } else {
-                    CRLogInfo(LOGTAG, "CRC matches! Calling out to client to handle.");
+                    elogi(LOGTAG, "CRC matches! Calling out to client to handle.");
 
                     if (mCoproFWRxHandler) {
                         mCoproFWRxHandler(mCoproFWBuffer.data(), mOTAImageSize);
@@ -406,12 +406,12 @@ private:
             } else {
                 auto status = mCoproInstallStatusHandler();
                 if (status.phase == CoproInstallPhase::done) {
-                    CRTLogInfo("Copro firmware install complete, marking BLE OTA state as idle");
+                    etlogi("Copro firmware install complete, marking BLE OTA state as idle");
                     mState.step = Step::idle;
                 }
                 result["phase"] = getString(status.phase);
                 result["bytesWritten"] = status.bytesWritten;
-                CRTLogInfo("cpinstprog return phase: {} bytesWritte: {}", getString(status.phase), status.bytesWritten);
+                etlogi("cpinstprog return phase: {} bytesWritte: {}", getString(status.phase), status.bytesWritten);
                 if (!status.error.empty()) {
                     result["error"] = status.error;
                 }
@@ -423,7 +423,7 @@ private:
             mRebootTimer = make_unique<Timer>(0.5f, false, [this]() {
 
                 if (mState.step == Step::finished) {
-                    CRLogInfo(LOGTAG, "Triggering delayed reboot after OTA completion. Restarting into new version...");
+                    elogi(LOGTAG, "Triggering delayed reboot after OTA completion. Restarting into new version...");
                 }
 
                 mState.step = Step::rebooting;
@@ -447,13 +447,13 @@ private:
                 errorCode = espErr;
                 errorMsg = esp_err_to_name(espErr);
             } else {
-                CRLogInfo(LOGTAG, "Committed OTA update! It's real now.");
+                elogi(LOGTAG, "Committed OTA update! It's real now.");
             }
         } else {
             errorMsg = emio::format("Invalid method: {}", method);
         }
         if (errorCode != ESP_OK) {
-            CRLogError(LOGTAG, "{} ({})", errorMsg, errorCode);
+            eloge(LOGTAG, "{} ({})", errorMsg, errorCode);
             return make_pair(errorCode, errorMsg);
         } else {
             return std::nullopt;

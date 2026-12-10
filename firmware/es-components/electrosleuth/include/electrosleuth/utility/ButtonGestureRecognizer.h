@@ -7,7 +7,7 @@
 #pragma once
 
 #include "Timer.h"
-#include "../platform/CRLog.h"
+#include "../platform/elog.h"
 
 #include <memory>
 #include <stdint.h>

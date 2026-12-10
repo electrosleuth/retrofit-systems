@@ -23,7 +23,7 @@
 #include "utility/CircularBuffer.h"
 #include "sause/Sause.h"
 #include "sause/Client.h"
-#include "platform/CRLog.h"
+#include "platform/elog.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -77,7 +77,7 @@ public:
     void attemptReconnection()
     {
         if (mPendingAutoReconnect) {
-            CRTLogInfo("Reconnect triggered while reconnection attempt already active, ignoring");
+            etlogi("Reconnect triggered while reconnection attempt already active, ignoring");
             return;
         }
 
@@ -89,7 +89,7 @@ public:
             if (p.first == ESP_OK) {
                 std::array<uint8_t, 6> bda;
                 std::copy(p.second.data(), p.second.data() + 6, bda.data());
-                CRLogDebug(A2DPAPPTAG, "Reading address {} from NVM: [{:X}:{:X}:{:X}:{:X}:{:X}:{:X}]", i, bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
+                elogd(A2DPAPPTAG, "Reading address {} from NVM: [{:X}:{:X}:{:X}:{:X}:{:X}:{:X}]", i, bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
                 mReconnAddrs.push_back(bda);
             } else {
                 break;
@@ -100,7 +100,7 @@ public:
         mNextReconnAddr = mReconnAddrs.begin();
 
         if (mNextReconnAddr == mReconnAddrs.end()) {
-            CRLogInfo(A2DPAPPTAG, "No saved BT device addresses to reconnect");
+            elogi(A2DPAPPTAG, "No saved BT device addresses to reconnect");
         } else {
             reconnectNext();
         }
@@ -126,7 +126,7 @@ public:
             }
         }
         if (bdaIt == mReconnAddrs.end()) {
-            CRLogInfo(A2DPAPPTAG, "New device connected, saving to NVS");
+            elogi(A2DPAPPTAG, "New device connected, saving to NVS");
             isFirstConnection = true;
 
             // insert this at the top of the list
@@ -134,16 +134,16 @@ public:
 
             // limit growth of known address list
             if (mReconnAddrs.size() > kMaxSavedBDAddrs) {
-                CRLogInfo(A2DPAPPTAG, "Max BDA list length reached, deleting oldest");
+                elogi(A2DPAPPTAG, "Max BDA list length reached, deleting oldest");
                 mReconnAddrs.erase(mReconnAddrs.end() - 1);
             }
             syncBDASetToNVS();
         } else {
-            CRLogInfo(A2DPAPPTAG, "Connected to known device");
+            elogi(A2DPAPPTAG, "Connected to known device");
 
             // if it's not at the start of the list already make it now
             if (bdaIt != mReconnAddrs.begin()) {
-                CRLogInfo(A2DPAPPTAG, "Moving device to top of list");
+                elogi(A2DPAPPTAG, "Moving device to top of list");
                 mReconnAddrs.erase(bdaIt);
                 mReconnAddrs.insert(mReconnAddrs.begin(), bdaArr);
                 syncBDASetToNVS();
@@ -161,19 +161,19 @@ public:
 
                 // do multiple "passes" at the device list, separated by a few seconds
                 if (mAutoReconnectPass < kMaxReconnectPasses - 1) {
-                    CRLogDebug(A2DPAPPTAG, "Delaying another autoreconnect pass");
+                    elogd(A2DPAPPTAG, "Delaying another autoreconnect pass");
 
                     if (!mReconnectPassTimer) {
                         mReconnectPassTimer = make_unique<Timer>(3.f, false, [this]() {
                             mAutoReconnectPass++;
-                            CRLogDebug(A2DPAPPTAG, "Starting reconnect pass {}", mAutoReconnectPass);
+                            elogd(A2DPAPPTAG, "Starting reconnect pass {}", mAutoReconnectPass);
                             mNextReconnAddr = mReconnAddrs.begin();
                             reconnectNext();
                         });
                     }
                     mReconnectPassTimer->start();
                 } else {
-                    CRLogDebug(A2DPAPPTAG, "Ending autoreconnection attempt");
+                    elogd(A2DPAPPTAG, "Ending autoreconnection attempt");
                 }
             } else {
                 reconnectNext();
@@ -188,7 +188,7 @@ private:
         assert(mNextReconnAddr != mReconnAddrs.end());
 
         uint8_t const* bda = mNextReconnAddr->data();
-        CRLogInfo(A2DPAPPTAG, "Attempting reconnect to device [{:X}:{:X}:{:X}:{:X}:{:X}:{:X}]", bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
+        elogi(A2DPAPPTAG, "Attempting reconnect to device [{:X}:{:X}:{:X}:{:X}:{:X}:{:X}]", bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
         esp_bd_addr_t espBDA;
         std::copy(bda, bda + 6, espBDA);
 
@@ -202,7 +202,7 @@ private:
         PersistentStore ps("a2dp");
         uint8_t i = 0;
         for (auto const& bda : mReconnAddrs) {
-            CRLogInfo(A2DPAPPTAG, "Saving BDA idx {} : [{:X}:{:X}:{:X}:{:X}:{:X}:{:X}]", i, bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
+            elogi(A2DPAPPTAG, "Saving BDA idx {} : [{:X}:{:X}:{:X}:{:X}:{:X}:{:X}]", i, bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
             ps.setBytes("lbdaddr" + to_string(i++), bda.data(), bda.size());
         }
     }
@@ -298,7 +298,7 @@ public:
 
         // clear our device list if requested
         if (mConfig.eraseSavedDevices) {
-            CRLogInfo(A2DPAPPTAG, "Clearing saved A2DP remote devices");
+            elogi(A2DPAPPTAG, "Clearing saved A2DP remote devices");
             ps.eraseAll();
         }
 
@@ -311,7 +311,7 @@ public:
         // if our playback status gets out of sync, then our playback commands will be no-ops though
         // this timer kicks us to re-sync our playback status if we don't get the expected transport ack in reasonable time
         mTransportAckTimer = make_unique<Timer>(2.f, false, [this]() {
-            CRTLogWarn("Didn't receive expected transport ack, requesting playback status update...");
+            etlogw("Didn't receive expected transport ack, requesting playback status update...");
             requestPlaybackStatus();
         });
     }
@@ -345,7 +345,7 @@ public:
 
     void handleConnectionStateChange(uint8_t const* bda, esp_a2d_connection_state_t state)
     {
-        CRLogInfo(A2DPAPPTAG, "Connection state: {}, [{:X}:{:X}:{:X}:{:X}:{:X}:{:X}]",
+        elogi(A2DPAPPTAG, "Connection state: {}, [{:X}:{:X}:{:X}:{:X}:{:X}:{:X}]",
             getString(state), bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
 
         if (state == ESP_A2D_CONNECTION_STATE_CONNECTED) {
@@ -585,13 +585,13 @@ private:
             break;
         }
         case ESP_A2D_AUDIO_STATE_EVT: {
-            CRLogDebug(A2DPAPPTAG, "Audio state = {}", getString(a2d->audio_stat.state));
+            elogd(A2DPAPPTAG, "Audio state = {}", getString(a2d->audio_stat.state));
             mAudioState = a2d->audio_stat.state;
             updatePlaybackState();
             break;
         }
         case ESP_A2D_AUDIO_CFG_EVT: {
-            CRLogDebug(A2DPAPPTAG, "Audio stream configuration, codec type = {}", (int)a2d->audio_cfg.mcc.type);
+            elogd(A2DPAPPTAG, "Audio stream configuration, codec type = {}", (int)a2d->audio_cfg.mcc.type);
             // for now only SBC stream is supported
             if (a2d->audio_cfg.mcc.type == ESP_A2D_MCT_SBC) {
 
@@ -609,14 +609,14 @@ private:
         }
         case ESP_A2D_PROF_STATE_EVT: {
             if (ESP_A2D_INIT_SUCCESS == a2d->a2d_prof_stat.init_state) {
-                CRLogTrace(A2DPAPPTAG,"PROF STATE: Init Compl");
+                elogt(A2DPAPPTAG,"PROF STATE: Init Compl");
             } else {
-                CRLogTrace(A2DPAPPTAG,"PROF STATE: Deinit Compl");
+                elogt(A2DPAPPTAG,"PROF STATE: Deinit Compl");
             }
             break;
         }
         default:
-            CRLogDebug(A2DPAPPTAG, "Unhandled A2DP Event: {}", (int)event);
+            elogd(A2DPAPPTAG, "Unhandled A2DP Event: {}", (int)event);
             break;
         }
     }
@@ -681,7 +681,7 @@ private:
                     if (!mInitialVolDelayTimer) {
                         mInitialVolDelayTimer = make_unique<Timer>(1.5f, false, [this]() {
                             if (mFirstConnectionToNewDevice && mActivated) {
-                                CRTLogDebug("Sending initial max vol update for new device");
+                                etlogd("Sending initial max vol update for new device");
                                 setRemoteVolumeToMax();
                             }
                         });
@@ -700,12 +700,12 @@ private:
                 break;
             }
             case ESP_AVRC_TG_REGISTER_NOTIFICATION_EVT:     /*!< register notification event */
-                // CRTLogDebug("Reg notif evt. ID={} param={}", param.reg_ntf.event_id, param.reg_ntf.event_parameter);
+                // etlogd("Reg notif evt. ID={} param={}", param.reg_ntf.event_id, param.reg_ntf.event_parameter);
                 break;
             case ESP_AVRC_TG_SET_PLAYER_APP_VALUE_EVT:
                 break;
             default:
-                CRLogWarn(A2DPAPPTAG, "Unhandled AVRC TG Event: {}", (int)event);
+                elogw(A2DPAPPTAG, "Unhandled AVRC TG Event: {}", (int)event);
                 break;
         }
     }
@@ -716,7 +716,7 @@ private:
         if (mAudioClient && mActivated) {
 
             float voldB = getdBVol(vol0to127);
-            CRLogDebug(A2DPAPPTAG, "Set volume: {} ({:.1f} dB)", vol0to127, voldB);
+            elogd(A2DPAPPTAG, "Set volume: {} ({:.1f} dB)", vol0to127, voldB);
 
             mAudioClient->setVolume(voldB);
         }
@@ -739,10 +739,10 @@ private:
                                             ESP_AVRC_RN_PLAY_STATUS_CHANGE)) {
             esp_err_t err = esp_avrc_ct_send_register_notification_cmd(APP_RC_CT_TL_RN_PLAYBACK_CHANGE, ESP_AVRC_RN_PLAY_STATUS_CHANGE, 0);
             if (err != ESP_OK) {
-                CRTLogError("Failed to register notification for playback status change: {}", esp_err_to_name(err));
+                etloge("Failed to register notification for playback status change: {}", esp_err_to_name(err));
             }
         } else {
-            CRTLogWarn("Remote device doesn't support playback status change notifications");
+            etlogw("Remote device doesn't support playback status change notifications");
         }
     }
 
@@ -752,10 +752,10 @@ private:
                                             ESP_AVRC_RN_PLAY_STATUS_CHANGE)) {
             esp_err_t err = esp_avrc_ct_send_register_notification_cmd(APP_RC_CT_TL_RN_TRACK_CHANGE, ESP_AVRC_RN_TRACK_CHANGE, 0);
             if (err != ESP_OK) {
-                CRTLogError("Failed to register notification for track change: {}", esp_err_to_name(err));
+                etloge("Failed to register notification for track change: {}", esp_err_to_name(err));
             }
         } else {
-            CRTLogWarn("Remote device doesn't support track change notifications");
+            etlogw("Remote device doesn't support track change notifications");
         }
     }
 
@@ -776,7 +776,7 @@ private:
                 requestPlaybackStatus();
                 break;
             default:
-                CRLogDebug(A2DPAPPTAG, "Unhandled AVRCP Controller change: {}", (int)evt);
+                elogd(A2DPAPPTAG, "Unhandled AVRCP Controller change: {}", (int)evt);
                 break;
         }
     }
@@ -835,7 +835,7 @@ private:
             case ESP_AVRC_CT_PASSTHROUGH_RSP_EVT:
                 break;
             default:
-                CRLogDebug(A2DPAPPTAG, "Unhandled AVRC CT Event: {}", (int)event);
+                elogd(A2DPAPPTAG, "Unhandled AVRC CT Event: {}", (int)event);
                 break;
         }
     }
@@ -850,7 +850,7 @@ private:
             mRemoteVol0to127 = param.volume;
             setLocalVolume(mRemoteVol0to127);
         } else {
-            CRTLogWarn("Failed to set volume to max: {} ({})", esp_err_to_name(err), err);
+            etlogw("Failed to set volume to max: {} ({})", esp_err_to_name(err), err);
         }
     }
 
@@ -861,14 +861,14 @@ private:
 
         if (!mRunning && framesAvail >= (kSafetyOffsetFrames)) {
             mRunning = true;
-            CRLogDebug(A2DPAPPTAG, "Transition to RUNNING, avail={}", framesAvail);
+            elogd(A2DPAPPTAG, "Transition to RUNNING, avail={}", framesAvail);
         }
 
         if (mRunning) {
 
             if (framesAvail < numFrames) {
                 mRunning = false;
-                CRLogDebug(A2DPAPPTAG, "Transition to PRIMING, avail={}", framesAvail);
+                elogd(A2DPAPPTAG, "Transition to PRIMING, avail={}", framesAvail);
             } else {
 
                 uint16_t framesLeft = numFrames;

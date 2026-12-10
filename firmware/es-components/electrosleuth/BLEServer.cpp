@@ -12,7 +12,7 @@
 #include "esp_gatts_api.h"
 #include "utility/Timer.h"
 
-#include "platform/CRLog.h"
+#include "platform/elog.h"
 
 #include <memory>
 #include <string>
@@ -63,7 +63,7 @@ public:
 
     void start()
     {
-        CRLogInfo(LOGTAG, "BLE server starting");
+        elogi(LOGTAG, "BLE server starting");
 
         ESP_ERROR_CHECK(esp_ble_gatts_register_callback([](esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param) {
             sServer->onGATTServerEvent(event, gatts_if, param);
@@ -79,7 +79,7 @@ public:
 
     void startAdvertising()
     {
-        CRLogInfo(LOGTAG, "Starting advertising");
+        elogi(LOGTAG, "Starting advertising");
         esp_ble_adv_params_t advParams = {
             // advertising intervals in units of 0.625ms. Setting too low causes audible coex issues to the downlink audio
             // (distortion) when running BT classic in an HFP session
@@ -97,7 +97,7 @@ public:
 
     void onGAPEvent(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param)
     {
-        CRLogTrace(LOGTAG, "BLE GAP event: {}", (int32_t)event);
+        elogt(LOGTAG, "BLE GAP event: {}", (int32_t)event);
 
         switch (event) {
             case ESP_GAP_BLE_ADV_DATA_SET_COMPLETE_EVT:
@@ -108,13 +108,13 @@ public:
             case ESP_GAP_BLE_ADV_START_COMPLETE_EVT:
                 /* advertising start complete event to indicate advertising start successfully or failed */
                 if (param->adv_start_cmpl.status != ESP_BT_STATUS_SUCCESS) {
-                    CRLogError(LOGTAG, "Advertising start failed: {}", (int32_t)param->adv_start_cmpl.status);
+                    eloge(LOGTAG, "Advertising start failed: {}", (int32_t)param->adv_start_cmpl.status);
                 }else{
-                    CRLogInfo(LOGTAG, "Advertising started successfully");
+                    elogi(LOGTAG, "Advertising started successfully");
                 }
                 break;
             case ESP_GAP_BLE_UPDATE_CONN_PARAMS_EVT:
-                CRLogInfo(LOGTAG, "Connection params update: status={} min_int={} max_int={} conn_int={} latency={} timeout={}",
+                elogi(LOGTAG, "Connection params update: status={} min_int={} max_int={} conn_int={} latency={} timeout={}",
                     (int32_t)param->update_conn_params.status,
                     param->update_conn_params.min_int,
                     param->update_conn_params.max_int,
@@ -129,7 +129,7 @@ public:
 
     void onGATTServerEvent(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param)
     {
-        // CRLogDebug(LOGTAG, "GATT event: {} if: {}", (int32_t)event, (int32_t)gatts_if);
+        // elogd(LOGTAG, "GATT event: {} if: {}", (int32_t)event, (int32_t)gatts_if);
         switch (event) {
             case ESP_GATTS_REG_EVT:
             {   
@@ -196,15 +196,15 @@ public:
 
                 ESP_ERROR_CHECK(esp_ble_gatts_create_attr_tab(gatt_db, gatts_if, HRS_IDX_NB, kServiceInstanceId));
 
-                CRLogTrace(LOGTAG, "Registered adv data and attr table!");
+                elogt(LOGTAG, "Registered adv data and attr table!");
                 break;
             }
             case ESP_GATTS_START_EVT:
-                CRLogInfo(LOGTAG, "BLE service started. Status={}, service_handle={}", (int32_t)param->start.status, param->start.service_handle);
+                elogi(LOGTAG, "BLE service started. Status={}, service_handle={}", (int32_t)param->start.status, param->start.service_handle);
                 break;
             case ESP_GATTS_CONNECT_EVT:
             {
-                CRLogInfo(LOGTAG, "GATT Connected! Interval = {} ({} ms) latency = {} timeout = {}",
+                elogi(LOGTAG, "GATT Connected! Interval = {} ({} ms) latency = {} timeout = {}",
                     (int32_t)param->connect.conn_params.interval, 1.25f * (float)param->connect.conn_params.interval, param->connect.conn_params.latency,
                     param->connect.conn_params.timeout);
 
@@ -234,28 +234,28 @@ public:
             case ESP_GATTS_MTU_EVT:
                 // the max message size is always MTU size - 3 for some reason
                 mState.maxMessageSize = param->mtu.mtu - 3;
-                CRLogInfo(LOGTAG, "MTU changed to {} bytes. Max message size is now {}", param->mtu.mtu, mState.maxMessageSize);
+                elogi(LOGTAG, "MTU changed to {} bytes. Max message size is now {}", param->mtu.mtu, mState.maxMessageSize);
                 break;
             case ESP_GATTS_READ_EVT:
                 break;
             case ESP_GATTS_WRITE_EVT:
                 if (!param->write.is_prep){
                     // the data length of gattc write  must be less than GATTS_DEMO_CHAR_VAL_LEN_MAX.
-                    // CRLogInfo(LOGTAG, "GATT_WRITE_EVT, handle = {}, value len {}, value :", param->write.handle, param->write.len);
+                    // elogi(LOGTAG, "GATT_WRITE_EVT, handle = {}, value len {}, value :", param->write.handle, param->write.len);
                     // esp_log_buffer_hex(LOGTAG, param->write.value, param->write.len);
 
                     if (mServiceHandleTable[IDX_CHAR_CFG_A] == param->write.handle && param->write.len == 2){
 
                         uint16_t descr_value = param->write.value[1]<<8 | param->write.value[0];
                         if (descr_value == 0x0002) {
-                            CRLogInfo(LOGTAG, "Indicate enabled for JSONRPC characteristic");
+                            elogi(LOGTAG, "Indicate enabled for JSONRPC characteristic");
                             mJSONIndicateIface = gatts_if;
                             mJSONIndicateConnId = param->write.conn_id;
 
                         } else if (descr_value == 0x0000){
-                            CRLogInfo(LOGTAG, "Indicate disabled for JSONRPC characteristic");
+                            elogi(LOGTAG, "Indicate disabled for JSONRPC characteristic");
                         } else{
-                            CRLogError(LOGTAG, "Unknown descr value");
+                            eloge(LOGTAG, "Unknown descr value");
                             esp_log_buffer_hex(LOGTAG, param->write.value, param->write.len);
                         }
                     }
@@ -263,13 +263,13 @@ public:
 
                         uint16_t descr_value = param->write.value[1]<<8 | param->write.value[0];
                         if (descr_value == 0x0002) {
-                            CRLogInfo(LOGTAG, "Indicate enabled for binary characteristic");
+                            elogi(LOGTAG, "Indicate enabled for binary characteristic");
                             mBinIndicateIface = gatts_if;
                             mBinIndicateConnId = param->write.conn_id;
                         } else if (descr_value == 0x0000){
-                            CRLogInfo(LOGTAG, "Indicate disabled for binary characteristic");
+                            elogi(LOGTAG, "Indicate disabled for binary characteristic");
                         } else{
-                            CRLogError(LOGTAG, "Unknown descr value");
+                            eloge(LOGTAG, "Unknown descr value");
                             esp_log_buffer_hex(LOGTAG, param->write.value, param->write.len);
                         }
                     }
@@ -286,7 +286,7 @@ public:
                     }
                 } else {
                     /* handle prepare write */
-                    CRLogInfo(LOGTAG, "handle prepare write");
+                    elogi(LOGTAG, "handle prepare write");
                     // example_prepare_write_event_env(gatts_if, &prepare_write_env, param);
                 }
                 break;
@@ -303,7 +303,7 @@ public:
                     mCurrSendingBinFile = nullptr;
                 }
                 mState.maxMessageSize = 0;
-                CRLogInfo(LOGTAG, "ESP_GATTS_DISCONNECT_EVT, reason = 0x{}", (int32_t)param->disconnect.reason);
+                elogi(LOGTAG, "ESP_GATTS_DISCONNECT_EVT, reason = 0x{}", (int32_t)param->disconnect.reason);
 
                 // upon disconnection, we should start advertising again unless we've been intentionally disabled from doing so (BT classic coex issues)
                 if (!mDisabled) {
@@ -312,13 +312,13 @@ public:
                 break;
             case ESP_GATTS_CREAT_ATTR_TAB_EVT:
                 if (param->add_attr_tab.status != ESP_GATT_OK){
-                    CRLogError(LOGTAG, "Create attribute table failed, error code=0x{:X}", (int32_t)param->add_attr_tab.status);
+                    eloge(LOGTAG, "Create attribute table failed, error code=0x{:X}", (int32_t)param->add_attr_tab.status);
                 }
                 else if (param->add_attr_tab.num_handle != HRS_IDX_NB){
-                    CRLogError(LOGTAG, "Created attribute table abnormally, num_handle ({}) doesn't equal to HRS_IDX_NB({})", param->add_attr_tab.num_handle, (int32_t)HRS_IDX_NB);
+                    eloge(LOGTAG, "Created attribute table abnormally, num_handle ({}) doesn't equal to HRS_IDX_NB({})", param->add_attr_tab.num_handle, (int32_t)HRS_IDX_NB);
                 }
                 else {
-                    CRLogTrace(LOGTAG, "Created attribute table successfully, handle = {}",param->add_attr_tab.num_handle);
+                    elogt(LOGTAG, "Created attribute table successfully, handle = {}",param->add_attr_tab.num_handle);
                     memcpy(mServiceHandleTable, param->add_attr_tab.handles, sizeof(mServiceHandleTable));
                     ESP_ERROR_CHECK(esp_ble_gatts_start_service(mServiceHandleTable[IDX_SVC]));
                 }
@@ -345,7 +345,7 @@ public:
     void handleJSONRPCCharWrite(string const& str)
     {
         if (!nlohmann::json::accept(str)) {
-            CRLogWarn(LOGTAG, "Invalid JSON string received, ignoring");
+            elogw(LOGTAG, "Invalid JSON string received, ignoring");
             return;
         }
         auto json = nlohmann::json::parse(str);
@@ -356,7 +356,7 @@ public:
         string errorMsg;
 
         if (!json.contains("method") || !json["method"].is_string()) {
-            CRLogWarn(LOGTAG, "RPC message missing method field");
+            elogw(LOGTAG, "RPC message missing method field");
             errorCode = 400;
             errorMsg = "Missing 'method' field";
         } else {
@@ -403,7 +403,7 @@ public:
         uint8_t domain = data[0];
 
         if (mBinaryHandlers.find(domain) == mBinaryHandlers.end()) {
-            CRLogWarn(LOGTAG, "Received binary data for domain {} but no handler registered, ignoring", domain);
+            elogw(LOGTAG, "Received binary data for domain {} but no handler registered, ignoring", domain);
             return;
         }
 
@@ -418,7 +418,7 @@ public:
         mCurrSendingStrIdx = 0;
 
         // if (mCurrSendingStr.size() > mState.maxMessageSize) {
-        //     CRTLogInfo("Notification string of length {} will be fragmented into {}-byte chunks while sending", mCurrSendingStr.size(), mState.maxMessageSize);
+        //     etlogi("Notification string of length {} will be fragmented into {}-byte chunks while sending", mCurrSendingStr.size(), mState.maxMessageSize);
         // }
         sendNextJSONFragment();
     }
@@ -433,9 +433,9 @@ public:
                                 bytesThisTime, (uint8_t*)mCurrSendingStr.c_str() + mCurrSendingStrIdx, true);
 
         if (err != ESP_OK) {
-            CRTLogError("Indication send failed!! {}", err);
+            etloge("Indication send failed!! {}", err);
         } else {
-            // CRTLogDebug("Sent {} bytes at offset {}", bytesThisTime, mCurrSendingStrIdx);
+            // etlogd("Sent {} bytes at offset {}", bytesThisTime, mCurrSendingStrIdx);
             mCurrSendingStrIdx += bytesThisTime;
 
             // clear the string when we're done
@@ -459,7 +459,7 @@ public:
 
         uint32_t chunkSize = mState.maxMessageSize - kDomainPlusHeaderSize;
         if (mCurrSendingBinFileSize > chunkSize) {
-            CRTLogInfo("Bin file of length {} will be fragmented into {}-byte chunks while sending", mCurrSendingBinFileSize, chunkSize);
+            etlogi("Bin file of length {} will be fragmented into {}-byte chunks while sending", mCurrSendingBinFileSize, chunkSize);
         }
         sendNextBinaryFragment();
     }
@@ -475,30 +475,30 @@ public:
 
         mCurrSendingBinFile->read(chunkData.data() + kDomainPlusHeaderSize, bytesThisTime);
         if (!*mCurrSendingBinFile) {
-            CRTLogError("READ ERROR!!");
+            etloge("READ ERROR!!");
         }
 
         if (mCurrSendingBinFile->gcount() != bytesThisTime) {
-            CRTLogError("Read error during send. Tried to readn {} but read {}!!", bytesThisTime, mCurrSendingBinFile->gcount());
+            etloge("Read error during send. Tried to readn {} but read {}!!", bytesThisTime, mCurrSendingBinFile->gcount());
         }
 
         esp_err_t err = esp_ble_gatts_send_indicate(mBinIndicateIface, mBinIndicateConnId, mServiceHandleTable[IDX_CHAR_VAL_B],
                                 bytesThisTime + kDomainPlusHeaderSize, (uint8_t*)chunkData.data(), true);
 
         if (err != ESP_OK) {
-            CRTLogError("Binary indication send failed! {}", err);
+            etloge("Binary indication send failed! {}", err);
 
             // back up the file read pointer if it failed
             mCurrSendingBinFile->seekg(mCurrSendingBinOffset, std::ios_base::beg);
         } else {
-            // CRTLogDebug("Sent {} bytes at offset {}", bytesThisTime, mCurrSendingBinOffset);
+            // etlogd("Sent {} bytes at offset {}", bytesThisTime, mCurrSendingBinOffset);
             mCurrSendingBinOffset += bytesThisTime;
 
             // clear the string when we're done
             if (mCurrSendingBinOffset >= mCurrSendingBinFileSize) {
                 mCurrSendingBinFile->close();
                 mCurrSendingBinFile = nullptr;
-                CRTLogInfo("Finished sending file");
+                etlogi("Finished sending file");
             }
         }
     }

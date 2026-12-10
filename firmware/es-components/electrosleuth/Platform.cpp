@@ -28,8 +28,7 @@
 #include "esp_efuse.h"
 #include "esp_ota_ops.h"
 
-#include "platform/Testing.h"
-#include "platform/CRLog.h"
+#include "platform/elog.h"
 #include "bluetooth/HFPApp.h"
 
 #include <map>
@@ -120,11 +119,11 @@ esp_err_t initBluetooth(BTConfig const& config)
                     default: pmMode = "UNKNOWN"; break;
                 }
 
-                CRLogTrace("GAP", "BT Mode changed to {}", pmMode);
+                elogt("GAP", "BT Mode changed to {}", pmMode);
                 break;
             }
             default:
-            CRLogTrace("GAP", "GAP event cb: {}", (int)event);
+            elogt("GAP", "GAP event cb: {}", (int)event);
                 break;
         }
 
@@ -138,7 +137,7 @@ esp_err_t initBluetooth(BTConfig const& config)
     // svc = cod.service;
     // maj = cod.major;
     // min = cod.minor;
-    // CRLogDebug("GAP", "Current COD: {:X}:{:X}:{:X}", svc, maj, min);
+    // elogd("GAP", "Current COD: {:X}:{:X}:{:X}", svc, maj, min);
 
     // initialize our BT class of device according to the specified device type
     // reference: https://www.ampedrftech.com/datasheets/cod_definition.pdf

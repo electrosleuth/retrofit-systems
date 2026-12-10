@@ -6,7 +6,7 @@
 
 #include "UISoundSource.h"
 #include "main.h"
-#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/platform/elog.h"
 #include "UISounds.h"
 
 #include <vector>
@@ -137,7 +137,7 @@ public:
         mSampleGainLin = pow10f(level_db / 20.f);
         mCurrSampleIdx = 0;
 
-        CRTLogInfo("Triggering UI sound {} at level: {:.1f} dBfs", (int)sound, level_db);
+        etlogi("Triggering UI sound {} at level: {:.1f} dBfs", (int)sound, level_db);
 
         switch (sound) {
             case UISOUND_BT_CONNECTED:

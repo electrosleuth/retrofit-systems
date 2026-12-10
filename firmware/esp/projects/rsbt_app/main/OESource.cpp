@@ -7,7 +7,7 @@
 #include "OESource.h"
 #include "main.h"
 #include "electrosleuth/platform/GPIO.h"
-#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/platform/elog.h"
 
 namespace es {
 

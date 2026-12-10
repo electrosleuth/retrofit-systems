@@ -80,7 +80,7 @@ public:
 
         float temp_C = temperature_K - 273.15;
 
-        CRLogDebug("NTC", "NTC Temp: raw = {}, voltage = {:.2f} V, resistance = {:.2f} Ohms, temp = {:.2f} C", raw_value, voltage, resistance, temp_C);
+        elogd("NTC", "NTC Temp: raw = {}, voltage = {:.2f} V, resistance = {:.2f} Ohms, temp = {:.2f} C", raw_value, voltage, resistance, temp_C);
 
         // Convert from Kelvin to milli-Celsius
         return temp_C * 1000;

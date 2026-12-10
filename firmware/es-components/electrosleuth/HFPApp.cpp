@@ -21,7 +21,7 @@
 #include "electrosleuth/dsp/VoiceProcessing.h"
 #include "electrosleuth/platform/Platform.h"
 #include "electrosleuth/utility/PersistentStore.h"
-#include "platform/CRLog.h"
+#include "platform/elog.h"
 #include "bluetooth/BLEServer.h"
 #include "utility/HistoricalAudioBuffer.h"
 
@@ -110,7 +110,7 @@ public:
         // because if our VA command was to make a phone call, we'll get an end to the VA session then a start again after
         // a short (~400ms) delay. This timer keeps us from thrashing back to A2DP then back to phone
         mPostVAWaitTimer = make_unique<Timer>(1.5f, false, [this]() {
-            CRTLogDebug("Post VA wait timer fired");
+            etlogd("Post VA wait timer fired");
             mState.callState = CallState::idle;
             notifyStateChange();
         });
@@ -180,7 +180,7 @@ public:
         bool vaInProgress = (mNextAudioSetupIsVoiceAssist && audioConnected) || newState.vaState == ESP_HF_VR_STATE_ENABLED;
         bool prevVAInProgress = mNextAudioSetupIsVoiceAssist || mBTHFPState.vaState == ESP_HF_VR_STATE_ENABLED;
 
-        CRTLogDebug("BTHFP State Connect={} Audio={} VA={} Setup={}",
+        etlogd("BTHFP State Connect={} Audio={} VA={} Setup={}",
             (int)newState.connectionState, (int)newState.audioState, (int)newState.vaState, (int)newState.setupState);
 
         // if the BLE server is being used, we need to disconnect BLE and stop advertising while HFP audio is active, otherwise
@@ -197,7 +197,7 @@ public:
         } else if (audioConnected && vaInProgress) {
             mState.callState = CallState::voiceAssist;
         } else if (prevVAInProgress && !vaInProgress) {
-            CRTLogDebug("VA session ended, starting wait timer...");
+            etlogd("VA session ended, starting wait timer...");
             mState.callState = CallState::postVoiceAssistWait;
             mPostVAWaitTimer->start();
             notifyStateChange();
@@ -213,7 +213,7 @@ public:
             mNextAudioSetupIsVoiceAssist = false;
         }
         if (audioConnected && !prevAudioConnected) {
-            CRTLogDebug("Stopping VA wait timer");
+            etlogd("Stopping VA wait timer");
             mPostVAWaitTimer->stop();
         }
 
@@ -269,45 +269,45 @@ public:
             case ESP_HF_CLIENT_VOLUME_CONTROL_EVT:          /*!< audio volume control command from AG, provided by +VGM or +VGS message */
             {
                 float dbVol = getdBVol(param.volume_control.volume);
-                CRLogDebug(LOGTAG, "{} volume set to {} ({:.1f} dB)", param.volume_control.type == ESP_HF_VOLUME_CONTROL_TARGET_SPK ? "speaker" : "mic", param.volume_control.volume, dbVol);
+                elogd(LOGTAG, "{} volume set to {} ({:.1f} dB)", param.volume_control.type == ESP_HF_VOLUME_CONTROL_TARGET_SPK ? "speaker" : "mic", param.volume_control.volume, dbVol);
                 if (mAudioClient) mAudioClient->setVolume(dbVol);
                 break;
             }
             case ESP_HF_CLIENT_RING_IND_EVT:
-                CRLogDebug(LOGTAG, "Incoming phone call ringing!");
+                elogd(LOGTAG, "Incoming phone call ringing!");
                 break;
             case ESP_HF_CLIENT_CLIP_EVT:
-                CRLogDebug(LOGTAG, "Incoming phone number: {}", param.clip.number);
+                elogd(LOGTAG, "Incoming phone number: {}", param.clip.number);
                 mState.callState = CallState::incomingRing;
                 mState.callerName = param.clip.number;
                 notifyStateChange();
                 break;
             case ESP_HF_CLIENT_CIND_CALL_EVT:
-                CRLogDebug(LOGTAG, "Call status: {}", param.call.status == ESP_HF_CALL_STATUS_CALL_IN_PROGRESS ? "IN PROGRESS" : "NONE");
+                elogd(LOGTAG, "Call status: {}", param.call.status == ESP_HF_CALL_STATUS_CALL_IN_PROGRESS ? "IN PROGRESS" : "NONE");
                 break;
             case ESP_HF_CLIENT_CIND_SERVICE_AVAILABILITY_EVT:
-                CRLogDebug(LOGTAG, "Service availability: {}AVAILABLE", param.service_availability.status == ESP_HF_NETWORK_STATE_AVAILABLE ? "" : "UN");
+                elogd(LOGTAG, "Service availability: {}AVAILABLE", param.service_availability.status == ESP_HF_NETWORK_STATE_AVAILABLE ? "" : "UN");
                 break;
             case ESP_HF_CLIENT_CIND_BATTERY_LEVEL_EVT:
-                // CRLogDebug(LOGTAG, "Battery level: {}", (int)param.battery_level.value);
+                // elogd(LOGTAG, "Battery level: {}", (int)param.battery_level.value);
                 break;
             case ESP_HF_CLIENT_BSIR_EVT:
-                CRLogDebug(LOGTAG, "In-band ringtone: {}PROVIDED", param.bsir.state == ESP_HF_CLIENT_IN_BAND_RINGTONE_PROVIDED ? "" : "NOT ");
+                elogd(LOGTAG, "In-band ringtone: {}PROVIDED", param.bsir.state == ESP_HF_CLIENT_IN_BAND_RINGTONE_PROVIDED ? "" : "NOT ");
                 break;
             case ESP_HF_CLIENT_CIND_SIGNAL_STRENGTH_EVT:
-                // CRLogDebug(LOGTAG, "Signal strength: {}", param.signal_strength.value);
+                // elogd(LOGTAG, "Signal strength: {}", param.signal_strength.value);
                 break;
             case ESP_HF_CLIENT_CIND_ROAMING_STATUS_EVT:
-                // CRLogDebug(LOGTAG, "Roaming: {}", (int)param.roaming.status);
+                // elogd(LOGTAG, "Roaming: {}", (int)param.roaming.status);
                 break;
             case ESP_HF_CLIENT_CIND_CALL_HELD_EVT:
-                // CRLogDebug(LOGTAG, "Call hold status: {}", (int)param.call_held.status);
+                // elogd(LOGTAG, "Call hold status: {}", (int)param.call_held.status);
                 break;
             case ESP_HF_CLIENT_AT_RESPONSE_EVT:
-                // CRLogDebug(LOGTAG, "AT response code: {} error: {}", (int)param.at_response.code, (int)param.at_response.cme);
+                // elogd(LOGTAG, "AT response code: {} error: {}", (int)param.at_response.code, (int)param.at_response.cme);
                 break;
             default:
-                CRLogWarn(LOGTAG, "Unhandled HFP event: {}", (int)event);
+                elogw(LOGTAG, "Unhandled HFP event: {}", (int)event);
                 break;
         }
     }
@@ -339,7 +339,7 @@ public:
         } else if (std::holds_alternative<media::cmd::EndCall>(cmd)) {
             esp_hf_client_reject_call();    // no function for end, reject does the correct thing
         } else if (std::holds_alternative<media::cmd::StartVoiceAssist>(cmd)) {
-            CRTLogDebug("Sending voice assist START command");
+            etlogd("Sending voice assist START command");
             mNextAudioSetupIsVoiceAssist = true;
 
             // ignore triggers to end VA until we get (emperically tested) GAP confirmation that mode is ACTIVE, after which
@@ -349,14 +349,14 @@ public:
             esp_hf_client_start_voice_recognition();
         } else if (std::holds_alternative<media::cmd::EndVoiceAssist>(cmd)) {
             if (!mIgnoreVAEndCommands) {
-                CRTLogDebug("Sending voice assist STOP command");
+                etlogd("Sending voice assist STOP command");
 
                 // signal an immediate stop of uplink processing since the issuing of the end VA command chews up resources
                 // stopping the uplink DSP saves us from having downlink underruns
                 mShouldSkipUplinkDSP = true;
                 esp_hf_client_stop_voice_recognition();
             } else {
-                CRTLogWarn("Ignoring VA end command when not safe to issue");
+                etlogw("Ignoring VA end command when not safe to issue");
             }
         } else if (std::holds_alternative<media::cmd::DumpTapPoints>(cmd)) {
             dumpECTapPoints();
@@ -488,9 +488,9 @@ public:
             }
             string fname = emio::format("/sd0/HFP_{}.wav", fileNum);
             mShouldSkipUplinkDSP = true;
-            CRTLogInfo("Dumping historical audio buffer to {}", fname);
+            etlogi("Dumping historical audio buffer to {}", fname);
             mECHAB->dump(fname);
-            CRTLogInfo("Finished dumping historical audio buffer");
+            etlogi("Finished dumping historical audio buffer");
             hfpNVSStore.set<uint8_t>("capFileCnt", fileNum + 1);
             mShouldSkipUplinkDSP = false;
         }
@@ -537,7 +537,7 @@ public:
     {
         if (sHFPApp->mRingBuffersValid) {
             if (xRingbufferSend(sHFPApp->mHFPRxDataBuffer, (void *)inBuffer, numBytes, 0) != pdTRUE) {
-                CRTLogWarn("Downlink buffer full!");
+                etlogw("Downlink buffer full!");
             }
         }
     }
@@ -595,7 +595,7 @@ public:
 
             if (!mRunning) {
                 mRunning = true;
-                // CRLogDebug(LOGTAG, "Transitioned to RUNNING");
+                // elogd(LOGTAG, "Transitioned to RUNNING");
             }
 
             renderedDownlink = true;
@@ -626,7 +626,7 @@ public:
 
             if (mRunning) {
                 mRunning = false;
-                // CRLogDebug(LOGTAG, "Transitioned to BUFFERING");
+                // elogd(LOGTAG, "Transitioned to BUFFERING");
             }
             std::fill(outputs[0], outputs[0] + numFrames, 0);
         }
@@ -677,7 +677,7 @@ public:
 
         // write the processed capture data to the ring buffer to be sent to the phone
         if (pdFALSE == xRingbufferSend(mHFPTxDataBuffer, (void *)pIntECOut, numFrames * bytesPerFrame, 0)) {
-            // CRLogWarn(LOGTAG, "Uplink intermed queue full");
+            // elogw(LOGTAG, "Uplink intermed queue full");
         }
 
         esp_hf_client_outgoing_data_ready();
@@ -700,7 +700,7 @@ public:
     void informGAPEvent(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param)
     {
         if (event == ESP_BT_GAP_MODE_CHG_EVT && param->mode_chg.mode == ESP_BT_PM_MD_ACTIVE) {
-            CRTLogDebug("VA end commands valid again");
+            etlogd("VA end commands valid again");
             mIgnoreVAEndCommands = false;
         }
     }

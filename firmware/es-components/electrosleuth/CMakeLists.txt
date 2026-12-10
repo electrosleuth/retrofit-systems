@@ -16,7 +16,7 @@ idf_component_register(SRCS "SerialControl.cpp" "BackgroundTask.cpp" "IS31FL3196
                             "BU97550KVM.cpp"
                             "AIC3104Codec.cpp"
                             "AIC3204Codec.cpp"
-                            "CRLog.cpp"
+                            "elog.cpp"
                             "BLEOTA.cpp"
                             "CrashReporter.cpp"
                             "MediaCenter.cpp"

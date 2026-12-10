@@ -34,7 +34,7 @@ public:
         assert(rsp_buffer_len >= 2); // at least two bytes for the opcode and error code
 
         if (opcode.is_response) {
-            CRTLogInfo("Received response message, but this handler only processes requests");
+            etlogi("Received response message, but this handler only processes requests");
             return error_result(Error::invalid_reqrsp_flag);
         }
 
@@ -53,7 +53,7 @@ public:
             case Domain::system:
                 return handle_rbci_system_request(static_cast<rbci::System_Method>(opcode.method), args_start, args_len);
             default:
-                CRTLogWarn("Unhandled RBCI domain: {}", static_cast<int>(opcode.domain));
+                etlogw("Unhandled RBCI domain: {}", static_cast<int>(opcode.domain));
                 return error_result(Error::invalid_domain);
         }
     }
@@ -85,23 +85,23 @@ private:
     void handle_rbci_transport_ctl_request(rbci::media::Transport_Ctl_Req_Args const* args) {
         switch (args->action) {
             case rbci::media::Transport_Ctl::play:
-                CRTLogInfo("PLAY cmd received");
+                etlogi("PLAY cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Play()));
                 break;
             case rbci::media::Transport_Ctl::pause:
-                CRTLogInfo("PAUSE cmd received");
+                etlogi("PAUSE cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Pause()));
                 break;
             case rbci::media::Transport_Ctl::next_track:
-                CRTLogInfo("NEXT TRACK cmd received");
+                etlogi("NEXT TRACK cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Next()));
                 break;
             case rbci::media::Transport_Ctl::previous_track:
-                CRTLogInfo("PREVIOUS TRACK cmd received");
+                etlogi("PREVIOUS TRACK cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Previous()));
                 break;
             default:
-                CRTLogWarn("Unhandled transport control action: {}", static_cast<int>(args->action));
+                etlogw("Unhandled transport control action: {}", static_cast<int>(args->action));
                 break;
         }
     }
@@ -116,7 +116,7 @@ private:
                 return success_result(nullptr, 0);
             }
             default:
-                CRTLogWarn("Unhandled media method: {}", static_cast<int>(method));
+                etlogw("Unhandled media method: {}", static_cast<int>(method));
                 return error_result(Error::invalid_method);
         }
     }
@@ -128,7 +128,7 @@ private:
                     return error_result(Error::insufficient_args_len);
                 }
                 auto* args = reinterpret_cast<const rbci::system::Checkin_Req_Args*>(data);
-                CRTLogInfo("Host processor checked in. Version = {}.{}.{}. BT name = {}",
+                etlogi("Host processor checked in. Version = {}.{}.{}. BT name = {}",
                     args->host_version_major, args->host_version_minor, args->host_version_patch, args->bt_name);
                 
                 // save the BT name to NVS. It will be used at next startup
@@ -145,7 +145,7 @@ private:
                 if (len < sizeof(rbci::system::Power_Down_Req_Args)) {
                     return error_result(Error::insufficient_args_len);
                 }
-                CRTLogInfo("Power down request received from host processor");
+                etlogi("Power down request received from host processor");
 
                 // stop all media sources
                 es::media::stop();
@@ -157,12 +157,12 @@ private:
                 // stop rendering audio alltogether
                 sause::server::stop();
 
-                CRTLogInfo("Power down preparation complete");
+                etlogi("Power down preparation complete");
 
                 break;
             }
             default:
-                CRTLogWarn("Unhandled system method: {}", static_cast<int>(method));
+                etlogw("Unhandled system method: {}", static_cast<int>(method));
                 return error_result(Error::invalid_method);
         }
         return success_result(nullptr, 0);

@@ -5,7 +5,7 @@
 //
 
 #include "driver/TMP116.h"
-#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/platform/elog.h"
 
 int16_t convertToNativeInt16(uint16_t value) {
     // Check the sign bit (most significant bit)

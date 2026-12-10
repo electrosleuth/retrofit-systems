@@ -8,7 +8,7 @@
 
 #include "platform/FactoryReset.h"
 #include "bluetooth/BLEServer.h"
-#include "platform/CRLog.h"
+#include "platform/elog.h"
 
 #include <vector>
 
@@ -47,9 +47,9 @@ public:
     {
         ble::addJSONRPCHandler("factoryReset", [this](string method, nlohmann::json const& params, nlohmann::json& result) -> optional<ble::Error> {
             if (method == "trigger") {
-                CRTLogInfo("Factory reset triggered, initiating...");
+                etlogi("Factory reset triggered, initiating...");
                 triggerReset();
-                CRTLogInfo("Factory reset complete, restart to take effect");
+                etlogi("Factory reset complete, restart to take effect");
                 return nullopt;
             }
 

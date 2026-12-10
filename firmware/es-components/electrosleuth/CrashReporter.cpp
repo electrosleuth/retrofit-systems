@@ -6,7 +6,7 @@
 
 #include "platform/Platform.h"
 #include "platform/CrashReporter.h"
-#include "platform/CRLog.h"
+#include "platform/elog.h"
 #include "platform/FactoryReset.h"
 #include "platform/Status.h"
 #include "platform/BackgroundTask.h"
@@ -87,18 +87,18 @@ public:
 
             esp_partition_t const* filePart = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, "files");
             if (!filePart) {
-                CRTLogError("Failed to find files partition to erase!");
+                etloge("Failed to find files partition to erase!");
                 return;
             }
 
-            CRTLogInfo("Erasing files partition");
+            etlogi("Erasing files partition");
             auto err = esp_partition_erase_range(filePart, 0, filePart->size);
             if (err != ESP_OK) {
-                CRTLogError("Failed to erase files partition: {}", err);
+                etloge("Failed to erase files partition: {}", err);
                 return;
             }
 
-            CRTLogInfo("Re-mounting files partition to force format");
+            etlogi("Re-mounting files partition to force format");
             mountFATFs();
         });
 
@@ -153,7 +153,7 @@ public:
 
     void runLateInit()
     {
-        CRTLogInfo("Reset reason: {} Next crash idx: {}, wrapped: {}, total crash reports: {}, panic resets: {}",
+        etlogi("Reset reason: {} Next crash idx: {}, wrapped: {}, total crash reports: {}, panic resets: {}",
             (int)esp_reset_reason(), mNextCrashIndex, mCrashIndexWrapped, mState.totalCrashes, mState.panicResetCount);
     }
 
@@ -191,9 +191,9 @@ public:
         bool collectCrashData = mConfig.saveCrashReports && crashed();
 
         if (collectCrashData) {
-            CRTLogInfo("Crash occurred, generating crash report...");
+            etlogi("Crash occurred, generating crash report...");
         } else {
-            CRTLogInfo("Generating diagnostic report...");
+            etlogi("Generating diagnostic report...");
         }
 
         // get the buffer of logs from before the crash
@@ -226,22 +226,22 @@ public:
         bool coreDumpImageCheckPassed = false;
         esp_err_t err;
         if (collectCrashData) {
-            CRTLogInfo("Checking coredump validity...");
+            etlogi("Checking coredump validity...");
             auto startCDCheckT = esp_timer_get_time();
             err = esp_core_dump_image_check();
             auto endCDCheckT = esp_timer_get_time();
 
             // if the partition is blank (aka no problems, just no core dump right now), it'll return ESP_ERR_NOT_FOUND (our modification) - don't erase
             if (err != ESP_OK && err != ESP_ERR_NOT_FOUND) {
-                CRTLogWarn("coredump image invalid, (err=0x{:X}), erasing...", err);
+                etlogw("coredump image invalid, (err=0x{:X}), erasing...", err);
                 err = esp_core_dump_image_erase();
                 if (err != ESP_OK) {
-                    CRTLogError("Failed to erase core dump partition (err=0x{:X})", err);
+                    etloge("Failed to erase core dump partition (err=0x{:X})", err);
                 }
                 diagData["cdcorrupt"] = true;
             } else if (err == ESP_OK) {
                 coreDumpImageCheckPassed = true;
-                CRTLogInfo("Validated coredump validity in {:.2f} seconds", (float)(endCDCheckT - startCDCheckT) / (float)1e6 );
+                etlogi("Validated coredump validity in {:.2f} seconds", (float)(endCDCheckT - startCDCheckT) / (float)1e6 );
                 diagData["cdcorrupt"] = false;
             }
         }
@@ -256,7 +256,7 @@ public:
         FILE* diagDataFile = fopen(diagDataPath.c_str(), "w");
         if (diagDataFile) {
 
-            CRTLogInfo("Writing diagnostics info JSON to file...");
+            etlogi("Writing diagnostics info JSON to file...");
 
             auto startT = esp_timer_get_time();
 
@@ -264,17 +264,17 @@ public:
             auto diagDataStr = diagData.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
             int written = fprintf(diagDataFile, diagDataStr.c_str());
             if (written != diagDataStr.size()) {
-                CRTLogError("Tried to write {} bytes of diag data to file but wrote {}", diagDataStr.size(), written);
+                etloge("Tried to write {} bytes of diag data to file but wrote {}", diagDataStr.size(), written);
             }
             fclose(diagDataFile);
 
             auto endT = esp_timer_get_time();
 
             auto deltaSecs = (float)(endT - startT) / (float)1e6;
-            CRTLogInfo("Wrote {} byte diag info to {} in {:.2f} seconds ({:.1f} kB/s)",
+            etlogi("Wrote {} byte diag info to {} in {:.2f} seconds ({:.1f} kB/s)",
                 diagDataStr.size(), diagDataPath, deltaSecs, (float)diagDataStr.size() / (1000.f * deltaSecs));
         } else {
-            CRTLogError("Failed to open diag info file at {}", diagDataPath);
+            etloge("Failed to open diag info file at {}", diagDataPath);
             return;
         }
 
@@ -294,7 +294,7 @@ public:
 
         // if this wasn't a crash but just a triggered diagnostic, we're done
         if (!collectCrashData) {
-            CRTLogInfo("Diagnostic report complete");
+            etlogi("Diagnostic report complete");
             mState.lifetimeDiags++;
             mNVS->set<uint32_t>(kLifetimeNumDiagsKey, mState.lifetimeDiags);
             return;
@@ -302,7 +302,7 @@ public:
 
         // we *should* have a coredump, but if it was corrupted, return early
         if (!coreDumpImageCheckPassed) {
-            CRTLogWarn("Coredump image check failed previously, not saving core");
+            etlogw("Coredump image check failed previously, not saving core");
             return;
         }
 
@@ -311,7 +311,7 @@ public:
         size_t cdLen;
         err = esp_core_dump_image_get(&cdFlashAddr, &cdLen);
         if (err != ESP_OK) {
-            CRTLogError("Coredump image get addr failed: {}", err);
+            etloge("Coredump image get addr failed: {}", err);
             return;
         }
 
@@ -320,18 +320,18 @@ public:
         spi_flash_mmap_handle_t mmapHandle;
         err = spi_flash_mmap(cdFlashAddr, cdLen, SPI_FLASH_MMAP_DATA, &pCoreDump, &mmapHandle);
         if (err != ESP_OK) {
-            CRTLogError("Failed to mmap core dump flash location: {}", err);
+            etloge("Failed to mmap core dump flash location: {}", err);
             return;
         }
         if (pCoreDump == nullptr) {
-            CRTLogError("mmap'd core dump pointer is NULL!");
+            etloge("mmap'd core dump pointer is NULL!");
             return;
         }
 
         // open a core dump file we'll write the data to
         FILE* cdFile = fopen(coreDumpPath.c_str(), "wb");
         if (!cdFile) {
-            CRTLogError("Failed to open core dump file for writing");
+            etloge("Failed to open core dump file for writing");
             return;
         }
 
@@ -339,19 +339,19 @@ public:
             auto startT = esp_timer_get_time();
 
             // write the mmap'd data to the file then close. This will take a few seconds
-            CRTLogInfo("Writing core...");
+            etlogi("Writing core...");
 
             int written = fwrite(pCoreDump, 1, cdLen, cdFile);
 
             if (written != cdLen) {
-                CRTLogError("Attempted to write core data of len {}, but fwrite returned {}", cdLen, written);
+                etloge("Attempted to write core data of len {}, but fwrite returned {}", cdLen, written);
             }
             fclose(cdFile);
 
             auto endT = esp_timer_get_time();
 
             auto deltaSecs = (float)(endT - startT) / (float)1e6;
-            CRTLogInfo("Wrote {} byte core dump to {} in {:.2f} seconds ({:.1f} kB/s)",
+            etlogi("Wrote {} byte core dump to {} in {:.2f} seconds ({:.1f} kB/s)",
                 cdLen, coreDumpPath, deltaSecs, (float)cdLen / (1000.f * deltaSecs));
 
             // unmap the memory region
@@ -360,14 +360,14 @@ public:
             // erase the core dump from its raw flash partition so that esp_core_dump_image_check() will return that there's no core dump available
             err = esp_core_dump_image_erase();
             if (err != ESP_OK) {
-                CRTLogError("Failed to erase core dump iamge");
+                etloge("Failed to erase core dump iamge");
             }
         }
     }
 
     optional<ble::Error> handleJSONRPC(string method, nlohmann::json const& params, nlohmann::json& result)
     {
-        CRTLogDebug("Diags JSON RPC received: {}", method);
+        etlogd("Diags JSON RPC received: {}", method);
         if (method == "summary") {
 
             result["crashTot"] = mState.totalCrashes;
@@ -441,7 +441,7 @@ public:
             uint32_t fileSize = mCoreDumpFile->tellg();
             mCoreDumpFile->seekg(0, ios::beg);
 
-            CRTLogDebug("Client requesting core dump for crash {}. Size = {} bytes", crashIndex, fileSize);
+            etlogd("Client requesting core dump for crash {}. Size = {} bytes", crashIndex, fileSize);
 
             result["size"] = fileSize;
 
@@ -477,7 +477,7 @@ public:
             memcpy(aesCtx.key, mConfig.signatureGenAESKey, 16);
             int aesErr = esp_aes_crypt_cbc(&aesCtx, ESP_AES_ENCRYPT, kSigChallengeNumBytes, aesIVMutable.data(), randomBytes.data(), encrypted.data());
             if (aesErr) {
-                CRLogError(LOGTAG, "AES encrypt error: {}", aesErr);
+                eloge(LOGTAG, "AES encrypt error: {}", aesErr);
                 return make_pair(-1, "AES encrypt error");
             }
             // logDataBuffer("Encrypted challenge", encrypted);
@@ -514,7 +514,7 @@ public:
             }
             string signatureHexStr = signatureSS.str();
 
-            // CRTLogDebug("Challenge: {}\nSignature: {}", challengeHexStr, signatureHexStr);
+            // etlogd("Challenge: {}\nSignature: {}", challengeHexStr, signatureHexStr);
 
             // and fill those into our result json
             result["challenge"] = challengeHexStr;
@@ -538,7 +538,7 @@ public:
         for (const auto& byte : buffer) {
             ss << std::setw(2) << std::setfill('0') << static_cast<int>(byte);
         }
-        CRTLogDebug("{} data: {}", name, ss.str());
+        etlogd("{} data: {}", name, ss.str());
     }
 
     void registerBLEHooks()

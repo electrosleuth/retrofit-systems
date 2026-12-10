@@ -7,7 +7,7 @@
 //
 
 #include "sause/AIC3204Codec.h"
-#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/platform/elog.h"
 #include "electrosleuth/platform/Status.h"
 
 #include <string>

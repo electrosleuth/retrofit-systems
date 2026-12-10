@@ -1,6 +1,6 @@
 # RSBT application
 
-This ESP-IDF application provides the ESP32 portion of the RS-1 retrofit
+This ESP-IDF application provides the Bluetooth and audio portion of the RS-1 retrofit
 system.
 
 ## Development setup

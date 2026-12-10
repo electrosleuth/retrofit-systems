@@ -5,7 +5,7 @@
 //
 
 #include "electrosleuth/utility/Timer.h"
-#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/platform/elog.h"
 #include "RadioStateParser.h"
 #include <assert.h>
 

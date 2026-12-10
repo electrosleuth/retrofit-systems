@@ -15,7 +15,7 @@
 #include "RadioStateParser.h"
 #include "UISoundSource.h"
 
-#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/platform/elog.h"
 #include "electrosleuth/utility/Timer.h"
 #include "electrosleuth/utility/PersistentStore.h"
 #include "electrosleuth/platform/GPIO.h"
@@ -70,11 +70,11 @@ void wm8904_writeI2C(uint8_t regAddr, uint16_t regVal)
             break;
         }
         vTaskDelay(pdMS_TO_TICKS(30));
-        CRTLogWarn("WM8904 codec I2C write of value 0x{:X} to address 0x{:X} failed, retrying...", regVal, regAddr);
+        etlogw("WM8904 codec I2C write of value 0x{:X} to address 0x{:X} failed, retrying...", regVal, regAddr);
         attempt++;
     }
     if (attempt >= MAX_ATTEMPTS) {
-        CRTLogError("WM8904 codec I2C write failed after {} attempts", MAX_ATTEMPTS);
+        etloge("WM8904 codec I2C write failed after {} attempts", MAX_ATTEMPTS);
         esp_restart();
     }
 }
@@ -176,19 +176,19 @@ public:
             printf("##### Malloc failed in \"%s\" ! Size=%u Caps=0x%lX\n", functionName, size, caps);
         });
 
-        CRTLogInfo("|-------------- RETROFIT SYSTEM 1 APPLICATION LATE START --------------|");
+        etlogi("|-------------- RETROFIT SYSTEM 1 APPLICATION LATE START --------------|");
         crash::runLateInit();
 
         emio::print("The answer is {:#x}.", 42);
 
         auto const platInfo = platform::getDeviceInfo();
-        CRTLogInfo("Model: {}, Serial: {}, FW Version: {}", platInfo.model, platInfo.serialNumber, platInfo.firmwareVersion);
+        etlogi("Model: {}, Serial: {}, FW Version: {}", platInfo.model, platInfo.serialNumber, platInfo.firmwareVersion);
 
         printRAMUsage("Late start");
 
         // if we're crash-looping, bring up the BLE service so hopefully we can grab diagnositcs or get an OTA update
         if (crash::getState().crashLoopDetected) {
-            CRTLogError(" #### CRASH LOOP DETECTED, entering basic recovery mode");
+            etloge(" #### CRASH LOOP DETECTED, entering basic recovery mode");
             initBT();
             startBLEService();
             return;
@@ -222,7 +222,7 @@ public:
 
         // run the built-in self-test (BIST), and if it fails, enter a "recovery mode" where just the BLE server is active
         if (!runBIST()) {
-            CRTLogError("BIST failed. Fatal hardware error.");
+            etloge("BIST failed. Fatal hardware error.");
             initBT();
             startBLEService();
             settings::registerBLEService();
@@ -319,7 +319,7 @@ public:
         //         }
         //         cr_radio_id_t rad_id = (cr_radio_id_t)params["id"].get<uint32_t>();
 
-        //         CRTLogInfo("Rebooting coprocessor into radio id change mode");
+        //         etlogi("Rebooting coprocessor into radio id change mode");
 
         //         // configure the RP2040 AUX_IO_1 (radio id change request) and bootloader pins as outputs. reset should initially be high, bootloader low
         //         gpio_reset_pin(pin::COPRO_RESET);
@@ -342,7 +342,7 @@ public:
         //         // pause to allow boot
         //         vTaskDelay(pdMS_TO_TICKS(100));
 
-        //         CRTLogInfo("Setting radio ID in NVS on copro to 0x{:X}", (int)rad_id);
+        //         etlogi("Setting radio ID in NVS on copro to 0x{:X}", (int)rad_id);
         //         mCopro.set_radio_id(rad_id);
 
         //     } else if (method == "getSupRadIDs") {
@@ -384,13 +384,13 @@ public:
         } else {
             btnStrFinal = "None";
         }
-        CRTLogInfo(">>> RADIO STATE VECTOR UPDATED: Source = {}, Button(s) Pressed = {}", getRadioSourceString(rs.source), btnStrFinal);
-        CRTLogInfo(">>>     Volume (dB)={:.1f}, LF Att={:.1f}, RF Att={:.1f}, LR Att={:.1f}, RR Att={:.1f}, Bass={:.0f}, Treble={:.0f} ",
+        etlogi(">>> RADIO STATE VECTOR UPDATED: Source = {}, Button(s) Pressed = {}", getRadioSourceString(rs.source), btnStrFinal);
+        etlogi(">>>     Volume (dB)={:.1f}, LF Att={:.1f}, RF Att={:.1f}, LR Att={:.1f}, RR Att={:.1f}, Bass={:.0f}, Treble={:.0f} ",
                 rs.voldB, rs.attenLF, rs.attenRF, rs.attenLR, rs.attenRR, rs.bassdB, rs.trebledB);
 
         if (rs.source != RadioSource::unknown && rs.source != mLastRadioSource) {
             mLastRadioSource = rs.source;
-            CRTLogInfo("Updating NVS radio source to {}", getRadioSourceString(rs.source));
+            etlogi("Updating NVS radio source to {}", getRadioSourceString(rs.source));
             _ctx.nvs->set(NVS_KEY_LAST_SRC_WAS_SHARED, rs.source == RadioSource::shared);
         }
 
@@ -400,7 +400,7 @@ public:
 
     void printRAMUsage(std::string checkpoint)
     {
-        CRTLogInfo("RAM Checkpoint: {}. Free Internal: {:.1f} kB, External: {:.1f} kB", checkpoint, (float)esp_get_free_internal_heap_size() / 1000.f,
+        etlogi("RAM Checkpoint: {}. Free Internal: {:.1f} kB, External: {:.1f} kB", checkpoint, (float)esp_get_free_internal_heap_size() / 1000.f,
             (float)heap_caps_get_free_size( MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM ) / 1000.f);
     }
 
@@ -426,7 +426,7 @@ public:
     {
         auto devInfo = platform::getDeviceInfo();
 
-        CRTLogInfo("Starting Bluetooth PHY and stack...");
+        etlogi("Starting Bluetooth PHY and stack...");
 
         // read the Bluetooth name from NVS if it exists
         string bt_name = "RS-1 Radio";
@@ -434,7 +434,7 @@ public:
         if (btNamePair.first == ESP_OK) {
             bt_name = btNamePair.second;
         }
-        CRTLogInfo("Using Bluetooth name: {}", bt_name);
+        etlogi("Using Bluetooth name: {}", bt_name);
 
         // Startup the Bluetooth & Bluedroid stack
         ESP_ERROR_CHECK(platform::initBluetooth({
@@ -442,7 +442,7 @@ public:
             .deviceType = platform::BTConfig::DeviceType::carStereo,
             .useMaxTxPower = false
         }));
-        CRTLogInfo("Bluetooth initialized");
+        etlogi("Bluetooth initialized");
     }
 
     void startBLEService()
@@ -559,10 +559,10 @@ public:
                 // do the update
                 pup::Error err = _ctx.pico_updater.doUpdate();
                 if (err != pup::Error::none) {
-                    CRTLogError("Failed to update coprocessor firmware. Error = {} (Code={})", magic_enum::enum_name(err), (int)err);
+                    etloge("Failed to update coprocessor firmware. Error = {} (Code={})", magic_enum::enum_name(err), (int)err);
                     return;
                 } else {
-                    CRTLogInfo("Coprocessor firmware update successful.");
+                    etlogi("Coprocessor firmware update successful.");
                 }
 
                 // update is now complete and the app should be starting. Delay to allow boot
@@ -573,11 +573,11 @@ public:
                 _ctx.rbci.init();
 
                 // if (!mCopro.ping()) {
-                //     CRTLogError("Failed to confirm coprocessor app running. Error = {} (Code={})", PicoSerialUpdater::error_str(err), (int)err);
+                //     etloge("Failed to confirm coprocessor app running. Error = {} (Code={})", PicoSerialUpdater::error_str(err), (int)err);
                 //     return;
                 // } else {
                 //     mCoproUpdater->confirmBooted();
-                //     CRTLogInfo("Coprocessor app confirmed running! Restart radio for full functionality.");
+                //     etlogi("Coprocessor app confirmed running! Restart radio for full functionality.");
                 // }
             });
         });
@@ -593,7 +593,7 @@ public:
 
     void enterUtilityMode()
     {
-        CRTLogInfo("Entering utility mode - stopping media");
+        etlogi("Entering utility mode - stopping media");
 
         // stop all media sources
         media::stop();
@@ -620,12 +620,12 @@ public:
     {
         bool passed = true;
 
-        CRTLogInfo("Running built-in self-test...");
+        etlogi("Running built-in self-test...");
 
         if (platform::i2cDeviceResponsinve(I2C_PORT, WM8904_I2C_ADDR)) {
-            CRTLogInfo("   WM8904 Codec ... OK");
+            etlogi("   WM8904 Codec ... OK");
         } else {
-            CRTLogError("  WM8904 Codec ... NOT DETECTED");
+            etloge("  WM8904 Codec ... NOT DETECTED");
             passed = false;
         }
 
@@ -682,7 +682,7 @@ private:
 
     void handleSettingsChange(std::string key, settings::SettingsValue value)
     {
-        // CRTLogDebug("Set settting key: {}", key);
+        // etlogd("Set settting key: {}", key);
 
         using DSPParameter = sause::DSPParameter;
 

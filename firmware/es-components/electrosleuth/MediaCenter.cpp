@@ -8,7 +8,7 @@
 #include "utility/PersistentStore.h"
 #include "platform/FactoryReset.h"
 #include "sause/clients/ToneGenerator.h"
-#include "platform/CRLog.h"
+#include "platform/elog.h"
 #include "bluetooth/A2DPApp.h"
 #include "bluetooth/HFPApp.h"
 #include "freertos/FreeRTOS.h"
@@ -145,7 +145,7 @@ public:
 
         if (mActivateTestToneOnStart) {
 
-            CRTLogInfo("Starting tone generator test output");
+            etlogi("Starting tone generator test output");
             sause::Format fmt = {
                 .numInChannels = 0,
                 .numOutChannels = 1,
@@ -161,14 +161,14 @@ public:
             mToneGen = make_unique<sause::ToneGeneratorClient>(toneConf);
 
         } else if (mState.currentSource == Source::none || mState.currentSource == Source::unknown) {
-            CRTLogInfo("No initial media source selected, sitting idle");
+            etlogi("No initial media source selected, sitting idle");
         } else if (mEndpoints.find(mState.currentSource) == mEndpoints.end()) {
-            CRTLogWarn("Previous source {} not found in endpoints, will use first available", (int)mState.currentSource);
+            etlogw("Previous source {} not found in endpoints, will use first available", (int)mState.currentSource);
             if (mEndpoints.size()) {
                 selectSource(mEndpoints.begin()->first);
             }
         } else {
-            CRTLogInfo("Activating initial media source: {}", getString(mState.currentSource));
+            etlogi("Activating initial media source: {}", getString(mState.currentSource));
             selectSource(mState.currentSource);
         }
     }
@@ -187,7 +187,7 @@ public:
     {
          if (holds_alternative<evt::SelectSource>(evt)) {
             if (foregroundSourceActivating()) {
-                CRTLogWarn("Ignoring SelectSource event while current foreground source is activating");
+                etlogw("Ignoring SelectSource event while current foreground source is activating");
             } else {
                 _selectSource(std::get<evt::SelectSource>(evt).source, true);
             }
@@ -198,7 +198,7 @@ public:
             State newState = mState;
             CoexType ct = mEndpoints[src].endpoint.coexType;
 
-            CRTLogDebug("Activation of {} complete", media::getString(src));
+            etlogd("Activation of {} complete", media::getString(src));
 
             if (ct == CoexType::foreground || ct == CoexType::momentary) {
                 if (ct == CoexType::foreground) {
@@ -211,7 +211,7 @@ public:
 
             Source src = std::get<evt::DeactivationComplete>(evt).source;
             mEndpoints[src].state = EndpointState::deactivated;
-            CRTLogDebug("Deactivation of {} complete", media::getString(src));
+            etlogd("Deactivation of {} complete", media::getString(src));
 
             if (mStopState == StopState::triggered) {
                 mStopState = StopState::executed;
@@ -265,7 +265,7 @@ public:
         } else if (holds_alternative<evt::Stop>(evt)) {
             mStopState = StopState::triggered;
 
-            CRTLogDebug("Stop triggered, deactivating source...");
+            etlogd("Stop triggered, deactivating source...");
 
             // TODO this would need more effort to work with background sources
             if (activeForegroundSource()) {
@@ -310,7 +310,7 @@ public:
     void _selectSource(Source nextSource, bool initiatedByUser)
     {
         if (!mStarted) {
-            CRTLogDebug("MediaCenter not started, caching source selection of {}", media::getString(nextSource));
+            etlogd("MediaCenter not started, caching source selection of {}", media::getString(nextSource));
             mState.currentSource = nextSource;
         } else if (!activeForegroundSource()) {
             _activateSource(nextSource);
@@ -319,13 +319,13 @@ public:
             // if there is anything else pending activation, it shouldn't be now
             for (auto& ep : mEndpoints) {
                 if (ep.second.state == EndpointState::pendingActivation) {
-                    CRTLogWarn("Source {} was pending activation but that's being cancelled due to more recent source change", getString(ep.second.endpoint.source));
+                    etlogw("Source {} was pending activation but that's being cancelled due to more recent source change", getString(ep.second.endpoint.source));
                     ep.second.state = EndpointState::deactivated;
                 }
             }
 
             auto currSource = *activeForegroundSource();
-            CRLogInfo(LOGTAG, "Initiating source switch from {} to {}", getString(currSource), getString(nextSource));
+            elogi(LOGTAG, "Initiating source switch from {} to {}", getString(currSource), getString(nextSource));
 
             if (nextSource != Source::none) {
                 assert(mEndpoints.find(nextSource) != mEndpoints.end());
@@ -335,7 +335,7 @@ public:
 #if CONFIG_BT_HFP_ENABLE
             // if the user intentionally switched away from HFP, don't allow it to auto-activate itself when active, until the next session
             if (currSource == Source::hfp && nextSource != Source::hfp && initiatedByUser) {
-                CRTLogDebug("User switching away from HFP, disallowing auto-activate");
+                etlogd("User switching away from HFP, disallowing auto-activate");
                 mSuppressHFPAutoActivation = true;
             }
 #endif
@@ -352,7 +352,7 @@ public:
         EndpointContext& epCtx = mEndpoints[source];
         epCtx.state = EndpointState::pendingActivation;
 
-        CRTLogDebug("Activating source {}", media::getString(source));
+        etlogd("Activating source {}", media::getString(source));
 
         mEndpoints[source].endpoint.executeCommand(media::cmd::Activate({
             .onCompletion = [this, source]() {
@@ -367,7 +367,7 @@ public:
         if (epCtx.state != EndpointState::pendingDeactivation) {
             epCtx.state = EndpointState::pendingDeactivation;
 
-            CRTLogDebug("Deactivating source {}", media::getString(source));
+            etlogd("Deactivating source {}", media::getString(source));
 
             epCtx.endpoint.executeCommand(media::cmd::Deactivate({
                 .onCompletion = [this, source]() {
@@ -380,7 +380,7 @@ public:
     void stateChanged(State newState)
     {
         if (newState.currentSource != mState.currentSource) {
-            CRTLogInfo("Current source changed to {}", media::getString(newState.currentSource));
+            etlogi("Current source changed to {}", media::getString(newState.currentSource));
         }
 
         if (mEndpoints.find(Source::a2dp) != mEndpoints.end() && newState.a2dp) {
@@ -388,7 +388,7 @@ public:
             a2dp::State state = *newState.a2dp;
 
             if (!(state == mState.a2dp)) {
-                CRLogInfo(LOGTAG, "A2DP state: Connected={} Transport={} Title={}", state.connected, a2dp::State::getString(state.transport), state.title);
+                elogi(LOGTAG, "A2DP state: Connected={} Transport={} Title={}", state.connected, a2dp::State::getString(state.transport), state.title);
             }
 
 #if CONFIG_BT_HFP_ENABLE
@@ -409,7 +409,7 @@ public:
                     newState.hfp->callState == hfp::CallState::postVoiceAssistWait &&
                     state.transport == a2dp::State::Transport::playing) {
 
-                    CRTLogDebug("A2DP playback started after VA session, reactivating A2DP");
+                    etlogd("A2DP playback started after VA session, reactivating A2DP");
                     _selectSource(Source::a2dp, false);
                 }
             }
@@ -421,7 +421,7 @@ public:
             hfp::State state = *newState.hfp;
 
             if (!(state == mState.hfp)) {
-                CRLogInfo(LOGTAG, "HFP state: Connected={} State={} Caller={}", state.connected, hfp::getString(state.callState), state.callerName);
+                elogi(LOGTAG, "HFP state: Connected={} State={} Caller={}", state.connected, hfp::getString(state.callState), state.callerName);
             }
 
             if (!mSuppressHFPAutoActivation &&
@@ -433,17 +433,17 @@ public:
                 auto currentFGSource = newState.currentSource;
                 if (currentFGSource != media::Source::hfp) {
                     mPrevHFPSource = currentFGSource;
-                    CRTLogDebug("Saving prev-HFP source: {}", media::getString(mPrevHFPSource));
+                    etlogd("Saving prev-HFP source: {}", media::getString(mPrevHFPSource));
                 } else {
-                    CRTLogWarn("Current FG source is reportedly HFP already, leaving existing pre-HFP source: {}", media::getString(mPrevHFPSource));
+                    etlogw("Current FG source is reportedly HFP already, leaving existing pre-HFP source: {}", media::getString(mPrevHFPSource));
                     assert(mPrevHFPSource != media::Source::unknown);
                 }
                 _selectSource(Source::hfp, false);
             } else if (!mSuppressHFPAutoActivation && state.callState == hfp::CallState::idle && mEndpoints[Source::hfp].state == EndpointState::activated) {
-                CRTLogDebug("Returning to pre-HFP source {}", media::getString(mPrevHFPSource));
+                etlogd("Returning to pre-HFP source {}", media::getString(mPrevHFPSource));
                 _selectSource(mPrevHFPSource, false);
             } else if (mSuppressHFPAutoActivation && state.callState == hfp::CallState::idle) {
-                CRTLogDebug("Re-allowing auto-activate");
+                etlogd("Re-allowing auto-activate");
                 mSuppressHFPAutoActivation = false;
             }
         }

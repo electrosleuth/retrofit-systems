@@ -5,7 +5,7 @@
 //
 
 #include "platform/Settings.h"
-#include "platform/CRLog.h"
+#include "platform/elog.h"
 #include "utility/PersistentStore.h"
 #include "bluetooth/BLEServer.h"
 #include "platform/FactoryReset.h"
@@ -75,7 +75,7 @@ public:
                 }
             }, *setting);
         } else {
-            CRLogWarn(LOGTAG, "Unknown settings key: {}", key);
+            elogw(LOGTAG, "Unknown settings key: {}", key);
         }
     }
 

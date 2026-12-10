@@ -13,7 +13,7 @@
 #include "driver/uart.h"
 #include "esp_timer.h"
 #include "electrosleuth/platform/GPIO.h"
-#include "electrosleuth/platform/CRLog.h"
+#include "electrosleuth/platform/elog.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
