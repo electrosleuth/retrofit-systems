@@ -50,7 +50,7 @@
 using namespace std;
 using namespace es;
 
-#define LOGTAG "SQD"
+#define LOGTAG "RSBT"
 
 App_Context _ctx;
 rbci::Request_Handler _rbci_handler;

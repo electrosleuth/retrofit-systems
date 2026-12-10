@@ -12,7 +12,7 @@
 // #include "bmw_cm5903l.h"
 // #include "mercedes_cm2191.h"
 // #include "mercedes_cm1910.h"
-#include "mercedes_be780.h"
+#include "mercedes_be780/mercedes_be780.h"
 // #include "porsche_cr210.h"
 
 unique_ptr<RS_Driver> create_radio_app(RadioID radio_id, App_Context* ctx)

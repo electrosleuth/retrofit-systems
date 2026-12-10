@@ -5,6 +5,9 @@
 		},
 		{
 			"path": "../../../es-components"
+		},
+		{
+			"path": "../../esp-idf/components"
 		}
 	],
 	"settings": {

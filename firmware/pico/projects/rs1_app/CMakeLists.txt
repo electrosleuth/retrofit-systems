@@ -73,7 +73,7 @@ target_include_directories(rs1_app PUBLIC
     ${NLOHMANN_JSON_DIR}/include
     ${FREERTOS_KERNEL_PATH}/include
     ${COMMON_SRC_PATH}
-    ${CMAKE_CURRENT_LIST_DIR}/rs_drivers
+    ${CMAKE_CURRENT_LIST_DIR}/radios
 )
 
 target_compile_definitions(rs1_app PRIVATE
