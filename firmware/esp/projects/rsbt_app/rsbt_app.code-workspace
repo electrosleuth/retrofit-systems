@@ -10,6 +10,11 @@
 	"settings": {
 		"C_Cpp.autoAddFileAssociations": false,
 		"cSpell.enabled": false,
+		"files.exclude": {
+			"**/build": true,
+			"**/managed_components": true
+		},
+		"idf.flashType": "UART",
 		"files.associations": {
 			"*.inc": "c",
 			"mutex": "c",

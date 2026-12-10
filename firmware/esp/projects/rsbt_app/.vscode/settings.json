@@ -1,7 +1,0 @@
-{
-    "idf.flashType": "UART",
-    "files.exclude": {
-        "**/build": true,
-        "**/managed_components": true
-    }
-}
