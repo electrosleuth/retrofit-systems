@@ -47,7 +47,7 @@ RSBTMediaApp::RSBTMediaApp(Config const& conf)
     mNVS = make_unique<PersistentStore>("sqdmedia");
     auto hijackSharedSourcePair = mNVS->get<bool>(NVS_KEY_HIJACK_SHARED_SRC);
 
-    // recall whether squid or the oe source was active last time the shared source was active. Default to hijacking on first boot
+    // recall whether RS-1 or the oe source was active last time the shared source was active. Default to hijacking on first boot
     mHijackSharedSource = hijackSharedSourcePair.first != ESP_OK ? true : hijackSharedSourcePair.second;
 }
 
@@ -383,7 +383,7 @@ void RSBTMediaApp::onSharedSourceTogglePress()
         return;
     }
 
-    // toggle OE shared source vs. squid source when the toggle button is pressed, enacted below
+    // toggle OE shared source vs. RS-1 source when the toggle button is pressed, enacted below
     mHijackSharedSource = !mHijackSharedSource;
 
     // update whether we hijack the shared source in NVS for next boot

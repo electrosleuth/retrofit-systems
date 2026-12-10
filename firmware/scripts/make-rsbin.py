@@ -30,7 +30,7 @@ if __name__ == "__main__":
     parser.add_argument('--esp-ver', type=str, required=False,
       help="ESP32 binary version to include in header")
     parser.add_argument('--output', "-o", type=str, required=True,
-      help="Path to output .crbin file")
+      help="Path to output .rsbin file")
     parser.add_argument('--compat', "-c", type=str, required=True,
       help="Compatibility string to include in header")
     parser.add_argument('--version', "-v", type=str, required=True,
@@ -58,7 +58,7 @@ if __name__ == "__main__":
     dirName = os.path.dirname(args.pico_bin)
     filenameWExt = os.path.basename(args.pico_bin)
     filename = os.path.splitext(filenameWExt)[0]
-    crBinFilePath = os.path.abspath(args.output)
+    rsBinFilePath = os.path.abspath(args.output)
 
     header = {
         "compat": args.compat,
@@ -82,7 +82,7 @@ if __name__ == "__main__":
 
       header["bins"]["copro"] = {
           "ver": args.pico_ver,             # Version string of the binary
-          "offset": offset,                 # Offset of the binary in the .crbin file
+          "offset": offset,                 # Offset of the binary in the .rsbin file
           "len": pico_bin_file_size,        # Length of the binary in bytes
           "crc": pico_crc,                  # CRC32 of the binary
       }
@@ -100,7 +100,7 @@ if __name__ == "__main__":
 
       header["bins"]["esp"] = {
           "ver": args.esp_ver,             # Version string of the binary
-          "offset": offset,                # Offset of the binary in the .crbin file
+          "offset": offset,                # Offset of the binary in the .rsbin file
           "len": esp_bin_file_size,        # Length of the binary in bytes
           "crc": esp_crc,                  # CRC32 of the binary
       }
@@ -108,15 +108,15 @@ if __name__ == "__main__":
 
     headerStr = json.dumps(header, separators=(',', ':'))
 
-    crBinFile = open(crBinFilePath, "wb")
-    crBinFile.write(bytes(headerStr, 'utf-8'))
-    crBinFile.write(b'\x00')
+    rsBinFile = open(rsBinFilePath, "wb")
+    rsBinFile.write(bytes(headerStr, 'utf-8'))
+    rsBinFile.write(b'\x00')
 
     if args.pico_bin:
-      crBinFile.write(pico_bin_data)
+      rsBinFile.write(pico_bin_data)
     if args.esp_bin:
-      crBinFile.write(esp_bin_data)
+      rsBinFile.write(esp_bin_data)
 
-    crBinFile.close()
+    rsBinFile.close()
 
-    print(f'Wrote output to {crBinFilePath}')
+    print(f'Wrote output to {rsBinFilePath}')

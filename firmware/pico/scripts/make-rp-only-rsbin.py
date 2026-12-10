@@ -4,7 +4,7 @@ import json
 import argparse
 import os
 
-# Example: ./scripts/make-rp-only-rsbin.py --input projects/SquidCopro/build/SquidCopro.bin --compat cr-a208 --version 0.0.5 --output projects/SquidCopro/build/SquidCopro.crbin
+# Example: ./scripts/make-rp-only-rsbin.py --input projects/rs1_app/build/rs1_app.bin --compat es-a208 --version 0.0.5 --output projects/rs1_app/build/rs1_app.rsbin
 
 if __name__ == "__main__":
 
@@ -12,7 +12,7 @@ if __name__ == "__main__":
     parser.add_argument('--input', "-i", type=str, required=True,
       help="Plain text binary firmware file to use")
     parser.add_argument('--output', "-o", type=str, required=True,
-      help="Path to output .crbin file")
+      help="Path to output .rsbin file")
     parser.add_argument('--compat', "-c", type=str, required=True,
       help="Compatibility string to include in header")
     parser.add_argument('--version', "-v", type=str, required=True,
@@ -24,7 +24,7 @@ if __name__ == "__main__":
     filenameWExt = os.path.basename(args.input)
     filename = os.path.splitext(filenameWExt)[0]
     encryptedBinFilePath = f'{dirName}/{filename}.binenc'
-    crBinFilePath = os.path.abspath(args.output)
+    rsBinFilePath = os.path.abspath(args.output)
 
     binFile = open(args.input, 'rb')
 
@@ -57,12 +57,12 @@ if __name__ == "__main__":
     }
     headerStr = json.dumps(header, separators=(',', ':'))
 
-    crBinFile = open(crBinFilePath, "wb")
-    crBinFile.write(bytes(headerStr, 'utf-8'))
-    crBinFile.write(b'\x00')
+    rsBinFile = open(rsBinFilePath, "wb")
+    rsBinFile.write(bytes(headerStr, 'utf-8'))
+    rsBinFile.write(b'\x00')
     binFile.seek(0)
-    crBinFile.write(binFile.read())
+    rsBinFile.write(binFile.read())
 
-    crBinFile.close()
+    rsBinFile.close()
 
-    print(f'Wrote output to {crBinFilePath}')
+    print(f'Wrote output to {rsBinFilePath}')

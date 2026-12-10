@@ -151,22 +151,22 @@ if __name__ == "__main__":
         with open(args.session, "w") as session_file:
             json.dump(session, session_file, indent=2)
 
-    # Find the coprocessor firmware file that starts with "RS1Copro_CombinedFW_"
+    # Find the coprocessor firmware file that starts with "rs1_app_combined_"
     copro_files = os.listdir(copro_assets_path)
     copro_firmware_file = None
     for file in copro_files:
-        if file.startswith("RS1Copro_CombinedFW_") and file.endswith(".elf"):
+        if file.startswith("rs1_app_combined_") and file.endswith(".elf"):
             copro_firmware_file = file
             break
     if not copro_firmware_file:
-        print("Could not find coprocessor firmware file starting with 'RS1Copro_CombinedFW_'")
+        print("Could not find coprocessor firmware file starting with 'rs1_app_combined_'")
         exit(1)
 
     # We need to extract the ESP32 firmware version from the app firmware file
     esp_files = os.listdir(esp_assets_path)
     esp_firmware_file = None
     for file in esp_files:
-        if file.startswith("CR-" + session["fw_proj_name"] + "_App") and file.endswith(".bin"):
+        if file.startswith("ES-" + session["fw_proj_name"] + "_App") and file.endswith(".bin"):
             esp_firmware_file = file
             break
 
@@ -184,10 +184,10 @@ if __name__ == "__main__":
     # upate offsets if partition table is ever changed
     flash_cmd = f'''esptool.py -c esp32 -p {session["serial_device"]} -b 921600 --before=default_reset \
             --after=no_reset write_flash --flash_mode dio --flash_freq 80m --flash_size 8MB \
-            0x1000 {esp_assets_path}/CR-{session["fw_proj_name"]}_Bootloader_{esp_fw_ver}.bin \
-            0xe0000 {esp_assets_path}/CR-{session["fw_proj_name"]}_App_{esp_fw_ver}.bin \
-            0xb000 {esp_assets_path}/CR-{session["fw_proj_name"]}_PartitionTable_{esp_fw_ver}.bin \
-            0xc000 {esp_assets_path}/CR-{session["fw_proj_name"]}_OTAData_{esp_fw_ver}.bin'''
+            0x1000 {esp_assets_path}/ES-{session["fw_proj_name"]}_Bootloader_{esp_fw_ver}.bin \
+            0xe0000 {esp_assets_path}/ES-{session["fw_proj_name"]}_App_{esp_fw_ver}.bin \
+            0xb000 {esp_assets_path}/ES-{session["fw_proj_name"]}_PartitionTable_{esp_fw_ver}.bin \
+            0xc000 {esp_assets_path}/ES-{session["fw_proj_name"]}_OTAData_{esp_fw_ver}.bin'''
 
     return_code = os.system(flash_cmd)
     if return_code != 0:
@@ -196,7 +196,7 @@ if __name__ == "__main__":
 
     # restart and monitor
     monitor_cmd = f'''idf_monitor.py -p {session["serial_device"]} -b 921600 --toolchain-prefix xtensa-esp32-elf- --target esp32 \
-        {esp_assets_path}/CR-{session["fw_proj_name"]}_App_{esp_fw_ver}.elf'''
+        {esp_assets_path}/ES-{session["fw_proj_name"]}_App_{esp_fw_ver}.elf'''
     return_code = os.system(monitor_cmd)
 
     print(f'Finished flashing procedure for serial: {serial}')

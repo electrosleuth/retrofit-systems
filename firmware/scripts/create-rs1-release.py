@@ -23,39 +23,39 @@ if __name__ == "__main__":
     esp_assets_path = f"{args.output}/{args.version}/esp"
 
     # build the coprocessor firmware and copy assets to our output folder
-    os.system(f"python3 {script_dir}/../pico/projects/SquidCopro/scripts/make-release.py --output {copro_assets_path}")
+    os.system(f"python3 {script_dir}/../pico/projects/rs1_app/scripts/make-release.py --output {copro_assets_path}")
 
     # build the ESP32 firmware and copy its aaets to our output folder
-    os.system(f"python3 {script_dir}/../esp/projects/BlueSquid/scripts/create-fw-release.py --output {esp_assets_path}")
+    os.system(f"python3 {script_dir}/../esp/projects/rsbt_app/scripts/create-fw-release.py --output {esp_assets_path}")
 
-    # Find the coprocessor firmware file that starts with "RS1Copro_CombinedFW_"
+    # Find the coprocessor firmware file that starts with "rs1_app_combined_"
     copro_files = os.listdir(copro_assets_path)
     copro_app_file = None
     for file in copro_files:
-        if file.startswith("RS1Copro_AppFW_") and file.endswith(".bin"):
+        if file.startswith("rs1_app_only_") and file.endswith(".bin"):
             copro_app_file = file
             break
     if not copro_app_file:
         print(f"Could not find coprocessor app firmware file in {copro_assets_path}")
         exit(1)
     
-    # Extract the version from the filename, it will be of the form "RS1Copro_AppFW_vX.Y.bin"
+    # Extract the version from the filename, it will be of the form "rs1_app_only_vX.Y.bin"
     copro_ver = copro_app_file.split("_")[2][1:-4]
       
-    # Find the ESP32 firmware file that starts with "RS1Copro_CombinedFW_"
+    # Find the ESP32 firmware file that starts with "rs1_app_combined_"
     esp_files = os.listdir(esp_assets_path)
     esp_app_file = None
     for file in esp_files:
-        if file.startswith("CR-BlueSquid_App_") and file.endswith(".bin"):
+        if file.startswith("ES-rsbt_app_App_") and file.endswith(".bin"):
             esp_app_file = file
             break
     if not esp_app_file:
         print(f"Could not find ESP32 app firmware file in {esp_assets_path}")
         exit(1)
     
-    # Extract the version from the filename, it will be of the form "RS1Copro_AppFW_vX.Y.bin"
+    # Extract the version from the filename, it will be of the form "rs1_app_only_vX.Y.bin"
     esp_ver = esp_app_file.split("_")[2][1:-4]
 
-    os.system(f"python3 {script_dir}/make-crbin.py --compat cr-rs1 --version {args.version} "
+    os.system(f"python3 {script_dir}/make-rsbin.py --compat es-rs1 --version {args.version} "
               f"--pico-bin {copro_assets_path}/{copro_app_file} --pico-ver {copro_ver} --esp-bin {esp_assets_path}/{esp_app_file} --esp-ver {esp_ver} "
-              f"--output {args.output}/{args.version}/rs1_ota_firmware_{args.version}.crbin")
+              f"--output {args.output}/{args.version}/rs1_ota_firmware_{args.version}.rsbin")
