@@ -9003,6 +9003,7 @@
 		)
 	)
 	(footprint "es-parts:TestPoint_Pad_D1.0mm"
+		(locked yes)
 		(layer "B.Cu")
 		(uuid "08c0384d-c799-4e58-ae5f-1a0c5d0a4e4d")
 		(at 128 119.1 180)
@@ -11846,6 +11847,7 @@
 		)
 	)
 	(footprint "es-parts:TestPoint_Pad_D1.0mm"
+		(locked yes)
 		(layer "B.Cu")
 		(uuid "27c09f8e-fef7-47f0-bb29-5caf8248af0e")
 		(at 118.6 103.7 180)
