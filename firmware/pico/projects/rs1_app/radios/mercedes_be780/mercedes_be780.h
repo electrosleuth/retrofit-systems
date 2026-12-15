@@ -590,11 +590,11 @@ public:
         _ctx = ctx;
         _lcd_mutex.init();
 
-        // setup our AMDET GPIO to trigger on a change to know when we should enter/exit low-power mode
+        // setup our OETAP_D7 GPIO to trigger on a change to know when we should enter/exit low-power mode
         // based on when the 12V_SW actually turns on (which will turn on the 5V rail connected to AMDET
         // that powers the OE MCU). Rising edge handling is done by a specific dormant-power-mode handler
         crp_gpio_input_conf_t turn_on_det_conf = {
-            .pin = PLATPIN_AMDET,
+            .pin = PLATPIN_OETAP_D7,
             .pull = crp_gpio_pull_t::none,
             .edge = crp_gpio_trigger_edge_t::falling,
             .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
@@ -604,7 +604,7 @@ public:
             }
         };
         crp_gpio_register_input(turn_on_det_conf);
-        _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
+        _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
 
         if (_ctx->nvs->contains(NVS_KEY_BE780_LAST_SOURCE)) {
             uint8_t val = 0;
@@ -628,12 +628,12 @@ public:
     virtual QueueHandle_t get_queue() override { return _queue(); }
 
     void enter_dormant_mode_until_ign_on() {
-        crp_enter_dormant_until_gpio_level(PLATPIN_AMDET, true);
-        _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
+        crp_enter_dormant_until_gpio_level(PLATPIN_OETAP_D7, true);
+        _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
     }
 
     Power_Mode bootup_power_mode() {
-        _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
+        _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
 
         // at initial boot, at most we boot into light sleep if ignition is on. We'll enter
         // normal power mode after we get the version checkin message from the OE mod firmware,
@@ -994,7 +994,7 @@ private:
             if (pdTRUE == xQueueReceive(_queue(), &evt, portMAX_DELAY)) {
                 switch (evt.type) {
                     case Event::Type::ignition_on_signal_turned_off: {
-                        bool new_val = crp_gpio_get(PLATPIN_AMDET);
+                        bool new_val = crp_gpio_get(PLATPIN_OETAP_D7);
                         if (!new_val && _prev_ign_on_signal) {
                             _prev_ign_on_signal = new_val;
                             rlogi("Ignition turned OFF");
