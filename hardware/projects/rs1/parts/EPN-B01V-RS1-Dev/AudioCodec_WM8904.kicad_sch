@@ -5,10 +5,10 @@
 	(uuid "68f25c27-6750-4f3b-ad1c-d6d686da7af8")
 	(paper "A4")
 	(title_block
-		(title "EPN-B208V RS-1 BT Retrofit System Develop Platform")
-		(date "2025-02-28")
-		(rev "F")
-		(company "Electrosleuth LLC")
+		(title "EPN-B01V RS-1 BT Retrofit System Development Platform")
+		(date "2026-12-14")
+		(rev "A")
+		(company "Electrosleuth")
 		(comment 4 "CERN-OHL-S-2.0 | https://github.com/electrosleuth/retrofit-systems")
 	)
 	(lib_symbols
@@ -1737,6 +1737,20 @@
 			(embedded_fonts no)
 		)
 	)
+	(text "Audio Codec"
+		(exclude_from_sim no)
+		(at 19.05 22.86 0)
+		(effects
+			(font
+				(size 3.81 3.81)
+				(thickness 1.016)
+				(bold yes)
+				(italic yes)
+			)
+			(justify left bottom)
+		)
+		(uuid "3295142c-7bf8-41ca-a758-f274a9384de5")
+	)
 	(junction
 		(at 137.16 59.69)
 		(diameter 0)
@@ -2683,7 +2697,7 @@
 			)
 		)
 	)
-	(global_label "I2S_DRET"
+	(global_label "I2S_DRTN"
 		(shape input)
 		(at 83.82 93.98 180)
 		(fields_autoplaced yes)
@@ -2731,7 +2745,7 @@
 			)
 		)
 	)
-	(global_label "OERET_AUDIOR"
+	(global_label "OERTN_AUDIOR"
 		(shape output)
 		(at 189.23 116.84 0)
 		(fields_autoplaced yes)
@@ -2779,7 +2793,7 @@
 			)
 		)
 	)
-	(global_label "OERET_AUDIOL"
+	(global_label "OERTN_AUDIOL"
 		(shape output)
 		(at 189.23 111.76 0)
 		(fields_autoplaced yes)

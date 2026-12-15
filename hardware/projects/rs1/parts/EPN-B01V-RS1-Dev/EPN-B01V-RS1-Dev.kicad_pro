@@ -40,8 +40,8 @@
         "other_text_upright": false,
         "pads": {
           "drill": 0.0,
-          "height": 4.0,
-          "width": 4.0
+          "height": 0.25,
+          "width": 0.15
         },
         "silk_line_width": 0.15,
         "silk_text_italic": false,
@@ -62,10 +62,10 @@
           "hatch_thickness": 1.0,
           "min_clearance": 0.2,
           "min_island_area": 10.0,
-          "min_thickness": 0.25,
-          "pad_connection": 1,
+          "min_thickness": 0.2,
+          "pad_connection": 2,
           "remove_islands": 0,
-          "thermal_relief_gap": 0.5,
+          "thermal_relief_gap": 0.2,
           "thermal_relief_spoke_width": 0.5
         }
       },
@@ -288,7 +288,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": "F"
+      "sch_revision": "A"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -770,7 +770,7 @@
         "uuid": "3b94748b-ab33-423f-ad57-0889e5556404"
       }
     ],
-    "used_designators": "",
+    "used_designators": "#PWR18,#PWR73,#PWR75-76,#PWR99-100,D5,J6-7,NT1,R21,U2",
     "variants": []
   },
   "sheets": [
@@ -780,23 +780,23 @@
     ],
     [
       "563fd3f4-161e-4707-9a82-148a0de5c91a",
-      "PowerSupply"
+      "Power Supply"
     ],
     [
       "03ea35ff-8763-460a-8de7-74ee8e88e271",
-      "RP2040MCU"
+      "Main Controller"
     ],
     [
       "ac9e5eff-9d30-4a9c-b856-55f389e24187",
-      "Main Processor"
-    ],
-    [
-      "25d261ef-49a6-4c3e-a703-d01daad86b22",
-      "DebugSection"
+      "Bluetooth Module"
     ],
     [
       "94888fc7-e33e-4a91-96af-592bbbb4c66a",
-      "AudioCodec_WM8904"
+      "Audio Codec"
+    ],
+    [
+      "25d261ef-49a6-4c3e-a703-d01daad86b22",
+      "Debug Section"
     ]
   ],
   "text_variables": {

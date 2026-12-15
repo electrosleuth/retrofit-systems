@@ -5,10 +5,10 @@
 	(uuid "24fcbcae-135f-4a22-901d-e6ff63f751bb")
 	(paper "A4")
 	(title_block
-		(title "EPN-B208V RS-1 BT Retrofit System Develop Platform")
-		(date "2025-02-28")
-		(rev "F")
-		(company "Electrosleuth LLC")
+		(title "EPN-B01V RS-1 BT Retrofit System Development Platform")
+		(date "2026-12-14")
+		(rev "A")
+		(company "Electrosleuth")
 		(comment 4 "CERN-OHL-S-2.0 | https://github.com/electrosleuth/retrofit-systems")
 	)
 	(lib_symbols
@@ -415,279 +415,6 @@
 				(pin passive line
 					(at 0 -2.54 90)
 					(length 0.762)
-					(name ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
-		(symbol "Device:Thermistor_NTC"
-			(pin_numbers
-				(hide yes)
-			)
-			(pin_names
-				(offset 0)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "TH"
-				(at -4.445 0 90)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Value" "Thermistor_NTC"
-				(at 3.175 0 90)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Footprint" ""
-				(at 0 1.27 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" ""
-				(at 0 1.27 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "Temperature dependent resistor, negative temperature coefficient"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_keywords" "thermistor NTC resistor sensor RTD"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_fp_filters" "*NTC* *Thermistor* PIN?ARRAY* bornier* *Terminal?Block* R_*"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "Thermistor_NTC_0_1"
-				(arc
-					(start -3.175 2.413)
-					(mid -3.0506 2.3165)
-					(end -3.048 2.159)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -3.048 2.794)
-					(mid -2.9736 2.9736)
-					(end -2.794 3.048)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -2.794 3.048)
-					(mid -2.6144 2.9736)
-					(end -2.54 2.794)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -2.794 2.54)
-					(mid -2.9736 2.6144)
-					(end -3.048 2.794)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -2.794 1.905)
-					(mid -2.9736 1.9794)
-					(end -3.048 2.159)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -2.54 2.159)
-					(mid -2.6144 1.9794)
-					(end -2.794 1.905)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -2.159 2.794)
-					(mid -2.434 2.5608)
-					(end -2.794 2.54)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -2.54 2.159) (xy -2.54 2.794)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -2.54 -3.683) (xy -2.54 -1.397) (xy -2.794 -2.159) (xy -2.286 -2.159) (xy -2.54 -1.397) (xy -2.54 -1.651)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.778 2.54) (xy -1.778 1.524) (xy 1.778 -1.524) (xy 1.778 -2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.778 -1.397) (xy -1.778 -3.683) (xy -2.032 -2.921) (xy -1.524 -2.921) (xy -1.778 -3.683)
-						(xy -1.778 -3.429)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(rectangle
-					(start -1.016 2.54)
-					(end 1.016 -2.54)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-			)
-			(symbol "Thermistor_NTC_1_1"
-				(pin passive line
-					(at 0 3.81 270)
-					(length 1.27)
-					(name ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 0 -3.81 90)
-					(length 1.27)
 					(name ""
 						(effects
 							(font
@@ -1591,19 +1318,19 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "ESP32 Main Processor"
+	(text "ESP32 Bluetooth Module"
 		(exclude_from_sim no)
-		(at 16.51 21.59 0)
+		(at 16.51 22.86 0)
 		(effects
 			(font
 				(size 3.81 3.81)
-				(thickness 0.381)
+				(thickness 1.016)
 				(bold yes)
 				(italic yes)
 			)
 			(justify left bottom)
 		)
-		(uuid "e2350f81-7f7f-4d86-a96f-b6017128dfa7")
+		(uuid "ef37510e-ecb8-4e51-b46a-b1aee46cec49")
 	)
 	(junction
 		(at 184.15 86.36)
@@ -1642,7 +1369,7 @@
 		(uuid "92b0393d-b6bd-4c89-877a-674104b72cf0")
 	)
 	(junction
-		(at 191.77 58.42)
+		(at 196.85 58.42)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "9ae44fad-167a-4b69-9dd8-70d0d3710ac4")
@@ -1666,12 +1393,6 @@
 		(uuid "dc47c028-c2ab-45fd-9abf-da72785ffc4e")
 	)
 	(junction
-		(at 223.52 78.74)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "e520f2df-2e1e-4df7-a583-2efb34353851")
-	)
-	(junction
 		(at 72.39 58.42)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -1679,7 +1400,7 @@
 	)
 	(wire
 		(pts
-			(xy 199.39 58.42) (xy 191.77 58.42)
+			(xy 204.47 58.42) (xy 196.85 58.42)
 		)
 		(stroke
 			(width 0)
@@ -1709,17 +1430,7 @@
 	)
 	(wire
 		(pts
-			(xy 223.52 76.2) (xy 223.52 78.74)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "163914f7-5e66-4bbe-96c9-e40679f85c8f")
-	)
-	(wire
-		(pts
-			(xy 191.77 58.42) (xy 191.77 62.23)
+			(xy 196.85 58.42) (xy 196.85 62.23)
 		)
 		(stroke
 			(width 0)
@@ -1759,7 +1470,7 @@
 	)
 	(wire
 		(pts
-			(xy 149.86 58.42) (xy 191.77 58.42)
+			(xy 149.86 58.42) (xy 196.85 58.42)
 		)
 		(stroke
 			(width 0)
@@ -1809,7 +1520,7 @@
 	)
 	(wire
 		(pts
-			(xy 173.99 66.04) (xy 166.37 66.04)
+			(xy 168.91 66.04) (xy 166.37 66.04)
 		)
 		(stroke
 			(width 0)
@@ -1869,7 +1580,7 @@
 	)
 	(wire
 		(pts
-			(xy 173.99 63.5) (xy 157.48 63.5)
+			(xy 168.91 63.5) (xy 157.48 63.5)
 		)
 		(stroke
 			(width 0)
@@ -1916,26 +1627,6 @@
 			(type default)
 		)
 		(uuid "a96a502d-8cba-4c89-89ba-aea5cfbe467e")
-	)
-	(wire
-		(pts
-			(xy 223.52 69.85) (xy 223.52 71.12)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "ab184c4f-fbbe-4971-866f-2dc630b3f0eb")
-	)
-	(wire
-		(pts
-			(xy 223.52 78.74) (xy 223.52 81.28)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "adcfecec-c91a-46a7-8ca8-a52f82024fd5")
 	)
 	(wire
 		(pts
@@ -2006,16 +1697,6 @@
 			(type default)
 		)
 		(uuid "d52bab2b-52a5-4037-b1d0-a44d3889c973")
-	)
-	(wire
-		(pts
-			(xy 149.86 78.74) (xy 223.52 78.74)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d6326603-fcaa-4946-8aed-7f14e6d008ed")
 	)
 	(wire
 		(pts
@@ -2091,7 +1772,7 @@
 			)
 		)
 	)
-	(global_label "COPRO_AUX_IO1"
+	(global_label "M2B_AUX_IO1"
 		(shape bidirectional)
 		(at 149.86 71.12 0)
 		(fields_autoplaced yes)
@@ -2139,7 +1820,7 @@
 			)
 		)
 	)
-	(global_label "COPRO_RESET"
+	(global_label "MCU_RESET"
 		(shape output)
 		(at 149.86 68.58 0)
 		(fields_autoplaced yes)
@@ -2151,7 +1832,7 @@
 		)
 		(uuid "1f2d4e93-4b20-4a39-a4d9-88f21aedd021")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 166.0289 68.58 0)
+			(at 163.4284 68.58 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2163,7 +1844,7 @@
 			)
 		)
 	)
-	(global_label "COPRO_TX"
+	(global_label "UART_M2B"
 		(shape input)
 		(at 119.38 78.74 180)
 		(fields_autoplaced yes)
@@ -2211,9 +1892,9 @@
 			)
 		)
 	)
-	(global_label "UART_TX"
+	(global_label "ESP_DBG_UART_TX"
 		(shape output)
-		(at 173.99 63.5 0)
+		(at 168.91 63.5 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -2223,7 +1904,7 @@
 		)
 		(uuid "461218cd-6bd0-4065-8142-66574a988c80")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 184.7766 63.5 0)
+			(at 179.6966 63.5 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2283,7 +1964,7 @@
 			)
 		)
 	)
-	(global_label "COPRO_DBG_UART_TX"
+	(global_label "MCU_DBG_UART_TX"
 		(shape input)
 		(at 119.38 73.66 180)
 		(fields_autoplaced yes)
@@ -2307,7 +1988,7 @@
 			)
 		)
 	)
-	(global_label "COPRO_RX"
+	(global_label "UART_B2M"
 		(shape output)
 		(at 119.38 76.2 180)
 		(fields_autoplaced yes)
@@ -2331,9 +2012,9 @@
 			)
 		)
 	)
-	(global_label "UART_RX"
+	(global_label "ESP_DBG_UART_RX"
 		(shape input)
-		(at 173.99 66.04 0)
+		(at 168.91 66.04 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -2343,7 +2024,7 @@
 		)
 		(uuid "ccaf842f-2223-418a-834c-bd3db9a7c584")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 185.079 66.04 0)
+			(at 179.999 66.04 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2379,7 +2060,7 @@
 			)
 		)
 	)
-	(global_label "I2S_DRET"
+	(global_label "I2S_DRTN"
 		(shape output)
 		(at 119.38 88.9 180)
 		(fields_autoplaced yes)
@@ -2403,9 +2084,9 @@
 			)
 		)
 	)
-	(global_label "COPRO_BOOTLOAD"
+	(global_label "MCU_BOOT"
 		(shape output)
-		(at 199.39 58.42 0)
+		(at 204.47 58.42 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -2415,7 +2096,7 @@
 		)
 		(uuid "ecb52ef6-67da-4ec4-9a3a-d68f41d2dbc7")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 219.4296 58.42 0)
+			(at 221.9091 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2472,84 +2153,6 @@
 					(size 1.27 1.27)
 				)
 				(justify right)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 223.52 88.9 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "0411934f-8540-4a75-9e9b-6fa9629de1c3")
-		(property "Reference" "#PWR019"
-			(at 223.52 95.25 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 223.52 93.0331 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 223.52 88.9 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 223.52 88.9 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 223.52 88.9 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "6e5625a0-ac00-439f-9584-a57a2acae9b2")
-		)
-		(instances
-			(project "EPN-B01V-RS1-Dev"
-				(path "/3b94748b-ab33-423f-ad57-0889e5556404/ac9e5eff-9d30-4a9c-b856-55f389e24187"
-					(reference "#PWR019")
-					(unit 1)
-				)
 			)
 		)
 	)
@@ -2841,188 +2444,6 @@
 			(project "EPN-B01V-RS1-Dev"
 				(path "/3b94748b-ab33-423f-ad57-0889e5556404/ac9e5eff-9d30-4a9c-b856-55f389e24187"
 					(reference "U11")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "es-parts:3.3V")
-		(at 223.52 69.85 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "1aeb0560-261a-4412-8165-47fe1e0b9c64")
-		(property "Reference" "#PWR021"
-			(at 223.52 73.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "3V3"
-			(at 223.52 66.9869 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 223.52 69.85 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 223.52 69.85 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 223.52 69.85 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "38f2c708-9c64-47df-ab67-0984ac4f21d0")
-		)
-		(instances
-			(project "EPN-B01V-RS1-Dev"
-				(path "/3b94748b-ab33-423f-ad57-0889e5556404/ac9e5eff-9d30-4a9c-b856-55f389e24187"
-					(reference "#PWR021")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:Thermistor_NTC")
-		(at 223.52 85.09 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "1e3feb59-e8bb-4c6b-a8c0-35dddb31fe74")
-		(property "Reference" "TH1"
-			(at 226.06 84.1374 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "Thermistor_NTC"
-			(at 226.06 86.6774 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
-			(at 223.52 83.82 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 223.52 83.82 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Temperature dependent resistor, negative temperature coefficient"
-			(at 223.52 85.09 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Comment" "NTC Thermistor, 10kΩ @ 25C, B25/100=3455K, 0402"
-			(at 223.52 85.09 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C333993"
-			(at 223.52 85.09 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "f8f0e8b8-a4ad-412d-8739-3e0c26905cba")
-		)
-		(pin "2"
-			(uuid "11c3f268-94e4-4b5e-8f2f-3f0f89f39f28")
-		)
-		(instances
-			(project "EPN-B01V-RS1-Dev"
-				(path "/3b94748b-ab33-423f-ad57-0889e5556404/ac9e5eff-9d30-4a9c-b856-55f389e24187"
-					(reference "TH1")
 					(unit 1)
 				)
 			)
@@ -3565,7 +2986,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 191.77 67.31 0)
+		(at 196.85 67.31 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -3576,7 +2997,7 @@
 		(fields_autoplaced yes)
 		(uuid "8472768e-f27e-4855-a79e-075915121dc4")
 		(property "Reference" "#PWR074"
-			(at 191.77 73.66 0)
+			(at 196.85 73.66 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3587,7 +3008,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 191.77 71.4431 0)
+			(at 196.85 71.4431 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3597,7 +3018,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 191.77 67.31 0)
+			(at 196.85 67.31 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3608,7 +3029,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 191.77 67.31 0)
+			(at 196.85 67.31 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3619,7 +3040,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 191.77 67.31 0)
+			(at 196.85 67.31 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3906,111 +3327,7 @@
 	)
 	(symbol
 		(lib_id "Device:R_Small")
-		(at 223.52 73.66 180)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "aec0da07-c150-46df-a749-ec734b28be19")
-		(property "Reference" "R4"
-			(at 225.0186 72.826 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-					(bold yes)
-				)
-				(justify right)
-			)
-		)
-		(property "Value" "10k"
-			(at 225.0186 75.0392 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 0.8 0.8)
-				)
-				(justify right top)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
-			(at 223.52 73.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 223.52 73.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 223.52 73.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C25744"
-			(at 223.52 73.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Comment" "RES, 10k ohm, 1%, 1/16W, 0402"
-			(at 223.52 73.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "3f237e1a-7ad6-4945-83b7-c979ac014512")
-		)
-		(pin "2"
-			(uuid "8eeaceb9-efff-4acc-a952-599ca78d2da2")
-		)
-		(instances
-			(project "EPN-B01V-RS1-Dev"
-				(path "/3b94748b-ab33-423f-ad57-0889e5556404/ac9e5eff-9d30-4a9c-b856-55f389e24187"
-					(reference "R4")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R_Small")
-		(at 191.77 64.77 180)
+		(at 196.85 64.77 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -4020,7 +3337,7 @@
 		(dnp no)
 		(uuid "d19434e6-b9b7-45ca-b633-2a0e41022c5a")
 		(property "Reference" "R11"
-			(at 193.2686 63.936 0)
+			(at 198.3486 63.936 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4032,7 +3349,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 193.2686 66.1492 0)
+			(at 198.3486 66.1492 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4043,7 +3360,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
-			(at 191.77 64.77 0)
+			(at 196.85 64.77 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4054,7 +3371,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 191.77 64.77 0)
+			(at 196.85 64.77 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4065,7 +3382,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 191.77 64.77 0)
+			(at 196.85 64.77 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4076,7 +3393,7 @@
 			)
 		)
 		(property "LCSC" "C25744"
-			(at 191.77 64.77 0)
+			(at 196.85 64.77 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4087,7 +3404,7 @@
 			)
 		)
 		(property "Comment" "RES, 10k ohm, 1%, 1/16W, 0402"
-			(at 191.77 64.77 0)
+			(at 196.85 64.77 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
