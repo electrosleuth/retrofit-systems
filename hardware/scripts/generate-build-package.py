@@ -4,7 +4,9 @@ import argparse
 import os
 import shutil
 import subprocess
+import sys
 import zipfile
+from pathlib import Path
 
 # Generates a build package from a KiCad project containing Gerber zip, BOM, CPL, schematics PDF, and 3D model STEP file inside a release folder
 # within the project directory.
@@ -23,8 +25,23 @@ def find_kicad_cli():
     if executable:
         return executable
 
+    if sys.platform == "darwin":
+        application_roots = (Path("/Applications"), Path.home() / "Applications")
+        for application_root in application_roots:
+            candidates = [
+                application_root / "KiCad" / "KiCad.app" / "Contents" / "MacOS" / "kicad-cli",
+                application_root / "KiCad" / "kicad-cli",
+            ]
+            candidates.extend(
+                application_root.glob("KiCad*/KiCad.app/Contents/MacOS/kicad-cli")
+            )
+            for candidate in candidates:
+                if candidate.is_file() and os.access(candidate, os.X_OK):
+                    return str(candidate)
+
     raise RuntimeError(
-        "kicad-cli was not found. Add it to PATH or set the KICAD_CLI environment variable."
+        "kicad-cli was not found. Add it to PATH or set the KICAD_CLI "
+        "environment variable."
     )
 
 

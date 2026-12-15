@@ -45,8 +45,9 @@ After you've made design changes and want to cut a new release with Gerber, BOM,
 cd this/dir
 ./scripts/start-build-package-gen-app.sh
 ```
-The scripts use `kicad-cli` from `PATH`. Set the `KICAD_CLI` environment variable
-to the executable's path if it is installed outside `PATH`.
+The scripts use `kicad-cli` from `PATH` or automatically discover it inside
+KiCad's macOS application bundle. Set the `KICAD_CLI` environment variable to
+the executable's path if it is installed somewhere else.
 This GUI let's you choose:
 * **KiCad Project Folder**: Folder of the KiCad project to generate for
 * **Build Revision String**: Any string that you want appended to filenames, etc. for revision tracking

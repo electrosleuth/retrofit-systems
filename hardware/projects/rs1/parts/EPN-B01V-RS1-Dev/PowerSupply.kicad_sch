@@ -1967,14 +1967,14 @@
 		)
 		(uuid "cd45bb9f-7a4b-4a93-9230-b4b881e56b94")
 	)
-	(text_box "Divider sets Vout to 3.32V."
+	(text_box "Output voltage set to 3.3V internally"
 		(exclude_from_sim no)
-		(at 87.63 85.09 0)
+		(at 78.74 77.47 0)
 		(size 23.495 6.985)
 		(margins 0.9525 0.9525 0.9525 0.9525)
 		(stroke
 			(width 0)
-			(type default)
+			(type solid)
 		)
 		(fill
 			(type none)
@@ -2920,7 +2920,7 @@
 				)
 			)
 		)
-		(property "Value" "LMR50410YFQDBVRQ1"
+		(property "Value" "LMR50410Y3FQDBVRQ1"
 			(at 66.294 48.006 0)
 			(show_name no)
 			(do_not_autoplace yes)
@@ -2963,7 +2963,7 @@
 				)
 			)
 		)
-		(property "Comment" "DC-DC Buck Converter, 4-36V, 1A, 2.1MHz, SOT-23-6"
+		(property "Comment" "DC-DC Buck Converter, 3.3V Output, 1A, 2.1MHz, SOT-23-6"
 			(at 66.04 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -2974,7 +2974,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2864746"
+		(property "LCSC" "C5219374"
 			(at 66.04 88.646 0)
 			(hide yes)
 			(show_name no)
@@ -4794,7 +4794,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "51k"
+		(property "Value" "0R"
 			(at 109.4486 64.8792 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4838,7 +4838,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25794"
+		(property "LCSC" "C17168"
 			(at 107.95 63.5 0)
 			(hide yes)
 			(show_name no)
@@ -4849,7 +4849,7 @@
 				)
 			)
 		)
-		(property "Comment" "RES, 51K, 1%, 1/16W, 0402"
+		(property "Comment" "RES, 0R jumper, 1%, 1/16W, 0402"
 			(at 107.95 63.5 0)
 			(hide yes)
 			(show_name no)
@@ -5309,10 +5309,10 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "fd452d06-1277-47c0-88d3-613fc3b42a91")
 		(property "Reference" "R7"
 			(at 109.4486 72.826 0)
