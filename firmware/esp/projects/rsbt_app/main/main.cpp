@@ -402,24 +402,6 @@ public:
             (float)heap_caps_get_free_size( MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM ) / 1000.f);
     }
 
-    string getBluetoothNameFromRadioId(RadioID const& radio_id)
-    {
-        switch (radio_id.vid) {
-            case Radio_Vendor::becker: {
-                Becker_Model model = static_cast<Becker_Model>(radio_id.mid);
-                switch (model) {
-                    case Becker_Model::be780:
-                        return "Becker BE780";
-                    default:
-                        break;
-                }
-            }
-            default:
-                break;
-        }
-        return "Electrosleuth RS-1";
-    }
-
     void initBT()
     {
         auto devInfo = platform::getDeviceInfo();
@@ -464,16 +446,11 @@ public:
                 auto crashInfo = crash::getState();
                 auto deviceInfo = platform::getDeviceInfo();
 
-                // if we have a valid radio name stored in NVS, override the radio name with it
-                auto btNamePair = _ctx.nvs->get<std::string>(NVS_KEY_BT_NAME);
-                if (btNamePair.first == ESP_OK) {
-                    result["radioName"] = btNamePair.second;
-                }
-
                 result["model"] = deviceInfo.model;
                 result["compat"] = deviceInfo.firmwareCompat;
                 result["radioId"] = mRadioId.as_uint32();
-                result["radioName"] = getBluetoothNameFromRadioId(mRadioId);
+                auto radioNamePair = _ctx.nvs->get<std::string>(NVS_KEY_RADIO_NAME);
+                result["radioName"] = radioNamePair.first == ESP_OK ? radioNamePair.second : "UNSET";
                 result["fwversion"] = deviceInfo.firmwareVersion;
                 result["cpFwVer"] = _ctx.host_fw_version;
                 result["serial"] = deviceInfo.serialNumber;
