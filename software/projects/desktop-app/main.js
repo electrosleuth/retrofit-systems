@@ -22,6 +22,9 @@ const date = require('date-and-time');
 
 const SHOW_DEV_TOOLS = false;
 const SHOW_DEVICE_ATTRIBUTES = true;
+const GATT_WRITE_TIMEOUT_MS = 5000;
+const JSON_RESPONSE_TIMEOUT_MS = 5000;
+const STATUS_POLL_DELAY_MS = 100;
 
 app.on('ready',function(){
 	mainWindow = new BrowserWindow({
@@ -68,7 +71,8 @@ ipcMain.on('update-firmware', (event, data) => {
     }).then(result => {
         if (!result.canceled && result.filePaths.length > 0) {
             const rsBinFile = fs.readFileSync(result.filePaths[0]);
-            ble.handleRSBinFileLoaded(rsBinFile);
+            ble.handleRSBinFileLoaded(rsBinFile)
+            .catch(error => console.error("Failed to install firmware: ", error));
         }
     }).catch(err => {
         console.error(err);
@@ -76,12 +80,14 @@ ipcMain.on('update-firmware', (event, data) => {
 });
 
 ipcMain.on('update-radio-model', (event, radio_id_list_index) => {
-    ble.set_radio_id(radio_id_list_index);
+    ble.set_radio_id(radio_id_list_index)
+    .catch(error => console.error("Failed to update radio model: ", error));
 });
 
 ipcMain.on('collect-diagnostics', (event, data) => {
     console.log("Collect diagnostics triggered!");
-    ble.collectDiagnostics();
+    ble.collectDiagnostics()
+    .catch(error => console.error("Failed to collect diagnostics: ", error));
 });
 
 ipcMain.on('customer-info-finished', (event, data) => {
@@ -102,6 +108,7 @@ ipcMain.on('setting-change', (event, key, value) => {
             console.log(`Set setting error: ${rsp.error.message}`)
         }
     })
+    .catch(error => console.error("Failed to update setting: ", error));
 });
 
 ipcMain.on('tab-selected', (event, tabId) => {
@@ -110,7 +117,8 @@ ipcMain.on('tab-selected', (event, tabId) => {
 
 ipcMain.on('factory-reset', (event, data) => {
     console.log("Triggering factory reset...");
-    ble.factoryReset();
+    ble.factoryReset()
+    .catch(error => console.error("Failed to reset device: ", error));
 });
 
 class BLECentral
@@ -121,7 +129,12 @@ class BLECentral
         this.binaryCharUUID = binCharUUID;
         this.appDataPath = appDataPath;
         this.discChars = [this.jsonrpcCharUUID, this.binaryCharUUID];
-        this.statusInterval = null;
+        this.statusPollTimer = null;
+        this.statusPolling = false;
+        this.statusPollInProgress = false;
+        this.gattOperationQueue = Promise.resolve();
+        this.pendingJSONRequest = null;
+        this.fragmentedJSONStr = null;
 
         this.crashUploadsFolder = `${this.appDataPath}/cr2-uploads`;
         if (!fs.existsSync(this.crashUploadsFolder)){
@@ -182,27 +195,7 @@ class BLECentral
                 this.state.connectionState = "initializing";
                 this.updateUI();
 
-                this.jsonChar.on('data', async (data) => {
-                    var str = new TextDecoder().decode(data);
-                    // console.log(`Rx ${data.length} bytes of JSON string data: ${str}`);
-                    // console.log(`Rx ${data.length} bytes of JSON string`);
-                    if (this.fragmentedJSONStr) {
-                        this.fragmentedJSONStr = this.fragmentedJSONStr + str;
-                        try {
-                            this.currRsp = JSON.parse(this.fragmentedJSONStr);
-                            this.fragmentedJSONStr = null;
-                            this.rspResolve();
-                        } catch (e) {
-                        }
-                    } else {
-                        try {
-                            this.currRsp = JSON.parse(str);
-                            this.rspResolve();
-                        } catch (e) {
-                            this.fragmentedJSONStr = str;
-                        }
-                    }
-                });
+                this.jsonChar.on('data', data => this.handleJSONData(data));
                 await this.jsonChar.subscribeAsync();
 
                 this.binaryChar.on('data', async (data) => {
@@ -233,13 +226,6 @@ class BLECentral
                     }
                 });
                 await this.binaryChar.subscribeAsync();
-                this.binaryChar.on('write', async (error) => {
-                    if (error) {
-                        this.rspReject();
-                    } else {
-                        this.rspResolve();
-                    }
-                });
 
                 const req = {
                     method: "device.getInfo"
@@ -334,6 +320,10 @@ class BLECentral
             return;
         }
 
+        this.stopStatusPolling();
+        this.rejectPendingJSONRequest(new Error("BLE device disconnected"));
+        this.fragmentedJSONStr = null;
+
         const isOTARebootDisconnect = this.state.otaState == "rebooting";
         const preResetProgress = this.state.otaPctComplete;
 
@@ -379,35 +369,108 @@ class BLECentral
         mainWindow.webContents.send('update-ui', {state: this.state});
     }
 
-    async sendJSONAndWaitForReply(req) {
-        var str = JSON.stringify(req)
-        var enc = new TextEncoder();
-        this.responsePromise = new Promise((resolve, reject) => {
-            this.rspResolve = resolve;
-            this.rspReject = reject;
-        });
-        this.jsonChar.write(enc.encode(str), false, function(error) {
-            if (error) {
-                console.error("Failed to send JSON message: ", error);
-            }
-        });
-        await this.responsePromise;
-
-        return this.currRsp;
+    sendJSONAndWaitForReply(req) {
+        const characteristic = this.jsonChar;
+        return this.enqueueGattOperation(
+            () => this.sendJSONRequest(req, characteristic),
+            characteristic
+        );
     }
 
-    async sendBinaryData(data) {
-
-        this.binSendPromise = new Promise((resolve, reject) => {
-            this.rspResolve = resolve;
-            this.rspReject = reject;
-        });
-        this.binaryChar.write(data, false, function(error) {
-            if (error) {
-                console.error("Failed to send binary message: ", error);
+    enqueueGattOperation(operation, characteristic) {
+        const queuedOperation = this.gattOperationQueue.then(async () => {
+            if (!characteristic ||
+                (characteristic !== this.jsonChar && characteristic !== this.binaryChar)) {
+                throw new Error("BLE connection changed before the operation could be sent");
             }
+            return operation();
         });
-        return this.binSendPromise;
+        this.gattOperationQueue = queuedOperation.catch(() => {});
+        return queuedOperation;
+    }
+
+    writeCharacteristic(characteristic, data, description) {
+        return new Promise((resolve, reject) => {
+            const timeout = setTimeout(
+                () => reject(new Error(`Timed out sending ${description}`)),
+                GATT_WRITE_TIMEOUT_MS
+            );
+
+            characteristic.write(data, false, error => {
+                clearTimeout(timeout);
+                if (error) {
+                    reject(error);
+                } else {
+                    resolve();
+                }
+            });
+        });
+    }
+
+    handleJSONData(data) {
+        if (!this.pendingJSONRequest) {
+            console.warn("Received an unexpected JSON response");
+            return;
+        }
+
+        const str = new TextDecoder().decode(data);
+        const jsonStr = this.fragmentedJSONStr ? this.fragmentedJSONStr + str : str;
+
+        try {
+            const response = JSON.parse(jsonStr);
+            this.fragmentedJSONStr = null;
+            this.pendingJSONRequest.resolve(response);
+        } catch {
+            this.fragmentedJSONStr = jsonStr;
+        }
+    }
+
+    rejectPendingJSONRequest(error) {
+        if (this.pendingJSONRequest) {
+            this.pendingJSONRequest.reject(error);
+        }
+    }
+
+    async sendJSONRequest(req, characteristic) {
+        if (this.pendingJSONRequest) {
+            throw new Error("Another JSON request is already in progress");
+        }
+
+        const pendingRequest = {};
+        const responsePromise = new Promise((resolve, reject) => {
+            pendingRequest.resolve = resolve;
+            pendingRequest.reject = reject;
+        });
+        this.pendingJSONRequest = pendingRequest;
+        this.fragmentedJSONStr = null;
+
+        const responseTimeout = setTimeout(() => {
+            pendingRequest.reject(new Error(`Timed out waiting for response to ${req.method}`));
+        }, JSON_RESPONSE_TIMEOUT_MS);
+
+        try {
+            const writePromise = this.writeCharacteristic(
+                characteristic,
+                new TextEncoder().encode(JSON.stringify(req)),
+                `JSON request ${req.method}`
+            );
+            const [, response] = await Promise.all([writePromise, responsePromise]);
+            return response;
+        } finally {
+            clearTimeout(responseTimeout);
+            if (this.pendingJSONRequest === pendingRequest) {
+                this.pendingJSONRequest = null;
+                this.fragmentedJSONStr = null;
+            }
+        }
+    }
+
+    sendBinaryData(data) {
+        const characteristic = this.binaryChar;
+        return this.enqueueGattOperation(
+            () => this.writeCharacteristic(characteristic, data, "binary data"),
+            characteristic
+        );
     }
 
     async handleRSBinFileLoaded(fileByteArray)
@@ -612,46 +675,40 @@ class BLECentral
         this.state.coproOtaState = "installStart";
         this.state.otaPctComplete = 0;
         this.updateUI();
-    
+
         const installStatusReq = {
             method: "ota.cpinstprog"
         };
-    
-        // Wrap the interval in a Promise
-        await new Promise((resolve, reject) => {
-            const progressInterval = setInterval(async () => {
 
-                console.log("Requesting copro install status...");
-                const installStatus = await this.sendJSONAndWaitForReply(installStatusReq);
-                if ("error" in installStatus) {
-                    this.state.error = "Error installing firmware: " + installStatus["error"]["message"];
-                    this.updateUI();
-                    clearInterval(progressInterval);
-                    reject(new Error(this.state.error));
-                    return;
-                }
-    
-                const bytesWritten = installStatus["result"]["bytesWritten"];
-                this.state.otaPctComplete = 100 * bytesWritten / binLen;
-                const phase = installStatus["result"]["phase"];
-    
-                if (phase === "startingBootloader") {
-                    this.state.coproOtaState = "bootloader";
-                } else if (phase === "writing") {
-                    this.state.coproOtaState = "installWriting";
-                } else if (phase === "finalizing") {
-                    this.state.coproOtaState = "finalizing";
-                } else if (phase === "done") {
-                    console.log("Copro OTA reported done");
-                    this.state.coproOtaState = "done";
-                    clearInterval(progressInterval); // Stop the timer
-                    resolve(); // Resolve the Promise
-                    return;
-                }
+        while (true) {
+            await new Promise(resolve => setTimeout(resolve, 250));
+            console.log("Requesting copro install status...");
+
+            const installStatus = await this.sendJSONAndWaitForReply(installStatusReq);
+            if ("error" in installStatus) {
+                this.state.error = "Error installing firmware: " + installStatus["error"]["message"];
                 this.updateUI();
-    
-            }, 250); // Check every 60ms
-        });
+                throw new Error(this.state.error);
+            }
+
+            const bytesWritten = installStatus["result"]["bytesWritten"];
+            this.state.otaPctComplete = 100 * bytesWritten / binLen;
+            const phase = installStatus["result"]["phase"];
+
+            if (phase === "startingBootloader") {
+                this.state.coproOtaState = "bootloader";
+            } else if (phase === "writing") {
+                this.state.coproOtaState = "installWriting";
+            } else if (phase === "finalizing") {
+                this.state.coproOtaState = "finalizing";
+            } else if (phase === "done") {
+                console.log("Copro OTA reported done");
+                this.state.coproOtaState = "done";
+                this.updateUI();
+                return;
+            }
+            this.updateUI();
+        }
     }
 
     generateUUID()
@@ -1126,23 +1183,46 @@ class BLECentral
     }
 
     startStatusPolling() {
-        if (this.statusInterval || !this.state.startup_exchange_complete) return; // avoid multiple intervals
+        if (this.statusPolling || !this.state.startup_exchange_complete) return;
         console.log("Starting status polling");
-        this.statusInterval = setInterval(() => {
-            if (this.state.connectionState != "connected") {
-                console.log("Not connected, stopping status polling");
-                this.stopStatusPolling();
-                return;
-            }
-            this.pollStatus();
-        }, 100);
+        this.statusPolling = true;
+        this.scheduleStatusPoll();
+    }
+
+    scheduleStatusPoll() {
+        if (!this.statusPolling || this.statusPollTimer || this.statusPollInProgress) return;
+        this.statusPollTimer = setTimeout(() => this.runStatusPoll(), STATUS_POLL_DELAY_MS);
+    }
+
+    async runStatusPoll() {
+        this.statusPollTimer = null;
+        if (!this.statusPolling || this.statusPollInProgress) return;
+
+        if (this.state.connectionState != "connected") {
+            this.stopStatusPolling();
+            return;
+        }
+
+        this.statusPollInProgress = true;
+        try {
+            await this.pollStatus();
+        } catch (error) {
+            console.error("Failed to poll status: ", error);
+        } finally {
+            this.statusPollInProgress = false;
+            this.scheduleStatusPoll();
+        }
     }
 
     stopStatusPolling() {
-        if (this.statusInterval) {
+        const wasActive = this.statusPolling || this.statusPollTimer || this.statusPollInProgress;
+        this.statusPolling = false;
+        if (this.statusPollTimer) {
+            clearTimeout(this.statusPollTimer);
+            this.statusPollTimer = null;
+        }
+        if (wasActive) {
             console.log("Stopping status polling");
-            clearInterval(this.statusInterval);
-            this.statusInterval = null;
         }
     }
 }
