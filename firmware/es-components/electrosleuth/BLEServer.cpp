@@ -10,6 +10,7 @@
 #include "esp_gatt_common_api.h"
 #include "esp_gap_ble_api.h"
 #include "esp_gatts_api.h"
+#include "esp_mac.h"
 #include "utility/Timer.h"
 
 #include "platform/elog.h"
@@ -65,6 +66,13 @@ public:
     {
         elogi(LOGTAG, "BLE server starting");
 
+        esp_bd_addr_t bleAddress;
+        ESP_ERROR_CHECK(esp_read_mac(bleAddress, ESP_MAC_BT));
+        bleAddress[0] = (bleAddress[0] & 0x3f) | 0xc0;
+        ESP_ERROR_CHECK(esp_ble_gap_set_rand_addr(bleAddress));
+        elogi(LOGTAG, "Using static random BLE address {:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}",
+            bleAddress[0], bleAddress[1], bleAddress[2], bleAddress[3], bleAddress[4], bleAddress[5]);
+
         ESP_ERROR_CHECK(esp_ble_gatts_register_callback([](esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_gatts_cb_param_t *param) {
             sServer->onGATTServerEvent(event, gatts_if, param);
         }));
@@ -86,7 +94,7 @@ public:
             .adv_int_min         = 80,      // 50ms
             .adv_int_max         = 160,     // 100ms
             .adv_type            = ADV_TYPE_IND,
-            .own_addr_type       = BLE_ADDR_TYPE_PUBLIC,
+            .own_addr_type       = BLE_ADDR_TYPE_RANDOM,
             .peer_addr           = {0},
             .peer_addr_type      = BLE_ADDR_TYPE_PUBLIC,
             .channel_map         = ADV_CHNL_ALL,
