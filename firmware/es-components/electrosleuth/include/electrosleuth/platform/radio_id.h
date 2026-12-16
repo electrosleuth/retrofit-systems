@@ -52,6 +52,12 @@ struct RadioID {
     RadioID() : vid(Radio_Vendor::unknown), mid(0) {}
     RadioID(uint32_t id) : vid(static_cast<Radio_Vendor>((id >> 16) & 0xFFFF)), mid(id & 0xFFFF) {}
 
+    RadioID& operator=(uint32_t id) {
+        vid = static_cast<Radio_Vendor>((id >> 16) & 0xFFFF);
+        mid = id & 0xFFFF;
+        return *this;
+    }
+
     uint32_t as_uint32() const {
         return (static_cast<uint32_t>(vid) << 16) | mid;
     }

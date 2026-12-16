@@ -128,19 +128,24 @@ private:
                     return error_result(Error::insufficient_args_len);
                 }
                 auto* args = reinterpret_cast<const rbci::system::Checkin_Req_Args*>(data);
-                etlogi("Host processor checked in. Version = {}.{}.{}. BT name = {}",
-                    args->host_version_major, args->host_version_minor, args->host_version_patch, args->bt_name);
+                _ctx->radio_id = args->radio_id;
+                _ctx->host_fw_version = emio::format("{}.{}.{}", args->host_version_major, args->host_version_minor, args->host_version_patch);
+                etlogi("Host processor checked in:");
+                etlogi("    Version = {}. Radio ID = 0x{:X}:0x{:X}",
+                    _ctx->host_fw_version, static_cast<uint16_t>(_ctx->radio_id.vid), _ctx->radio_id.mid);
+                etlogi("    BT name = {}. Radio name = {}",
+                    args->bt_name, args->radio_name);
                 
-                // save the BT name to NVS. It will be used at next startup
+                // save the BT and radio name to NVS. They will be used at next startup
                 _ctx->nvs->set(NVS_KEY_BT_NAME, std::string(args->bt_name));
+                _ctx->nvs->set(NVS_KEY_RADIO_NAME, std::string(args->radio_name));
 
                 // format host firmware version and save to _ctx->host_fw_version
-                _ctx->host_fw_version = emio::format("{}.{}.{}", args->host_version_major, args->host_version_minor, args->host_version_patch);
 
                 rbci::system::Checkin_Rsp_Args rsp_args = {
-                    .btm_version_major = 0,
-                    .btm_version_minor = 61,
-                    .btm_version_patch = 48,
+                    .btm_version_major = PROJECT_VERSION_MAJOR,
+                    .btm_version_minor = PROJECT_VERSION_MINOR,
+                    .btm_version_patch = PROJECT_VERSION_PATCH,
                 };
                 return success_result(reinterpret_cast<uint8_t*>(&rsp_args), sizeof(rsp_args));
             }

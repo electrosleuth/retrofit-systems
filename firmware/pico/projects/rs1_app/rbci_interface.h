@@ -42,16 +42,24 @@ public:
         _task.init(nullptr);
     }
 
-    Error checkin(uint8_t major, uint8_t minor, uint16_t patch, const char* bt_name, rbci::system::Checkin_Rsp_Args& rsp_args) {
+    Error checkin(uint8_t major, uint8_t minor, uint16_t patch, uint32_t radio_id,
+        const char* radio_name, const char* bt_name, rbci::system::Checkin_Rsp_Args& rsp_args) {
         rbci::system::Checkin_Req_Args args = {
             .host_version_major = major,
             .host_version_minor = minor,
             .host_version_patch = patch,
+            .radio_id = radio_id
         };
 
+        if (strlen(radio_name) > sizeof(args.radio_name) - 1) {
+            return Error::invalid_args;
+        }
         if (strlen(bt_name) > sizeof(args.bt_name) - 1) {
             return Error::invalid_args;
         }
+
+        strncpy(args.radio_name, radio_name, sizeof(args.radio_name) - 1);
+        args.radio_name[strlen(radio_name)] = '\0';
 
         strncpy(args.bt_name, bt_name, sizeof(args.bt_name) - 1);
         args.bt_name[strlen(bt_name)] = '\0';
