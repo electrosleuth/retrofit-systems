@@ -10,7 +10,6 @@
 #include "sause/clients/ToneGenerator.h"
 #include "platform/elog.h"
 #include "bluetooth/A2DPApp.h"
-#include "bluetooth/HFPApp.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
@@ -122,11 +121,6 @@ public:
         if (holds_alternative<a2dp::State>(initState)) {
             newState.a2dp = std::get<a2dp::State>(initState);
         }
-#if CONFIG_BT_HFP_ENABLE
-        else if (holds_alternative<hfp::State>(initState)) {
-            newState.hfp = std::get<hfp::State>(initState);
-        }
-#endif
         else if (holds_alternative<aux::State>(initState)) {
             newState.aux = std::get<aux::State>(initState);
         } else if (holds_alternative<oe::State>(initState)) {
@@ -226,15 +220,9 @@ public:
                 holds_alternative<cmd::RejectCall>(cmd) ||
                 holds_alternative<cmd::StartVoiceAssist>(cmd) ||
                 holds_alternative<cmd::EndVoiceAssist>(cmd)) {
-#if CONFIG_BT_HFP_ENABLE
-                hfp::execute(cmd);
-#endif
             } else if (holds_alternative<cmd::Connect>(cmd)) {
                 a2dp::execute(cmd);
             } else if (holds_alternative<cmd::Disconnect>(cmd)) {
-#if CONFIG_BT_HFP_ENABLE
-                hfp::execute(cmd);
-#endif
                 a2dp::execute(cmd);
             } else if (activeForegroundSource()){
                 mEndpoints[*activeForegroundSource()].endpoint.executeCommand(cmd);
@@ -245,11 +233,6 @@ public:
             if (holds_alternative<a2dp::State>(*st.state)) {
                 newState.a2dp = std::get<a2dp::State>(*st.state);
             }
-#if CONFIG_BT_HFP_ENABLE
-            else if (holds_alternative<hfp::State>(*st.state)) {
-                newState.hfp = std::get<hfp::State>(*st.state);
-            }
-#endif
             else if (holds_alternative<aux::State>(*st.state)) {
                 newState.aux = std::get<aux::State>(*st.state);
             } else if (holds_alternative<oe::State>(*st.state)) {
@@ -332,13 +315,6 @@ public:
                 mEndpoints[nextSource].state = EndpointState::pendingActivation;
             }
 
-#if CONFIG_BT_HFP_ENABLE
-            // if the user intentionally switched away from HFP, don't allow it to auto-activate itself when active, until the next session
-            if (currSource == Source::hfp && nextSource != Source::hfp && initiatedByUser) {
-                etlogd("User switching away from HFP, disallowing auto-activate");
-                mSuppressHFPAutoActivation = true;
-            }
-#endif
             _deactivateSource(currSource);
         }
     }
@@ -391,63 +367,7 @@ public:
                 elogi(LOGTAG, "A2DP state: Connected={} Transport={} Title={}", state.connected, a2dp::State::getString(state.transport), state.title);
             }
 
-#if CONFIG_BT_HFP_ENABLE
-            // when A2DP connects, attempt to connect HFP. This _should_ happen automatically but sometimes it takes several seconds if you just wait
-            if (mEndpoints.find(Source::hfp) != mEndpoints.end()) {
-                if (state.connected && !mPrevA2DPConnected) {
-                    media::cmd::Connect connCmd;
-                    std::copy(state.connectedDeviceAddr.data(), state.connectedDeviceAddr.data() + 6, connCmd.deviceAddr.data());
-                    hfp::execute(connCmd);
-                    mPrevA2DPConnected = true;
-                } else if (!state.connected) {
-                    mPrevA2DPConnected = false;
-                }
-
-                // We allow A2DP to overtake HFP if HFP is only in its wait period after a VA session and A2DP playback starts up again
-                if (newState.hfp &&
-                    newState.currentSource == Source::hfp &&
-                    newState.hfp->callState == hfp::CallState::postVoiceAssistWait &&
-                    state.transport == a2dp::State::Transport::playing) {
-
-                    etlogd("A2DP playback started after VA session, reactivating A2DP");
-                    _selectSource(Source::a2dp, false);
-                }
-            }
-#endif
         }
-#if CONFIG_BT_HFP_ENABLE
-        if (mEndpoints.find(Source::hfp) != mEndpoints.end() && newState.hfp) {
-
-            hfp::State state = *newState.hfp;
-
-            if (!(state == mState.hfp)) {
-                elogi(LOGTAG, "HFP state: Connected={} State={} Caller={}", state.connected, hfp::getString(state.callState), state.callerName);
-            }
-
-            if (!mSuppressHFPAutoActivation &&
-                 mEndpoints[Source::hfp].state == EndpointState::deactivated &&
-                   (state.callState == hfp::CallState::outgoingRing ||
-                    state.callState == hfp::CallState::voiceAssist ||
-                    state.callState == hfp::CallState::active)) {
-
-                auto currentFGSource = newState.currentSource;
-                if (currentFGSource != media::Source::hfp) {
-                    mPrevHFPSource = currentFGSource;
-                    etlogd("Saving prev-HFP source: {}", media::getString(mPrevHFPSource));
-                } else {
-                    etlogw("Current FG source is reportedly HFP already, leaving existing pre-HFP source: {}", media::getString(mPrevHFPSource));
-                    assert(mPrevHFPSource != media::Source::unknown);
-                }
-                _selectSource(Source::hfp, false);
-            } else if (!mSuppressHFPAutoActivation && state.callState == hfp::CallState::idle && mEndpoints[Source::hfp].state == EndpointState::activated) {
-                etlogd("Returning to pre-HFP source {}", media::getString(mPrevHFPSource));
-                _selectSource(mPrevHFPSource, false);
-            } else if (mSuppressHFPAutoActivation && state.callState == hfp::CallState::idle) {
-                etlogd("Re-allowing auto-activate");
-                mSuppressHFPAutoActivation = false;
-            }
-        }
-#endif
 
         mState = newState;
         mConfig.onStateChange(newState);
@@ -534,7 +454,6 @@ private:
     unique_ptr<es::PersistentStore> mStore;
     map<Source, EndpointContext> mEndpoints;
     bool mPrevA2DPConnected = false;
-    Source mPrevHFPSource = Source::unknown;
     unique_ptr<sause::ToneGeneratorClient> mToneGen;
 
     enum class StopState : uint8_t {
@@ -543,7 +462,6 @@ private:
         executed
     };
     StopState mStopState = StopState::untriggered;
-    bool mSuppressHFPAutoActivation = false;
     bool mActivateTestToneOnStart = false;
     bool mStarted = false;
 };

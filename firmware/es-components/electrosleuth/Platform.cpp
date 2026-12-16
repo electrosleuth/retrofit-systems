@@ -29,7 +29,6 @@
 #include "esp_ota_ops.h"
 
 #include "platform/elog.h"
-#include "bluetooth/HFPApp.h"
 
 #include <map>
 
@@ -126,10 +125,6 @@ esp_err_t initBluetooth(BTConfig const& config)
             elogt("GAP", "GAP event cb: {}", (int)event);
                 break;
         }
-
-#if CONFIG_BT_HFP_ENABLE
-        hfp::informGAPEvent(event, param);
-#endif
     }));
     // esp_bt_cod_t cod;
     // uint32_t maj, min, svc;

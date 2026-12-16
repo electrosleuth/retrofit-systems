@@ -7,7 +7,6 @@ idf_component_register(SRCS "SerialControl.cpp" "BackgroundTask.cpp" "IS31FL3196
                             "AIC3204.cpp"
                             "IS31FL3209.cpp"
                             "Biquad.cpp"
-                            "HFPApp.cpp"
                             "A2DPApp.cpp"
                             "Timer.cpp"
                             "GPIO.cpp"
@@ -30,7 +29,7 @@ idf_component_register(SRCS "SerialControl.cpp" "BackgroundTask.cpp" "IS31FL3196
                     INCLUDE_DIRS "include"
                     PRIV_INCLUDE_DIRS "include/electrosleuth"
                     PRIV_REQUIRES "esp_driver_i2c bt esp_ringbuf efuse esp_driver_uart mbedtls esp_driver_ledc espcoredump"
-                    REQUIRES sause esp-dsp espcoredump emio nlohmann-json bt console app_update fatfs tinywav speexdsp audiofft nvs_flash newlib
+                    REQUIRES sause esp-dsp espcoredump emio nlohmann-json bt console app_update fatfs tinywav audiofft nvs_flash newlib
                     )
 
 component_compile_options(-std=gnu++20)

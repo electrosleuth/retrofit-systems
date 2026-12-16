@@ -95,44 +95,6 @@ struct State {
 };
 }   // namespace a2dp
 
-namespace hfp {
-
-enum class CallState {
-    idle,
-    outgoingRing,
-    incomingRing,
-    active,
-    voiceAssist,
-    postVoiceAssistWait
-};
-inline std::string getString(CallState cs)
-{
-    switch (cs) {
-        case CallState::idle: return "idle";
-        case CallState::outgoingRing: return "outgoingRing";
-        case CallState::incomingRing: return "incomingRing";
-        case CallState::active: return "active";
-        case CallState::voiceAssist: return "voiceAssist";
-        case CallState::postVoiceAssistWait: return "postVoiceAssistWait";
-        default: return "UNKNOWN";
-    };
-}
-struct State {
-    bool connected;
-    CallState callState;
-    std::string callerName;
-
-    State() : connected(false), callState(CallState::idle) {};
-
-    bool operator==(State const& o) const
-    {
-        return connected == o.connected &&
-               callState == o.callState &&
-               callerName == o.callerName;
-    }
-};
-}   // namespace hfp
-
 namespace media {
 namespace cmd {
 
@@ -187,7 +149,6 @@ using StateChangedCallback = std::function<void()>;
 enum class Source : uint8_t {
     unknown,
     a2dp,
-    hfp,
     aux,
     oe,
     none
@@ -197,7 +158,6 @@ static inline std::string getString(Source src)
 {
     switch (src) {
         case Source::a2dp: return "a2dp";
-        case Source::hfp: return "hfp";
         case Source::aux: return "aux";
         case Source::oe: return "oe";
         case Source::none: return "none";
@@ -213,7 +173,7 @@ enum class CoexType : uint8_t {
 
 struct Endpoint
 {
-    using State = std::variant<a2dp::State, hfp::State, aux::State, oe::State>;
+    using State = std::variant<a2dp::State, aux::State, oe::State>;
 
     Source source;
     CoexType coexType;

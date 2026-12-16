@@ -28,9 +28,6 @@ enum class ScrubDirection {
 struct State {
     Source currentSource = Source::none;
     std::optional<a2dp::State> a2dp;
-#if CONFIG_BT_HFP_ENABLE
-    std::optional<hfp::State> hfp;
-#endif
     std::optional<aux::State> aux;
     std::optional<oe::State> oe;
 };
