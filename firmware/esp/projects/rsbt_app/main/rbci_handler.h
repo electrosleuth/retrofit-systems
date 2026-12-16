@@ -134,6 +134,9 @@ private:
                 // save the BT name to NVS. It will be used at next startup
                 _ctx->nvs->set(NVS_KEY_BT_NAME, std::string(args->bt_name));
 
+                // format host firmware version and save to _ctx->host_fw_version
+                _ctx->host_fw_version = emio::format("{}.{}.{}", args->host_version_major, args->host_version_minor, args->host_version_patch);
+
                 rbci::system::Checkin_Rsp_Args rsp_args = {
                     .btm_version_major = 0,
                     .btm_version_minor = 61,

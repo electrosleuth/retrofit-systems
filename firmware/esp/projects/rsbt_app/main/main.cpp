@@ -468,7 +468,7 @@ public:
                 result["radioId"] = mRadioId.as_uint32();
                 result["radioName"] = getBluetoothNameFromRadioId(mRadioId);
                 result["fwversion"] = deviceInfo.firmwareVersion;
-                result["cpFwVer"] = mCoproFWVersion;
+                result["cpFwVer"] = _ctx.host_fw_version;
                 result["serial"] = deviceInfo.serialNumber;
                 result["crashTot"] = crashInfo.totalCrashes;
                 result["crashNew"] = crashInfo.newCrashes;
@@ -729,7 +729,6 @@ private:
     unique_ptr<RadioStateParser> mRadioStateParser;
     RadioProperties mRadioProps;
     RadioID mRadioId;
-    std::string mCoproFWVersion;
     int32_t mCoproTemp_mC = 0;
     RadioSource mLastRadioSource = RadioSource::unknown;
 

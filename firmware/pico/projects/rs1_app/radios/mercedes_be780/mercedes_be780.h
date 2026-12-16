@@ -627,6 +627,8 @@ public:
 
     virtual QueueHandle_t get_queue() override { return _queue(); }
 
+private:
+
     void enter_dormant_mode_until_ign_on() {
         crp_enter_dormant_until_gpio_level(PLATPIN_OETAP_D7, true);
         _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
@@ -640,8 +642,6 @@ public:
         // indicating the user turned the radio on
         return _prev_ign_on_signal ? Power_Mode::light_sleep : Power_Mode::dormant;
     }
-
-private:
 
     struct Event {
 

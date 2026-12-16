@@ -96,13 +96,13 @@ esp_err_t unmountFlashFATFs(std::string basePath, wl_handle_t wlHandle);
 
 enum class ProductId : uint32_t {
     undefined,
-    a208_rs1 = 208,
+    b01_rs1 = 10,
 };
 
 static inline std::string getModelName(ProductId pid)
 {
     switch (pid) {
-        case ProductId::a208_rs1: return "RS-1";
+        case ProductId::b01_rs1: return "RS-1";
         default: return "undefined";
     }
 }
@@ -110,7 +110,7 @@ static inline std::string getModelName(ProductId pid)
 static inline std::string getBluetoothName(ProductId pid)
 {
     switch (pid) {
-        case ProductId::a208_rs1: return "Electrosleuth RS-1";
+        case ProductId::b01_rs1: return "Electrosleuth RS-1";
         default: return "Electrosleuth Device";
     }
 }
