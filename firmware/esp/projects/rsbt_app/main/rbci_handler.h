@@ -131,14 +131,21 @@ private:
                 _ctx->radio_id = args->radio_id;
                 _ctx->host_fw_version = emio::format("{}.{}.{}", args->host_version_major, args->host_version_minor, args->host_version_patch);
                 etlogi("Host processor checked in:");
-                etlogi("    Version = {}. Radio ID = 0x{:X}:0x{:X}",
-                    _ctx->host_fw_version, static_cast<uint16_t>(_ctx->radio_id.vid), _ctx->radio_id.mid);
-                etlogi("    BT name = {}. Radio name = {}",
-                    args->bt_name, args->radio_name);
+                etlogi("    Version = {}. Radio ID = 0x{:X}:0x{:X}", _ctx->host_fw_version, static_cast<uint16_t>(_ctx->radio_id.vid), _ctx->radio_id.mid);
+                etlogi("    BT name = {}. Radio name = {}", args->bt_name, args->radio_name);
                 
-                // save the BT and radio name to NVS. They will be used at next startup
-                _ctx->nvs->set(NVS_KEY_BT_NAME, std::string(args->bt_name));
-                _ctx->nvs->set(NVS_KEY_RADIO_NAME, std::string(args->radio_name));
+                // save changed BT and radio names to NVS. They will be used at next startup
+                std::string bt_name(args->bt_name);
+                auto stored_bt_name = _ctx->nvs->get<std::string>(NVS_KEY_BT_NAME);
+                if (stored_bt_name.first != ESP_OK || stored_bt_name.second != bt_name) {
+                    _ctx->nvs->set(NVS_KEY_BT_NAME, bt_name);
+                }
+
+                std::string radio_name(args->radio_name);
+                auto stored_radio_name = _ctx->nvs->get<std::string>(NVS_KEY_RADIO_NAME);
+                if (stored_radio_name.first != ESP_OK || stored_radio_name.second != radio_name) {
+                    _ctx->nvs->set(NVS_KEY_RADIO_NAME, radio_name);
+                }
 
                 // format host firmware version and save to _ctx->host_fw_version
 
