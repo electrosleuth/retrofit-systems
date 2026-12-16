@@ -1,6 +1,6 @@
 //
 //  Created by Jay Coggin on 5/15/25.
-//  Copyright © 2025 Cantaloupe Radio LLC. All rights reserved.
+//  Copyright © 2025 Jay Coggin. All rights reserved.
 //
 
 class StereoMeter {

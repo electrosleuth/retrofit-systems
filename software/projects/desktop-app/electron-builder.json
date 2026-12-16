@@ -1,16 +1,14 @@
 {
-    "appId": "com.cantalouperadio.dashboard",
-    "productName": "Cantaloupe Radio Dashboard",
+    "appId": "com.electrosleuth.dashboard",
+    "productName": "Electrosleuth Dashboard",
     "directories": {
       "output": "dist"
     },
     "mac": {
-      "target": "dmg",
-      "icon": "assets/icon.icns"
+      "target": "dmg"
     },
     "win": {
-      "target": "nsis",
-      "icon": "assets/icon.ico"
+      "target": "nsis"
     }
   }
   

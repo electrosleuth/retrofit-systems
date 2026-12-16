@@ -14,7 +14,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cantaloupe Radio Dashboard</title>
+    <title>Retrofit System Dashboard</title>
     <link rel="stylesheet" href="styles/theme.css">
     <link rel="stylesheet" href="styles/header.css">
     <link rel="stylesheet" href="styles/settings.css">
@@ -24,13 +24,16 @@
 <body>
     <div class="header-container">
         <div class="first-column">
-          <img id="logo" src="assets/CRLOGO-WHITE.png" alt="Cantaloupe Radio Logo" class="logo">
+          <div class="brand-title" aria-label="Retrofit System Dashboard">
+            <span>Electrosleuth</span>
+            <span>Dashboard</span>
+          </div>
           <span id="statusLabel" class="conn-status-label"></span>
         </div>
         <div class="second-column">
             <table id="deviceInfoTable" class="devInfoTable">
                 <tr>
-                    <td id="productLabel" class="info_tbl_keys">Product</td>
+                    <td id="productLabel" class="info_tbl_keys">Device</td>
                     <td id="productField" class="info_tbl_values"> -    </td>
                 </tr>
                 <tr>
@@ -38,16 +41,16 @@
                     <td id="serialField" class="info_tbl_values"> -    </td>
                 </tr>
                 <tr>
-                    <td id="radioLabel" class="info_tbl_keys">Radio Model</td>
+                    <td id="radioLabel" class="info_tbl_keys">Radio</td>
                     <td id="radioField" class="info_tbl_values"> -    </td>
                 </tr>
                 <tr>
-                    <td id="versionLabel" class="info_tbl_keys">Firmware Version</td>
-                    <td id="versionField" class="info_tbl_values"> -    </td>
+                    <td id="coproFWVersionLabel" class="info_tbl_keys">RCU Version</td>
+                    <td id="coproFWVersionField" class="info_tbl_values"> -    </td>
                 </tr>
                 <tr>
-                    <td id="coproFWVersionLabel" class="info_tbl_keys">Coprocessor Version</td>
-                    <td id="coproFWVersionField" class="info_tbl_values"> -    </td>
+                    <td id="versionLabel" class="info_tbl_keys">BTM Version</td>
+                    <td id="versionField" class="info_tbl_values"> -    </td>
                 </tr>
             </table>
         </div>
