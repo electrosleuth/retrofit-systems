@@ -5,10 +5,10 @@
 	(uuid "3b94748b-ab33-423f-ad57-0889e5556404")
 	(paper "A4")
 	(title_block
-		(title "EPN-B223 Small Toggle Clamp Spacer")
-		(date "2024-12-04")
+		(title "EPN-B06 Small Toggle Clamp Spacer")
+		(date "2026-12-15")
 		(rev "revA")
-		(company "Electrosleuth LLC")
+		(company "Electrosleuth")
 		(comment 4 "CERN-OHL-S-2.0 | https://github.com/electrosleuth/retrofit-systems")
 	)
 	(lib_symbols
