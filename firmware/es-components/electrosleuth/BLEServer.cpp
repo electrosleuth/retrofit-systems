@@ -91,8 +91,14 @@ public:
         esp_ble_adv_params_t advParams = {
             // advertising intervals in units of 0.625ms. Setting too low causes audible coex issues to the downlink audio
             // (distortion) when running BT classic in an HFP session
-            .adv_int_min         = 80,      // 50ms
-            .adv_int_max         = 160,     // 100ms
+
+            // HFP safe
+            // .adv_int_min         = 80,      // 50ms
+            // .adv_int_max         = 160,     // 100ms
+
+            // faster-connecting if not using HFP
+            .adv_int_min         = 40,     // 25ms
+            .adv_int_max         = 80,     // 50ms
             .adv_type            = ADV_TYPE_IND,
             .own_addr_type       = BLE_ADDR_TYPE_RANDOM,
             .peer_addr           = {0},

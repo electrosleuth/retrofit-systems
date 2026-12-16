@@ -186,7 +186,7 @@ class BLECentral
                 this.jsonChar.on('data', async (data) => {
                     var str = new TextDecoder().decode(data);
                     // console.log(`Rx ${data.length} bytes of JSON string data: ${str}`);
-                    console.log(`Rx ${data.length} bytes of JSON string`);
+                    // console.log(`Rx ${data.length} bytes of JSON string`);
                     if (this.fragmentedJSONStr) {
                         this.fragmentedJSONStr = this.fragmentedJSONStr + str;
                         try {

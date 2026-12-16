@@ -68,6 +68,8 @@ struct App_Context {
     es::PersistentStore* nvs;
 
     std::optional<es::a2dp::State> prev_a2dp_state;
+
+    std::string host_fw_version;
 };
 
 namespace rsbt {

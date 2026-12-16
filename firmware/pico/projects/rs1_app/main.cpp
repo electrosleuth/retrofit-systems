@@ -66,7 +66,11 @@ void print_welcome()
     rlogi("|               Electrosleuth RS-1 App                |");
     rlogi("=======================================================");
     rlogi("         Board Id:    0x%llX", uniqueID);
-    rlogi("       FW Version:    %d.%d", PROJECT_VERSION_MAJOR, PROJECT_VERSION_MINOR);
+    rlogi("       FW Version:    %d.%d.%d",
+        PROJECT_VERSION_MAJOR,
+        PROJECT_VERSION_MINOR,
+        PROJECT_VERSION_PATCH
+    );
     rlogi("=======================================================");
 }
 
@@ -122,7 +126,13 @@ void handle_rbci_system_event(rbci::System_Method method, uint8_t const* payload
     switch (method) {
         case rbci::System_Method::btm_booted: {
             rbci::system::Checkin_Rsp_Args rsp;
-            rbci::Error err = _ctx.bt.checkin(0, 0, 1, _ctx.radio_id.name(), rsp);
+            rbci::Error err = _ctx.bt.checkin(
+                PROJECT_VERSION_MAJOR,
+                PROJECT_VERSION_MINOR,
+                PROJECT_VERSION_PATCH,
+                _ctx.radio_id.name(),
+                rsp
+            );
             if (err != rbci::Error::none) {
                 rloge("Checkin failed: %s", magic_enum::enum_name(err).data());
             } else {

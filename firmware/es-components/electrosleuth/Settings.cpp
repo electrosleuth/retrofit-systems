@@ -68,7 +68,13 @@ public:
         Setting const* setting = getSetting(key);
         if (setting) {
             visit([this, key, value](auto&& v) {
-                mNVSStorage.set<decltype(v.minVal)>(v.nvsKey, get<decltype(v.minVal)>(value));
+                auto typedValue = get<decltype(v.minVal)>(value);
+                auto err = mNVSStorage.set<decltype(v.minVal)>(v.nvsKey, typedValue);
+                if (err != ESP_OK) {
+                    eloge(LOGTAG, "Failed to persist setting {}: {}", key, esp_err_to_name(err));
+                    return;
+                }
+                elogi(LOGTAG, "Applied setting {} = {}", key, typedValue);
 
                 for (auto const& handler : mChangeHandlers) {
                     handler(key.c_str(), value);
