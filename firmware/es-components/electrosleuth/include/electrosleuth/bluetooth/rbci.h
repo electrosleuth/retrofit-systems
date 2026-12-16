@@ -36,6 +36,7 @@ enum class System_Method : uint8_t {
     btm_booted,
     checkin,
     power_down,
+    ping
 };
 
 enum class Media_Method : uint8_t {
