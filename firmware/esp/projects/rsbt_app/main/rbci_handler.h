@@ -147,8 +147,6 @@ private:
                     _ctx->nvs->set(NVS_KEY_RADIO_NAME, radio_name);
                 }
 
-                // format host firmware version and save to _ctx->host_fw_version
-
                 rbci::system::Checkin_Rsp_Args rsp_args = {
                     .btm_version_major = PROJECT_VERSION_MAJOR,
                     .btm_version_minor = PROJECT_VERSION_MINOR,

@@ -65,4 +65,8 @@ struct App_Context {
         true, // repeat
         temp_sensor_timer_cb
     > internal_temp_timer;
+
+    uint8_t btm_version_major;
+    uint8_t btm_version_minor;
+    uint16_t btm_version_patch;
 };

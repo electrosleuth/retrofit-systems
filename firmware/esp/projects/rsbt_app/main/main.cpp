@@ -246,7 +246,6 @@ public:
         auto lastSrcPair = _ctx.nvs->get<bool>(NVS_KEY_LAST_SRC_WAS_SHARED);
         mLastRadioSource = (lastSrcPair.first == ESP_OK) ? (lastSrcPair.second ? RadioSource::shared : RadioSource::notShared) : RadioSource::unknown;
 
-        _ctx.rbci.notify_booted();
         mMediaApp->selectSource(media::Source::a2dp);
 
         printRAMUsage("Pre-BT start");
@@ -301,6 +300,7 @@ public:
         platform::setBluetoothDiscoverable(true);
 
         printRAMUsage("Startup Complete");
+        _ctx.rbci.notify_booted();
 
         if constexpr (ENABLE_TASK_STATS_LOGGING) {
             mPrintStatsTimer.init(nullptr);

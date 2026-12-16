@@ -122,19 +122,30 @@ void handle_rbci_media_event(rbci::Media_Method method, uint8_t const* payload, 
     }
 }
 
+rbci::Error checkin(rbci::system::Checkin_Rsp_Args& rsp) {
+    rbci::Error err = _ctx.bt.checkin(
+        PROJECT_VERSION_MAJOR,
+        PROJECT_VERSION_MINOR,
+        PROJECT_VERSION_PATCH,
+        _ctx.radio_id.as_uint32(),
+        _ctx.radio_id.name(),
+        _ctx.radio_id.name(),
+        rsp
+    );
+    if (err != rbci::Error::none)
+        return err;
+
+    _ctx.btm_version_major = rsp.btm_version_major;
+    _ctx.btm_version_minor = rsp.btm_version_minor;
+    _ctx.btm_version_patch = rsp.btm_version_patch;
+    return err;
+}
+
 void handle_rbci_system_event(rbci::System_Method method, uint8_t const* payload, uint8_t size) {
     switch (method) {
         case rbci::System_Method::btm_booted: {
             rbci::system::Checkin_Rsp_Args rsp;
-            rbci::Error err = _ctx.bt.checkin(
-                PROJECT_VERSION_MAJOR,
-                PROJECT_VERSION_MINOR,
-                PROJECT_VERSION_PATCH,
-                _ctx.radio_id.as_uint32(),
-                _ctx.radio_id.name(),
-                _ctx.radio_id.name(),
-                rsp
-            );
+            rbci::Error err = checkin(rsp);
             if (err != rbci::Error::none) {
                 rloge("Checkin failed: %s", magic_enum::enum_name(err).data());
             } else {
@@ -222,6 +233,14 @@ void main_task_run(void *arg) {
 
     _ctx.internal_temp_timer.init(nullptr);
     _ctx.internal_temp_timer.start();
+
+    rbci::system::Checkin_Rsp_Args rsp;
+    rlogi("Sending checkin to BTM");
+    rbci::Error err = checkin(rsp);
+    rlogi("Boot checkin %s", err == rbci::Error::none ? "ACKNOWLEDGED" : "no response");
+    if (err == rbci::Error::none) {
+        rlogi("BTM Version: %u.%u.%u", _ctx.btm_version_major, _ctx.btm_version_minor, _ctx.btm_version_patch);
+    }
 
     Main_Task_Event event;
     for (;;) {
