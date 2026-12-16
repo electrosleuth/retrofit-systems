@@ -248,7 +248,6 @@ class BLECentral
                 return this.sendJSONAndWaitForReply(req);
             }).then( rsp => {
                 this.state.deviceInfo = rsp.result;
-                this.fixupDeviceInfo();
 
                 const settingsReq = {
                     method: "settings.getAll"
@@ -351,15 +350,6 @@ class BLECentral
         this.updateUI();
         noble.startScanningAsync([this.serviceUUID], false)
             .catch(error => console.error(`Failed to restart scan: ${error}`));
-    }
-
-    fixupDeviceInfo()
-    {
-        if (this.state.deviceInfo.model == "BA31 Factory+") {
-            this.state.deviceInfo.radioName = "BMW CM5908";
-        } else if (this.state.deviceInfo.model == "BA32 Factory+") {
-            this.state.deviceInfo.radioName = "CM5905/CM5907/AJ8700";
-        }
     }
 
     resetState()

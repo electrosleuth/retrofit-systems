@@ -130,6 +130,8 @@ void handle_rbci_system_event(rbci::System_Method method, uint8_t const* payload
                 PROJECT_VERSION_MAJOR,
                 PROJECT_VERSION_MINOR,
                 PROJECT_VERSION_PATCH,
+                _ctx.radio_id.as_uint32(),
+                _ctx.radio_id.name(),
                 _ctx.radio_id.name(),
                 rsp
             );

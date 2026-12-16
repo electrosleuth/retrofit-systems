@@ -70,6 +70,8 @@ namespace system {
         uint8_t host_version_major;
         uint8_t host_version_minor;
         uint16_t host_version_patch;
+        uint32_t radio_id;
+        char radio_name[48];
         char bt_name[48];
     } __attribute__((packed));
 

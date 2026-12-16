@@ -14,6 +14,7 @@
 #include "electrosleuth/sause/WM8904Codec.h"
 #include "electrosleuth/utility/PersistentStore.h"
 #include "electrosleuth/media/Endpoint.h"
+#include "electrosleuth/platform/radio_id.h"
 #include "RSBTOutputPlugin.h"
 #include "ntc_sensor.h"
 #include "Coprocessor.h"
@@ -70,6 +71,7 @@ struct App_Context {
     std::optional<es::a2dp::State> prev_a2dp_state;
 
     std::string host_fw_version;
+    RadioID radio_id;
 };
 
 namespace rsbt {

@@ -463,6 +463,13 @@ public:
             if (method == "getInfo") {
                 auto crashInfo = crash::getState();
                 auto deviceInfo = platform::getDeviceInfo();
+
+                // if we have a valid radio name stored in NVS, override the radio name with it
+                auto btNamePair = _ctx.nvs->get<std::string>(NVS_KEY_BT_NAME);
+                if (btNamePair.first == ESP_OK) {
+                    result["radioName"] = btNamePair.second;
+                }
+
                 result["model"] = deviceInfo.model;
                 result["compat"] = deviceInfo.firmwareCompat;
                 result["radioId"] = mRadioId.as_uint32();
