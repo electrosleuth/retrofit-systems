@@ -1,0 +1,98 @@
+name: Firmware build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  esp32:
+    name: ESP32 / rsbt_app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install ESP-IDF system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            ccache \
+            cmake \
+            dfu-util \
+            flex \
+            bison \
+            gperf \
+            libffi-dev \
+            libssl-dev \
+            libusb-1.0-0 \
+            ninja-build \
+            python3 \
+            python3-pip \
+            python3-venv
+
+      - name: Cache ESP-IDF tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.espressif
+          key: esp-idf-tools-${{ runner.os }}-${{ hashFiles('firmware/esp/esp-idf/tools/tools.json') }}
+
+      - name: Install pinned ESP-IDF tools
+        run: firmware/esp/esp-idf/install.sh esp32
+
+      - name: Build rsbt_app
+        working-directory: firmware/esp/projects/rsbt_app
+        run: |
+          . ../../esp-idf/export.sh
+          idf.py build
+
+  rp2040:
+    name: RP2040 / rs1_app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install RP2040 system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            build-essential \
+            cmake \
+            gcc-arm-none-eabi \
+            libnewlib-arm-none-eabi \
+            ninja-build \
+            python3
+
+      - name: Configure rs1_app
+        run: |
+          cmake \
+            -S firmware/pico/projects/rs1_app \
+            -B firmware/pico/projects/rs1_app/build \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_BOOTLOADER_COMBINED=ON \
+            -DRS1_HARDWARE_ID=RS1_HARDWARE_ID_CPN_A208_RS1_REVE \
+            -DIRB_RADIO_ID=CR_RADIO_ID_GENERIC
+
+      - name: Build rs1_app
+        run: |
+          cmake \
+            --build firmware/pico/projects/rs1_app/build \
+            --target all \
+            --parallel 4
