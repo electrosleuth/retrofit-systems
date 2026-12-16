@@ -140,50 +140,45 @@ class BLECentral
             }
         });
 
-        noble.on('discover', async (peripheral) => {
+        noble.on('discover', (peripheral) => {
             console.log(`Found device : ${peripheral.advertisement.localName}`);
 
-            await noble.stopScanningAsync()
-            .then( _ => {
+            if (this.state.connectionState != "scanning") {
+                console.log(`Already ${this.state.connectionState}, ignoring device...`);
+                return;
+            }
 
-                if (this.state.connectionState == "connecting") {
-                    console.log("Already connecting, ignore...");
-                    return;
-                }
+            this.state.connectionState = "connecting";
+            this.peripheral = peripheral;
+            this.updateUI();
 
-                this.state.connectionState = "connecting";
-                this.peripheral = peripheral;
-                this.updateUI();
+            peripheral.once('disconnect', () => {
+                console.log(`Device disconnected, restarting scan...`);
+                this.recoverFromDisconnect(peripheral);
+            });
 
-                return this.peripheral.connectAsync();
-            }).then( _ => {
-
-                this.peripheral.once('disconnect', () => {
-                    console.log(`Device disconnected, restarting scan...`);
-                    const isOTARebootDisconnect = this.state.otaState == "rebooting";
-                    const preResetProgress = this.state.otaPctComplete;
-
-                    this.resetState();
-
-                    // restore OTA state if this was a disconnect triggered by a reboot after an update
-                    if (isOTARebootDisconnect) {
-                        this.state.otaState = "rebooting";
-                        this.state.otaPctComplete = preResetProgress;
-                    }
-                    this.updateUI();
-                    noble.startScanningAsync([this.serviceUUID], false);
-                });
-
-                return this.peripheral.discoverSomeServicesAndCharacteristicsAsync([this.serviceUUID], this.discChars);
-            }).then( svcAndChars => {
+            noble.stopScanningAsync()
+            .then(() => peripheral.connectAsync())
+            .then(() => {
+                return peripheral.discoverSomeServicesAndCharacteristicsAsync([this.serviceUUID], this.discChars);
+            }).then(async svcAndChars => {
                 const characteristics = svcAndChars.characteristics;
 
                 if (characteristics.length != this.discChars.length) {
-                    console.error(`Failed to discover all characteristics! Wanted ${this.discChars.length} but only found ${characteristics.length}`);
+                    throw new Error(`Failed to discover all characteristics! Wanted ${this.discChars.length} but only found ${characteristics.length}`);
                 }
 
-                this.jsonChar = characteristics[0];
-                this.binaryChar = characteristics[1];
+                const normalizeUUID = uuid => uuid.toLowerCase().replaceAll("-", "");
+                this.jsonChar = characteristics.find(characteristic =>
+                    normalizeUUID(characteristic.uuid) == normalizeUUID(this.jsonrpcCharUUID)
+                );
+                this.binaryChar = characteristics.find(characteristic =>
+                    normalizeUUID(characteristic.uuid) == normalizeUUID(this.binaryCharUUID)
+                );
+
+                if (!this.jsonChar || !this.binaryChar) {
+                    throw new Error("Failed to find the expected JSONRPC and binary characteristics");
+                }
 
                 this.state.connectionState = "initializing";
                 this.updateUI();
@@ -209,11 +204,7 @@ class BLECentral
                         }
                     }
                 });
-                this.jsonChar.subscribe(function(error) {
-                    if (error) {
-                        console.error("Failed to subscribe to json: ", error);
-                    }
-                });
+                await this.jsonChar.subscribeAsync();
 
                 this.binaryChar.on('data', async (data) => {
 
@@ -242,11 +233,7 @@ class BLECentral
                         this.coreDumpRcvResolve("done");
                     }
                 });
-                this.binaryChar.subscribe(function(error) {
-                    if (error) {
-                        console.error("Failed to subscribe to binary: ", error);
-                    }
-                });
+                await this.binaryChar.subscribeAsync();
                 this.binaryChar.on('write', async (error) => {
                     if (error) {
                         this.rspReject();
@@ -321,8 +308,18 @@ class BLECentral
                     this.startStatusPolling();
                 }
             })
-            .catch(err => {
+            .catch(async err => {
                 console.error(`Exception thrown during connection: ${err}`);
+
+                if (peripheral.state == "connected") {
+                    try {
+                        await peripheral.disconnectAsync();
+                    } catch (disconnectError) {
+                        console.error(`Exception thrown while disconnecting failed connection: ${disconnectError}`);
+                    }
+                }
+
+                this.recoverFromDisconnect(peripheral);
             });
 
         });
@@ -331,6 +328,30 @@ class BLECentral
         if (this.state.diagPendingUploads > 0) {
             this.attemptCrashReportsUpload();
         }
+    }
+
+    recoverFromDisconnect(peripheral)
+    {
+        if (this.peripheral !== peripheral) {
+            return;
+        }
+
+        const isOTARebootDisconnect = this.state.otaState == "rebooting";
+        const preResetProgress = this.state.otaPctComplete;
+
+        this.peripheral = null;
+        this.jsonChar = null;
+        this.binaryChar = null;
+        this.resetState();
+
+        if (isOTARebootDisconnect) {
+            this.state.otaState = "rebooting";
+            this.state.otaPctComplete = preResetProgress;
+        }
+
+        this.updateUI();
+        noble.startScanningAsync([this.serviceUUID], false)
+            .catch(error => console.error(`Failed to restart scan: ${error}`));
     }
 
     fixupDeviceInfo()
