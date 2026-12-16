@@ -1,6 +1,6 @@
 //
 //  Created by Jay Coggin on 3/6/23.
-//  Copyright © 2023 Cantaloupe Radio LLC. All rights reserved.
+//  Copyright © 2023 Jay Coggin. All rights reserved.
 //
 
 const electron = require('electron');

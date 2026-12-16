@@ -1,6 +1,6 @@
 //
 //  Created by Jay Coggin on 3/6/23.
-//  Copyright © 2023 Cantaloupe Radio LLC. All rights reserved.
+//  Copyright © 2023 Jay Coggin. All rights reserved.
 //
 
 const electron = require('electron');
@@ -25,7 +25,6 @@ const SHOW_DEVICE_ATTRIBUTES = true;
 
 app.on('ready',function(){
 	mainWindow = new BrowserWindow({
-        icon: path.join(__dirname, 'assets', 'icon.png'),
         width: SHOW_DEV_TOOLS ? 1150 : 750,
         height: 800,
         webPreferences: {
@@ -43,7 +42,7 @@ app.on('ready',function(){
     mainWindow.webContents.on('did-finish-load', () => {
 
         // create our app data directory if it doesn't exist
-        const appDataDir = app.getPath("appData") + "/cantalouperadio";
+        const appDataDir = app.getPath("appData") + "/electrosleuth";
         if (!fs.existsSync(appDataDir)){
             fs.mkdirSync(appDataDir);
         }

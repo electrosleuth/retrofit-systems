@@ -1,12 +1,12 @@
 {
-  "name": "cantalouperadio-dashboard",
+  "name": "electrosleuth-dashboard",
   "version": "0.2.0-rc1",
-  "description": "Manage your Cantaloupe Radio device",
+  "description": "Manage your Electrosleuth RS-1 device",
   "main": "main.js",
   "scripts": {
     "start": "electron ."
   },
-  "author": "Cantaloupe Radio LLC",
+  "author": "Jay Coggin",
   "license": "ISC",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.803.0",
