@@ -64,12 +64,12 @@ ipcMain.on('update-firmware', (event, data) => {
     console.log("Update FW triggered");
 
     dialog.showOpenDialog({
-        filters: [{ name: 'crbin files', extensions: ['crbin'] }],
+        filters: [{ name: 'rsbin files', extensions: ['rsbin'] }],
         properties: ['openFile']
     }).then(result => {
         if (!result.canceled && result.filePaths.length > 0) {
-            const crBinFile = fs.readFileSync(result.filePaths[0]);
-            ble.handleCRBinFileLoaded(crBinFile);
+            const rsBinFile = fs.readFileSync(result.filePaths[0]);
+            ble.handleRSBinFileLoaded(rsBinFile);
         }
     }).catch(err => {
         console.error(err);
@@ -421,10 +421,10 @@ class BLECentral
         return this.binSendPromise;
     }
 
-    async handleCRBinFileLoaded(fileByteArray)
+    async handleRSBinFileLoaded(fileByteArray)
     {
         try {
-            // crbin files begin with a JSON header string followed by the raw
+            // rsbin files begin with a JSON header string followed by the raw
             // encrypted binary bytes. Interpret the raw file as a string, then
             // find the newline character at the end of the string header section
             // and chop the string, then parse as JSON
@@ -441,7 +441,7 @@ class BLECentral
 
             this.crVersionString = jsonHdr["version"];
 
-            // if the header doesn't contain a "bins" field, this is an older .crbin format. We assume
+            // if the header doesn't contain a "bins" field, this is an older .rsbin format. We assume
             // the singular binary is for the main ESP32
             if (!("bins" in jsonHdr)) {
                 // extract the binary after the header section and start the update
@@ -474,8 +474,8 @@ class BLECentral
             }
 
         } catch (e) {
-            // this.state.error = "Invalid .crbin file";
-            dialog.showErrorBox('Error', 'Invalid .crbin file');
+            // this.state.error = "Invalid .rsbin file";
+            dialog.showErrorBox('Error', 'Invalid .rsbin file');
             this.updateUI();
         }
     }
