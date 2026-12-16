@@ -137,7 +137,7 @@ public:
     // our entry point at boot
     void start()
     {
-        emio::print("                 |-------------- RETROFIT SYSTEM 1 APPLICATION EARLY START ------------- HIIIIII|\n");
+        emio::print("                 |-------------- RETROFIT SYSTEM 1 APPLICATION EARLY START -------------|\n");
         _instance = this;
 
         // minimal init before running crash reporter check. We'll need NVS storage
@@ -178,8 +178,6 @@ public:
 
         etlogi("|-------------- RETROFIT SYSTEM 1 APPLICATION LATE START --------------|");
         crash::runLateInit();
-
-        emio::print("The answer is {:#x}.", 42);
 
         auto const platInfo = platform::getDeviceInfo();
         etlogi("Model: {}, Serial: {}, FW Version: {}", platInfo.model, platInfo.serialNumber, platInfo.firmwareVersion);
