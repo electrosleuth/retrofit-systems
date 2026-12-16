@@ -175,14 +175,14 @@ private:
 
         RBCI_Response response;
         if (rsp.first == nullptr) {
-            rloge("DC response data is NULL");
+            rloge("BTM response data is NULL");
             response.domain = domain;
             response.method = method;
             response.error = Error::timeout;
             response.payload = nullptr;
             response.payload_len = 0;
         } else if (rsp.second < 2) {
-            rlogw("DC Response too short (%d bytes)", rsp.second);
+            rlogw("BTM Response too short (%d bytes)", rsp.second);
             response.domain = domain;
             response.method = method;
             response.error = Error::insufficient_args_len;

@@ -1014,7 +1014,7 @@ private:
     }
 
     virtual void bluetooth_boot_complete() override {
-        rlogi("Bluetooth boot complete !!!!");
+        rlogi("BTM boot complete");
     }
 
     virtual void a2dp_state_changed(RS_Driver::A2DP_State const& state) override {

@@ -34,6 +34,9 @@ public:
     }
 
     void init() {
+
+        _framer.reset();
+
         uart_config_t uart_config;
         uart_config.baud_rate = BAUD_RATE;
         uart_config.data_bits = UART_DATA_8_BITS;
