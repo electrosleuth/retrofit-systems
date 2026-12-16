@@ -126,7 +126,9 @@ inline std::pair<esp_err_t, std::string> PersistentStore::get<std::string>(std::
     if (err == ESP_OK) {
         std::vector<char> strBuffer(len);
         err = nvs_get_str(mNVSHandle, key.c_str(), strBuffer.data(), &len);
-        str = std::string(strBuffer.begin(), strBuffer.end());
+        if (err == ESP_OK) {
+            str.assign(strBuffer.data(), len > 0 ? len - 1 : 0);
+        }
     }
     return std::pair<esp_err_t, std::string>(err, str);
 }
