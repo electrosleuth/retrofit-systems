@@ -1,0 +1,64 @@
+
+/* Container using CSS Grid to show logo, connection status, and device info in 2 columns at top */
+.header-container {
+    display: grid;
+    grid-template-columns: 1fr 2fr; /* 1st column takes 1 fraction, 2nd takes 3 fractions */
+    gap: 20px; /* Space between columns */
+    padding: 20px;
+    width: 90%;
+    margin: 0px auto; /* Center the tabs horizontally */
+  }
+  
+/* Styling for the first column (logo and connection status) */
+.first-column {
+    display: flex;
+    flex-direction: column;
+    justify-items: center; /* Horizontally center the connection status label */
+    align-items: flex-start; /* Align items to the left */
+}
+  
+/* Styling for the second column (table) */
+.second-column {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start; /* Align the table to the left */
+    position: relative; /* Allows manual positioning of child elements */
+}
+
+.logo {
+    width: 180px;
+    align-self: center;
+    margin-top: 8px;
+    margin-bottom: 10px;
+}
+
+.conn-status-label {
+    color: var(--color-status-label);
+    font-size: 18px;
+    align-self: center;
+    margin-top: 12px;
+}
+
+/* ================= DEVICE INFO TABLE ================= */
+
+.devInfoTable {
+    background-color: var(--color-devinfo-tbl-border);
+    border-radius: 4px;
+    padding: 1px;
+    align-self: center;
+    width: 100%;
+}
+
+.info_tbl_keys {
+    background-color: var(--color-devinfo-tbl-bg);
+    color: var(--color-text-light);
+    width: 40%;
+    text-align: right;
+    padding-right: 15px;
+}
+
+.info_tbl_values {
+    background-color: var(--color-devinfo-tbl-bg);
+    color: var(--color-text-light);
+    width: 60%;
+}

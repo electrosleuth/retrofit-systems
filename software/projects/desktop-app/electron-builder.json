@@ -1,0 +1,16 @@
+{
+    "appId": "com.cantalouperadio.dashboard",
+    "productName": "Cantaloupe Radio Dashboard",
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "assets/icon.icns"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    }
+  }
+  
