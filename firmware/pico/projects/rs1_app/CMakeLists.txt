@@ -60,6 +60,10 @@ add_executable(rs1_app
 # Link the prebuild target to your main target to ensure the prebuild runs first
 add_dependencies(rs1_app prebuild)
 
+# The combined-image linker script replaces the Pico SDK script, which normally
+# supplies this no-op DSO handle for libstdc++ startup registration.
+target_link_options(rs1_app PRIVATE "LINKER:--defsym=__dso_handle=0")
+
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O2")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2")
 set(CMAKE_BUILD_TYPE Release)
