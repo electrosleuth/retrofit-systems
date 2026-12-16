@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="vu-meter.js"></script>
+    <script src="ui-controller.js"></script>
+    <link href="styles/nouislider.min.css" rel="stylesheet">
+    <script src="nouislider.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+          initPage();
+        });
+    </script>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'">
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cantaloupe Radio Dashboard</title>
+    <link rel="stylesheet" href="styles/theme.css">
+    <link rel="stylesheet" href="styles/header.css">
+    <link rel="stylesheet" href="styles/settings.css">
+    <link rel="stylesheet" href="styles/equalizer.css">
+</head>
+
+<body>
+    <div class="header-container">
+        <div class="first-column">
+          <img id="logo" src="assets/CRLOGO-WHITE.png" alt="Cantaloupe Radio Logo" class="logo">
+          <span id="statusLabel" class="conn-status-label"></span>
+        </div>
+        <div class="second-column">
+            <table id="deviceInfoTable" class="devInfoTable">
+                <tr>
+                    <td id="productLabel" class="info_tbl_keys">Product</td>
+                    <td id="productField" class="info_tbl_values"> -    </td>
+                </tr>
+                <tr>
+                    <td id="serialLabel" class="info_tbl_keys">Serial</td>
+                    <td id="serialField" class="info_tbl_values"> -    </td>
+                </tr>
+                <tr>
+                    <td id="radioLabel" class="info_tbl_keys">Radio Model</td>
+                    <td id="radioField" class="info_tbl_values"> -    </td>
+                </tr>
+                <tr>
+                    <td id="versionLabel" class="info_tbl_keys">Firmware Version</td>
+                    <td id="versionField" class="info_tbl_values"> -    </td>
+                </tr>
+                <tr>
+                    <td id="coproFWVersionLabel" class="info_tbl_keys">Coprocessor Version</td>
+                    <td id="coproFWVersionField" class="info_tbl_values"> -    </td>
+                </tr>
+            </table>
+        </div>
+    </div>
+    <div class="tabs">
+        <div class="tab-buttons">
+          <button class="tab-button active" data-tab="tabContentSettings">Settings</button>
+          <button class="tab-button" data-tab="tabContentMonitor">Monitor</button>
+          <button class="tab-button" data-tab="tabContentUtilities">Utilities</button>
+        </div>
+        <div class="tab-content" id="tabContentSettings">
+            <table id="settingsTable" class="general-settings-table">
+                <thead>
+                </thead>
+                <tbody id="settingsTableBody"></tbody>
+            </table>
+            <div id="eqContainer" class="eq-container">
+                <p id="eqTopLabel" class="eq-label">5-Band Equalizer</p>
+                <div class="eq-enable-container">
+                    <label for="eqEnable" id="eqEnableLabel">Enable</label>
+                    <input type="checkbox" id="eqEnable" name="eqEnable">
+                </div>
+                <div id="eq-band-container"></div>
+            </div>
+            <table id="audioSettingsTable" class="general-settings-table">
+                <thead>
+                </thead>
+                <tbody id="audioSettingsTableBody"></tbody>
+            </table>
+        </div>
+        <div class="tab-content" id="tabContentMonitor">
+            <p id="noMonitorValuesLabel" hidden="true">There is no data to monitor for this product.</p>
+            <div id="audioLevelMeters" class="meter-row">
+                <!-- Meters will be inserted here dynamically -->
+              </div>
+            <table id="statusTable" class="general-settings-table">
+            <thead>
+            </thead>
+            <tbody id="statusTableBody"></tbody>
+            </table>
+        </div>
+        <div class="tab-content" id="tabContentUtilities">
+            <div id="utilsLauncherContainer">
+                <table>
+                    <tr>
+                        <td class="util-button-td"><button id="loadFirmwareButton" type="button" disabled="true" class="util-button">Update Firmware</button></td>
+                        <td class="util-button-td">Update the firmware on your product to take advantage of new features or bug fixes.</td>
+                    </tr>
+                    <tr id="changeRadioModelRow">
+                        <td class="util-button-td"><button id="changeRadioModelButton" type="button" disabled="true" class="util-button">Change Radio Model</button></td>
+                        <td class="util-button-td">Set or change the target radio in which your product is installed.</td>
+                    </tr>
+                    <tr>
+                        <td class="util-button-td"><button id="collectDiagsButton" type="button" disabled="true" class="util-button">Collect Diagnostics</button></td>
+                        <td class="util-button-td">Collect diagnostics from your product to report issues or help with technical support.</td>
+                    </tr>
+                    <tr>
+                        <td class="util-button-td"><button id="factoryResetButton" type="button" disabled="true" class="util-button">Factory Reset</button></td>
+                        <td class="util-button-td">Reset your product to its factory configuration. Deletes Bluetooth pairings and returns settings to original values.</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+        <div class="tab-content" id="utilMainOTAContainer">
+            <button id="mainOtaBackButton" type="button" class="util-back-button">Back</button>
+            <p>Install a Bluetooth firmware update from a .crbin file.</p>
+            <button id="selectMainFwFileButton" type="button" class="util-button">Select file</button>
+            <p id="mainOtaStatusLabel" class="progressLabel"></p>
+            <div>
+                <progress id="mainOtaProgressBar" value="0" max="100" hidden="true" class="progressBar"></progress>
+            </div>
+        </div>
+        <div class="tab-content" id="utilRadModChgContainer">
+            <button id="radModChgBackButton" type="button" class="util-back-button">Back</button>
+            <p>Change the radio model to match a new product installation.</p>
+            <div class="radio-selector-container">
+                <select id="radioModelSelect" name="radioModelSelect" class="radio-model-dropdown">
+                    <!-- Options will be filled at runtime -->
+                </select>
+            </div>
+            <button id="commitRadioModelChangeButton" type="button" class="util-button">Commit Change</button>
+            <p id="radModChgStatusLabel" class="progressLabel"></p>
+        </div>
+        <div class="tab-content" id="utilDiagsContainer">
+            <button id="diagsBackButton" type="button" class="util-back-button">Back</button>
+            <p id="diagsStatusLabel" class="progressLabel"></p>
+            <div>
+                <progress id="diagsProgressBar" value="0" max="100" class="progressBar"></progress>
+            </div>
+            <p id="customerInfoInstructionsLabel" hidden="true">Add as detailed a description of the issue as possible. Optionally, add your name and email if you don't mind us reaching out to resolve the issue.</p>
+            <label for="customerName" id="customerNameLabel" hidden="true">Name:</label>
+            <input type="text" id="customerName" name="customerName" placeholder="(optional)" hidden="true" class="default-input">
+            <label for="customerEmail" id="customerEmailLabel" hidden="true">Email:</label>
+            <input type="email" id="customerEmail" name="customerEmail" placeholder="(optional)" hidden="true" class="default-input">
+            <div>
+                <label for="customerNotes" id="customerNotesLabel" hidden="true">Description:</label>
+                <textarea id="customerNotes" name="customerNotes" rows="4" cols="50" placeholder="(optional)" hidden="true" class="default-input"></textarea>
+            </div>
+            <button id="proceedCollectDiagBtn" type="button" hidden="true">Send Diagnostics</button>
+            <p id="uploadStatusLabel" hidden="true"></p>
+            <p id="pendingUploadsLabel" hidden="true"></p>
+        </div>
+        <div class="tab-content" id="utilFactResetContainer">
+            <button id="factResetBackButton" type="button" class="util-back-button">Back</button>
+            <p id="factResetStatusLabel" class="progressLabel">Resetting...</p>
+            <div>
+                <progress id="factResetProgressBar" value="0" max="100" class="progressBar"></progress>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

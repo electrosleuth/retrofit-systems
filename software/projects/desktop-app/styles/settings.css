@@ -1,0 +1,141 @@
+
+/* ================= SETTINGS ================= */
+
+.general-settings-table {
+    width: 100%;
+    margin: 0 0;
+    table-layout: fixed; /* Important: forces cells to share row width */
+    border-collapse: separate;
+    border-spacing: 0 10px; /* Optional: vertical spacing between rows */
+    margin-top: 0px;
+}
+
+tr.setting-row td {
+    width: 100%; /* Ensure it takes the full row */
+    padding: 10px 0px;
+    border-color: var(--color-setting-border);
+    background-color: var(--color-setting-bg);
+    border-radius: 10px;
+    border-width: 1px;
+    border-style: solid;
+    white-space: normal; /* Allow wrapping if needed */
+}
+
+.settings-label {
+    color: var(--color-text-light);
+    width: 200px;
+}
+
+.settings_tbl_values {
+    color: var(--color-text-light);
+    width: 100px;
+}
+
+.setting-dropdown {
+    margin-top: 10px;
+    margin-bottom: 0px;
+}
+
+.setting-checkbox {
+    margin-top: 10px;
+    margin-bottom: 0px;
+}
+.setting-slider-textbox {
+    width: 75px;
+    margin: 8px auto 0 auto;
+    z-index: 10;
+    text-align: center;
+}
+
+/* ================= SETTINGS SLIDER ================= */
+
+.settings-slider-text-field {
+    width: 75px;
+    text-align: center;
+}
+
+.slider-setting-container {
+    border-style: solid;
+    border-width: 1px;
+    border-color: var(--color-setting-border);
+    border-radius: 10px;
+}
+
+#slider-setting-container {
+    display: flex;
+    justify-content: center; /* Align items to the start */
+    gap: 10px; /* Adjust the space between each EQ band */
+    padding: 10px 0;
+}
+  
+.slider-setting {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center; /* Center content vertically if needed */
+    width: 100px;
+    text-align: center;
+    padding: 20px 0;
+}
+
+/* Target pip labels in horizontal sliders */
+.noUi-horizontal .noUi-value {
+    margin-top: 10px; /* Increase as needed */
+}
+
+.slider-setting-horiz {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    padding-top: 20px;
+}
+
+.slider-setting-horiz > .slider-container-horiz {
+    margin: 0px 40px 30px 30px;
+}
+
+/* ==================== TOOLTIPS ==================== */
+
+.tooltip-container {
+    position: relative;
+    display: inline-block;
+    cursor: pointer;
+    margin-left: 0.3em;
+}
+
+.tooltip-icon {
+    width: 1em;
+    height: 1em;
+    vertical-align: middle;
+    margin-left: 0.3em;
+    cursor: pointer;
+}
+
+.tooltip-text {
+    visibility: hidden;
+    background-color: var(--color-tooltip-bg);
+    color: var(--color-text-light);
+    text-align: left;
+    border-radius: 4px;
+    padding: 0.4em 0.6em;
+    position: absolute;
+    z-index: 10;
+    width: max-content;
+    max-width: 250px;
+    bottom: 125%;
+    left: 50%;
+    transform: translateX(-50%);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    white-space: normal;
+    font-size: 1em;
+    line-height: 1.2;
+}
+
+.tooltip-container:hover .tooltip-text {
+    visibility: visible;
+    opacity: 1;
+}
+  
