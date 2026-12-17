@@ -7,7 +7,7 @@
 #pragma once
 
 #include "app_statics.h"
-#include "static_rtos.h"
+#include "electrosleuth/platform/static_rtos.h"
 #include "NVSOnboard.h"
 #include "rbci_interface.h"
 #include "electrosleuth/bluetooth/rbci.h"

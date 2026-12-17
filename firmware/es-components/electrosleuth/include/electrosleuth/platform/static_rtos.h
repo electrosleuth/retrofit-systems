@@ -3,16 +3,24 @@
 //
 //  Created by Jay Coggin on 2/19/25.
 //  SPDX-FileCopyrightText: 2025 Jay Coggin <jay@electrosleuth.com>
-//  SPDX-License-Identifier: GPL-3.0-or-later
+//  SPDX-License-Identifier: MPL-2.0
 //
 
 #pragma once
 
+#ifdef RPI_PICO_PLATFORM
 #include "FreeRTOS.h"
 #include "task.h"
 #include "queue.h"
 #include "semphr.h"
 #include "timers.h"
+#else
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "freertos/timers.h"
+#endif
 
 #include <array>
 
@@ -103,7 +111,7 @@ public:
     void init(void* arg = nullptr)
     {
         mCallbackArg = arg;
-        mTimer = xTimerCreateStatic(NAME, pdMS_TO_TICKS(tPeriod_ms), tRepeat ? pdTRUE : pdFALSE, this, sTimerCallback, &mTimerBuffer);
+        mTimer = xTimerCreateStatic(NAME, pdMS_TO_TICKS(tPeriod_ms), tRepeat ? pdTRUE : pdFALSE, this, s_timer_callback, &mTimerBuffer);
     }
 
     void start()
@@ -116,24 +124,24 @@ public:
         xTimerStop(mTimer, 0);
     }
 
-    bool isActive()
+    bool is_active()
     {
         return xTimerIsTimerActive(mTimer) != pdFALSE;
     }
 
-    void setPeriodAndRestart(uint32_t periodMs)
+    void set_period_and_restart(uint32_t period_ms)
     {
-        xTimerChangePeriod(mTimer, pdMS_TO_TICKS(periodMs), 100);
+        xTimerChangePeriod(mTimer, pdMS_TO_TICKS(period_ms), 100);
     }
 
 private:
-    static void sTimerCallback(TimerHandle_t timer)
+    static void s_timer_callback(TimerHandle_t timer)
     {
         STimer* _this = static_cast<STimer*>(pvTimerGetTimerID(timer));
-        _this->timerCallback();
+        _this->timer_callback();
     }
 
-    void timerCallback()
+    void timer_callback()
     {
         tCallback(mCallbackArg);
     }
