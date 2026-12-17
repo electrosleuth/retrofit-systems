@@ -80,6 +80,8 @@ struct App_Context {
         std::string host_name;
     };
     std::vector<Supported_Host> supported_hosts;
+    int16_t rcu_internal_temp_cc;
+    int16_t ntc_temp_cc;
 
     void init_rcu_checkin_gate() {
         rcu_checkin_semaphore.init();

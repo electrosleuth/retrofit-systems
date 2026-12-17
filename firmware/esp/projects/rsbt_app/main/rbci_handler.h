@@ -242,8 +242,22 @@ private:
                 // stop rendering audio alltogether
                 sause::server::stop();
 
+                // pause shortly for asynchronous BT actions to take effect
+                vTaskDelay(pdMS_TO_TICKS(200));
+
                 etlogi("Power down preparation complete");
 
+                break;
+            }
+            case rbci::System_Method::report_telemetry: {
+                if (len < sizeof(rbci::system::Report_Telemetry_Req_Args)) {
+                    return error_result(Error::insufficient_args_len);
+                }
+                auto args = reinterpret_cast<rbci::system::Report_Telemetry_Req_Args const*>(data);
+
+                // save to our cache for asynchronous status reporting
+                _ctx->rcu_internal_temp_cc = args->rcu_internal_temp_cc;
+                _ctx->ntc_temp_cc = args->ntc_temp_cc;
                 break;
             }
             default:

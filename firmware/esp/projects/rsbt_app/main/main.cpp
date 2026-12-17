@@ -431,20 +431,19 @@ public:
 
         // register device info status providers
         std::vector<es::status::Attribute> attributes = {
-            // {"sys.upTime", "System Uptime (ms)"},
-            // {"sys.cpTempC", "Coprocessor Temp (°C)"},
-            // {"sys.ntcTempC", "PCB Temp (°C)"},
+            {"s.uptm", "System Uptime (ms)"},
+            {"s.rtmp", "RCU Internal Temp (°C)"},
+            {"s.btmp", "PCB Temp (°C)"},
             {"a.lil", "Left factory audio input level (dB)"},
             {"a.lir", "Right factory audio input level (dB)"},
             {"a.lol", "Left Output Level (dB)"},
             {"a.lor", "Right Output Level (dB)"},
         };
         es::status::registerProvider(attributes, [this](es::status::ValueMap& values) {
-            // auto deviceInfo = platform::getDeviceInfo();
-            // values["sys.upTime"] = (int)(esp_timer_get_time() / 1e3);
-            // values["sys.cpTempC"] = (float)mCoproTemp_mC / 1000.f;
-            // values["sys.ntcTempC"] = (float)_ctx.ntc_sensor.read_temp_mC() / 1000.f;
-            // printf("L Out lvl: %.5f\n", sause::server::getOutputSignalLevel(0));
+            values["s.uptm"] = (int)(esp_timer_get_time() / 1e3);
+            values["s.rtmp"] = _ctx.rcu_internal_temp_cc;
+            // TODO move to using _ctx.ntc_temp_cc once RS-1 samples the NTC
+            values["s.btmp"] = static_cast<int16_t>(_ctx.ntc_sensor.read_temp_mC() / 10.f);
             values["a.lil"] = (int)(sause::server::getInputSignalLevel(0) * 100.f);
             values["a.lir"] = (int)(sause::server::getInputSignalLevel(1) * 100.f);
             values["a.lol"] = (int)(sause::server::getOutputSignalLevel(0) * 100.f);
@@ -506,18 +505,15 @@ public:
             background_task_run([this]() {
                 _ctx.begin_rcu_checkin_wait();
 
-                // do the update
+                // do the RCU firmware update
                 pup::Error err = _ctx.pico_updater.doUpdate();
                 if (err != pup::Error::none) {
                     _ctx.cancel_rcu_checkin_wait();
-                    etloge("Failed to update coprocessor firmware. Error = {} (Code={})", magic_enum::enum_name(err), (int)err);
+                    etloge("Failed to update RCU firmware. Error = {} (Code={})", magic_enum::enum_name(err), (int)err);
                     return;
                 } else {
-                    etlogi("Coprocessor firmware update successful.");
+                    etlogi("RCU firmware update successful.");
                 }
-
-                // update is now complete and the app should be starting. Delay to allow boot
-                // vTaskDelay(pdMS_TO_TICKS(200));
 
                 _ctx.pico_updater.close_uart();
 
