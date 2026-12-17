@@ -116,6 +116,20 @@ public:
         return rsp.error;
     }
 
+    Error report_telemetry(int16_t rcu_internal_temp_cc, int16_t ntc_temp_cc) {
+        rbci::system::Report_Telemetry_Req_Args args = {
+            .rcu_internal_temp_cc = rcu_internal_temp_cc,
+            .ntc_temp_cc = ntc_temp_cc
+        };
+        RBCI_Response rsp = send_rbci_request_sync(
+            rbci::Domain::system,
+            static_cast<uint8_t>(rbci::System_Method::report_telemetry),
+            reinterpret_cast<uint8_t*>(&args),
+            sizeof(args)
+        );
+        return rsp.error;
+    }
+
     Error play() {
         return send_transport_ctl(rbci::media::Transport_Ctl::play);
     }

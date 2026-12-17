@@ -20,7 +20,8 @@ void temp_sensor_timer_cb(void* arg);
 
 struct Main_Task_Event {
     enum class Type : uint8_t {
-        rbci_async_rx
+        rbci_async_rx,
+        temp_sensor_timer_fired
     } type;
 
     union {
@@ -60,11 +61,11 @@ struct App_Context {
     > bt;
 
     STimer <
-        TEMP_SENSOR_POLL_TIMER_NAME,
-        1000, // poll interval in milliseconds
+        READ_TEMPS_TIMER_NAME,
+        500, // poll interval in milliseconds
         true, // repeat
         temp_sensor_timer_cb
-    > internal_temp_timer;
+    > read_temps_timer;
 
     uint8_t btm_version_major;
     uint8_t btm_version_minor;

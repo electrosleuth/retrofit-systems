@@ -81,23 +81,13 @@ void configure_internal_temp_sensor()
 
     // Enable temperature sensor
     adc_set_temp_sensor_enabled(true);
-
-    // Select the temperature sensor ADC channel
-    adc_select_input(4);
 }
 
 void temp_sensor_timer_cb(void* arg) {
-    // Read raw ADC value
-    uint16_t raw = adc_read();
-
-    const float conversion_factor = 3.3f / (1<<12);
-    float result = raw * conversion_factor;
-    float temp = 27 - (result -0.706)/0.001721;
-
-    // rlogi("Internal temperature: %.2f C", temp);
-
-    // TODO do something with it?
-    (void)temp;
+    Main_Task_Event event = {
+        .type = Main_Task_Event::Type::temp_sensor_timer_fired
+    };
+    xQueueSend(_ctx.main_queue(), &event, portMAX_DELAY);
 }
 
 void handle_rbci_media_event(rbci::Media_Method method, uint8_t const* payload, uint8_t size) {
@@ -263,10 +253,52 @@ void handle_rbci_async_message(uint8_t const* data, uint16_t len) {
     }
 }
 
+int16_t read_internal_temperature_cc() {
+
+    // Select the temperature sensor ADC channel
+    adc_select_input(4);
+
+    // Read raw ADC value
+    int32_t const raw = adc_read();
+
+    constexpr int32_t ADC_VREF_MV = 3300;
+    constexpr int32_t ADC_ZERO_C_MV = 706;
+    constexpr int32_t ADC_VALUE_Q12 = 1 << 12;
+    constexpr int32_t TEMP_AT_ZERO_C_CENTIDEG = 2700;
+
+    // 100000 / (4096 * 1721) reduces to 3125 / 220288.
+    constexpr int32_t TEMP_SCALE_NUMERATOR = 3125;
+    constexpr int32_t TEMP_SCALE_DENOMINATOR = 220288;
+
+    int32_t voltage_delta_q12 =
+        ADC_ZERO_C_MV * ADC_VALUE_Q12 - raw * ADC_VREF_MV;
+
+    // Split the multiplication to keep all intermediates within 32 bits.
+    int32_t temperature_delta_cc =
+        (voltage_delta_q12 / TEMP_SCALE_DENOMINATOR) * TEMP_SCALE_NUMERATOR;
+    int32_t remainder =
+        (voltage_delta_q12 % TEMP_SCALE_DENOMINATOR) * TEMP_SCALE_NUMERATOR;
+    temperature_delta_cc += remainder >= 0
+        ? (remainder + TEMP_SCALE_DENOMINATOR / 2) / TEMP_SCALE_DENOMINATOR
+        : (remainder - TEMP_SCALE_DENOMINATOR / 2) / TEMP_SCALE_DENOMINATOR;
+
+    int16_t temperature_cc = static_cast<int16_t>(TEMP_AT_ZERO_C_CENTIDEG + temperature_delta_cc);
+    return temperature_cc;
+}
+
+void handle_temp_sensor_timer_fired() {
+    int16_t internal_temp_cc = read_internal_temperature_cc();
+    int16_t ntc_temp_cc = 6900; // TODO read actual NTC temperature in next HW rev
+    _ctx.bt.report_telemetry(internal_temp_cc, ntc_temp_cc);
+}
+
 void handle_main_task_event(Main_Task_Event const& event) {
     switch (event.type) {
         case Main_Task_Event::Type::rbci_async_rx:
             handle_rbci_async_message(event.rbci_async_rx.payload, event.rbci_async_rx.size);
+            break;
+        case Main_Task_Event::Type::temp_sensor_timer_fired:
+            handle_temp_sensor_timer_fired();
             break;
     }
 }
@@ -325,8 +357,8 @@ void main_task_run(void *arg) {
 
     crp_gpio_start();
 
-    _ctx.internal_temp_timer.init(nullptr);
-    _ctx.internal_temp_timer.start();
+    _ctx.read_temps_timer.init(nullptr);
+    _ctx.read_temps_timer.start();
 
     rbci::system::Checkin_Rsp_Args rsp;
     rlogi("Sending checkin to BTM");

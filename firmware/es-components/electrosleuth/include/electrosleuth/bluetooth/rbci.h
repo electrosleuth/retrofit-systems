@@ -36,7 +36,8 @@ enum class Domain : uint8_t {
 enum class System_Method : uint8_t {
     btm_booted,
     checkin,
-    power_down
+    power_down,
+    report_telemetry
 };
 
 enum class Integration_Method : uint8_t {
@@ -88,6 +89,11 @@ namespace system {
 
     struct Power_Down_Req_Args {
         uint8_t reserved;
+    } __attribute__((packed));
+
+    struct Report_Telemetry_Req_Args {
+        int16_t rcu_internal_temp_cc;
+        int16_t ntc_temp_cc;
     } __attribute__((packed));
 }
 
