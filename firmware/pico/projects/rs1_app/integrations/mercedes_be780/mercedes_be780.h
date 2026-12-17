@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "rs_driver_base.h"
+#include "integration_app_base.h"
 #include "magic_enum/magic_enum.hpp"
 #include "NVSOnboard.h"
 #include "hardware/irq.h"
@@ -569,7 +569,7 @@ private:
     volatile uint8_t _map[REG_ADDR_END];
 };
 
-class Driver : public RS_Driver
+class App : public Integration_App
 {
 public:
 
@@ -589,7 +589,7 @@ public:
         dormant
     };
 
-    Driver(App_Context* ctx)
+    App(App_Context* ctx)
     {
         _instance = this;
         _ctx = ctx;
@@ -599,7 +599,7 @@ public:
         // based on when the 12V_SW actually turns on (which will turn on the 5V rail connected to AMDET
         // that powers the OE MCU). Rising edge handling is done by a specific dormant-power-mode handler
         crp_gpio_input_conf_t turn_on_det_conf = {
-            .pin = PLATPIN_OETAP_D7,
+            .pin = PLATPIN_AMDET,
             .pull = crp_gpio_pull_t::none,
             .edge = crp_gpio_trigger_edge_t::falling,
             .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
@@ -609,7 +609,7 @@ public:
             }
         };
         crp_gpio_register_input(turn_on_det_conf);
-        _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
+        _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
 
         if (_ctx->nvs->contains(NVS_KEY_BE780_LAST_SOURCE)) {
             uint8_t val = 0;
@@ -624,13 +624,6 @@ public:
         _task.init();
         return true;
     }
-
-    virtual std::pair<uint8_t const*, uint16_t> get_state_vector() override
-    {
-        return { nullptr, 0 };
-    }
-
-    virtual QueueHandle_t get_queue() override { return _queue(); }
 
 private:
 
@@ -819,6 +812,7 @@ private:
         switch (evt.type) {
             case RegMap_Event::Type::mod_oe_fw_version_indicated:
                 rlogd("Radio powered ON. Mod OE FW Version v%d.%d", evt.mod_fw_version.major, evt.mod_fw_version.minor);
+                _power_on_det_delay_timer.stop();
                 vTaskDelay(pdMS_TO_TICKS(500));
                 esp32_enable(true);
                 break;
@@ -964,18 +958,18 @@ private:
         _audiosp_sniffer = make_unique<I2CSlaveSniffer>(i2c_conf);
 #else
         // if the 5V ignition signal is not on, enter dormant mode immediately
-        _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
+        _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
+
+        rlogi("Initial ignition signal state: %d", _prev_ign_on_signal);
         if (!_prev_ign_on_signal) {
             esp32_enable(false);
-            crp_enter_dormant_until_gpio_level(PLATPIN_OETAP_D7, true);
-            _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
+            crp_enter_dormant_until_gpio_level(PLATPIN_AMDET, true);
+            _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
             rlogi("Woke from dormant power mode");
         }
 
         _power_on_det_delay_timer.init();
         _power_on_det_delay_timer.start();
-
-        _ctx->bt.start();
 
         // initialize our I2C slave register map class with who the current source should be
         _reg_map.set_audio_source(_source);
@@ -997,7 +991,7 @@ private:
             if (pdTRUE == xQueueReceive(_queue(), &evt, portMAX_DELAY)) {
                 switch (evt.type) {
                     case Event::Type::ignition_on_signal_turned_off: {
-                        bool new_val = crp_gpio_get(PLATPIN_OETAP_D7);
+                        bool new_val = crp_gpio_get(PLATPIN_AMDET);
                         if (!new_val && _prev_ign_on_signal) {
                             _prev_ign_on_signal = new_val;
                             rlogi("Ignition turned OFF");
@@ -1023,7 +1017,7 @@ private:
         rlogi("BTM boot complete");
     }
 
-    virtual void a2dp_state_changed(RS_Driver::A2DP_State const& state) override {
+    virtual void a2dp_state_changed(Integration_App::A2DP_State const& state) override {
         rlogi("A2DP state changed: connected=%d, transport=%s", state.connected, magic_enum::enum_name(state.transport_state).data());
         rlogi("     artist='%s', album='%s', title='%s'", state.artist.c_str(), state.album.c_str(), state.title.c_str());
         {
@@ -1040,7 +1034,7 @@ private:
 
 private:
 
-    static inline Driver* _instance = nullptr;
+    static inline App* _instance = nullptr;
 
     static void _task_run(void *arg) {
         _instance->task_run();

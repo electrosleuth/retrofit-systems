@@ -77,7 +77,7 @@ target_include_directories(rs1_app PUBLIC
     ${NLOHMANN_JSON_DIR}/include
     ${FREERTOS_KERNEL_PATH}/include
     ${COMMON_SRC_PATH}
-    ${CMAKE_CURRENT_LIST_DIR}/radios
+    ${CMAKE_CURRENT_LIST_DIR}/integrations
 )
 
 target_compile_definitions(rs1_app PRIVATE
@@ -89,7 +89,6 @@ target_compile_definitions(rs1_app PRIVATE
     PROJECT_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
     PROJECT_VERSION_MINOR=${PROJECT_VERSION_MINOR}
     PROJECT_VERSION_PATCH=${PROJECT_VERSION_PATCH}
-    IRB_RADIO_ID=${IRB_RADIO_ID}
     NVS_CORES=1
 )
 

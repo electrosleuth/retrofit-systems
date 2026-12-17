@@ -57,13 +57,13 @@ inline constexpr char TEMP_SENSOR_POLL_TIMER_NAME[] = "TEMPSNS";
 // ╚═══════════════════════════════════════════════════════════════════════════════════╝
 
 constexpr bool ERASE_NVS_ON_STARTUP = false;
-constexpr bool FORCE_RADIO_ID = true;
+constexpr bool FORCE_HOST_ID = false;
 
 // ╔═══════════════════════════════════════════════════════════════════════════════════╗
 // ║                                  NVS KEYS                                         ║
 // ╚═══════════════════════════════════════════════════════════════════════════════════╝
 
-inline constexpr char NVS_KEY_RADIO_ID[] = "radio_id";
+inline constexpr char NVS_KEY_HOST_ID[] = "host_id";
 
 // ╔═══════════════════════════════════════════════════════════════════════════════════╗
 // ║                                   PINOUT                                          ║

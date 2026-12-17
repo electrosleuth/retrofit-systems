@@ -14,7 +14,7 @@
 #include "electrosleuth/sause/WM8904Codec.h"
 #include "electrosleuth/utility/PersistentStore.h"
 #include "electrosleuth/media/Endpoint.h"
-#include "electrosleuth/platform/radio_id.h"
+#include "electrosleuth/platform/host_id.h"
 #include "electrosleuth/platform/static_rtos.h"
 #include "RSBTOutputPlugin.h"
 #include "ntc_sensor.h"
@@ -73,7 +73,13 @@ struct App_Context {
     std::optional<es::a2dp::State> prev_a2dp_state;
 
     std::string host_fw_version;
-    RadioID radio_id;
+    rhid::Id host_id;
+
+    struct Supported_Host {
+        rhid::Id host_id;
+        std::string host_name;
+    };
+    std::vector<Supported_Host> supported_hosts;
 
     void init_rcu_checkin_gate() {
         rcu_checkin_semaphore.init();

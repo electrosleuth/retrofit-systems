@@ -13,6 +13,11 @@
 #include "electrosleuth/media/MediaCenter.h"
 #include "electrosleuth/platform/Platform.h"
 
+#include <cstddef>
+#include <cstring>
+#include <utility>
+#include <vector>
+
 namespace rbci {
 
 class Request_Handler 
@@ -52,6 +57,8 @@ public:
                 return handle_rbci_media_request(static_cast<rbci::Media_Method>(opcode.method), args_start, args_len);
             case Domain::system:
                 return handle_rbci_system_request(static_cast<rbci::System_Method>(opcode.method), args_start, args_len);
+            case Domain::integration:
+                return handle_rbci_integration_request(static_cast<rbci::Integration_Method>(opcode.method), args_start, args_len);
             default:
                 etlogw("Unhandled RBCI domain: {}", static_cast<int>(opcode.domain));
                 return error_result(Error::invalid_domain);
@@ -120,6 +127,70 @@ private:
                 return error_result(Error::invalid_method);
         }
     }
+    uint16_t handle_rbci_integration_request(rbci::Integration_Method method, uint8_t const* data, uint16_t len) {
+        switch (method) {
+            case rbci::Integration_Method::report_supported_hosts: {
+                constexpr size_t report_header_len =
+                    offsetof(rbci::integration::Report_Supported_Hosts_Req_Args, hosts);
+                constexpr size_t host_header_len =
+                    offsetof(rbci::integration::Host_Info, name);
+
+                if (len < report_header_len) {
+                    return error_result(Error::insufficient_args_len);
+                }
+
+                uint16_t num_hosts;
+                memcpy(&num_hosts, data, sizeof(num_hosts));
+                if (num_hosts > (len - report_header_len) / host_header_len) {
+                    return error_result(Error::invalid_args);
+                }
+
+                std::vector<App_Context::Supported_Host> supported_hosts;
+                supported_hosts.reserve(num_hosts);
+
+                size_t offset = report_header_len;
+                for (uint16_t i = 0; i < num_hosts; i++) {
+                    if (len - offset < host_header_len) {
+                        return error_result(Error::insufficient_args_len);
+                    }
+
+                    uint32_t encoded_host_id;
+                    memcpy(&encoded_host_id, data + offset, sizeof(encoded_host_id));
+                    size_t const name_len = data[offset + sizeof(encoded_host_id)];
+                    offset += host_header_len;
+
+                    if (name_len > len - offset) {
+                        return error_result(Error::insufficient_args_len);
+                    }
+
+                    supported_hosts.push_back({
+                        rhid::Id(encoded_host_id),
+                        std::string(reinterpret_cast<char const*>(data + offset), name_len)
+                    });
+                    offset += name_len;
+
+                    auto const& host = supported_hosts.back();
+                    etlogi(
+                        "Supported host[{}]: 0x{:08X} ({})",
+                        i,
+                        host.host_id.as_uint32(),
+                        host.host_name
+                    );
+                }
+
+                if (offset != len) {
+                    return error_result(Error::invalid_args);
+                }
+
+                _ctx->supported_hosts = std::move(supported_hosts);
+                etlogi("Received {} supported host(s)", num_hosts);
+                return success_result(nullptr, 0);
+            }
+            default:
+                etlogw("Unhandled integration method: {}", static_cast<int>(method));
+                return error_result(Error::invalid_method);
+        }
+    }
 
     uint16_t handle_rbci_system_request(rbci::System_Method method, uint8_t const* data, uint16_t len) {
         switch (method) {
@@ -128,12 +199,12 @@ private:
                     return error_result(Error::insufficient_args_len);
                 }
                 auto* args = reinterpret_cast<const rbci::system::Checkin_Req_Args*>(data);
-                _ctx->radio_id = args->radio_id;
-                _ctx->host_fw_version = emio::format("{}.{}.{}", args->host_version_major, args->host_version_minor, args->host_version_patch);
+                _ctx->host_id = args->host_id;
+                _ctx->host_fw_version = emio::format("{}.{}.{}", args->rcu_version_major, args->rcu_version_minor, args->rcu_version_patch);
                 _ctx->signal_rcu_checkin();
                 etlogi("Host processor checked in:");
-                etlogi("    Version = {}. Radio ID = 0x{:X}:0x{:X}", _ctx->host_fw_version, static_cast<uint16_t>(_ctx->radio_id.vid), _ctx->radio_id.mid);
-                etlogi("    BT name = {}. Radio name = {}", args->bt_name, args->radio_name);
+                etlogi("    Version = {}. Radio ID = 0x{:X}:0x{:X}", _ctx->host_fw_version, static_cast<uint16_t>(_ctx->host_id.vid), _ctx->host_id.mid);
+                etlogi("    BT name = {}. Radio name = {}", args->bt_name, args->host_name);
                 
                 // save changed BT and radio names to NVS. They will be used at next startup
                 std::string bt_name(args->bt_name);
@@ -142,10 +213,10 @@ private:
                     _ctx->nvs->set(NVS_KEY_BT_NAME, bt_name);
                 }
 
-                std::string radio_name(args->radio_name);
-                auto stored_radio_name = _ctx->nvs->get<std::string>(NVS_KEY_RADIO_NAME);
-                if (stored_radio_name.first != ESP_OK || stored_radio_name.second != radio_name) {
-                    _ctx->nvs->set(NVS_KEY_RADIO_NAME, radio_name);
+                std::string host_name(args->host_name);
+                auto stored_host_name = _ctx->nvs->get<std::string>(NVS_KEY_HOST_NAME);
+                if (stored_host_name.first != ESP_OK || stored_host_name.second != host_name) {
+                    _ctx->nvs->set(NVS_KEY_HOST_NAME, host_name);
                 }
 
                 rbci::system::Checkin_Rsp_Args rsp_args = {

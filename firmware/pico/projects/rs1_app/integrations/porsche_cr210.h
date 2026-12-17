@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "rs_driver_base.h"
+#include "integration_app_base.h"
 #include "app_statics.h"
 #include "crp_platform.h"
 

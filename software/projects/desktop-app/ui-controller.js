@@ -400,7 +400,7 @@ function updateView(state)
         document.getElementById("statusLabel").innerHTML = "Disconnected";
     }
 
-    document.getElementById("radioField").innerHTML = "-";
+    document.getElementById("hostField").innerHTML = "-";
     document.getElementById("productField").innerHTML = "-";
     document.getElementById("serialField").innerHTML = "-";
     document.getElementById("versionField").innerHTML = "-";
@@ -424,8 +424,8 @@ function updateView(state)
             document.getElementById("changeRadioModelRow").hidden = true;
         }
         // fill in radio field if it exists in the deviceInfo object
-        if (state.deviceInfo["radioName"]) {
-            document.getElementById("radioField").innerHTML = state.deviceInfo["radioName"];
+        if (state.deviceInfo["hostName"]) {
+            document.getElementById("hostField").innerHTML = state.deviceInfo["hostName"];
         }
         document.getElementById("loadFirmwareButton").disabled = false;
         document.getElementById("changeRadioModelButton").disabled = false;
@@ -435,7 +435,7 @@ function updateView(state)
         }
     } else {
         document.getElementById("productField").innerHTML = "-";
-        document.getElementById("radioField").innerHTML = "-";
+        document.getElementById("hostField").innerHTML = "-";
         document.getElementById("versionField").innerHTML = "-";
         document.getElementById("coproFWVersionField").innerHTML = "-";
         document.getElementById("serialField").innerHTML = "-";
@@ -498,7 +498,7 @@ function updateView(state)
                 radio_model_dropdown.add(option);
             });
 
-            const curr_radio_id = state.deviceInfo ? state.deviceInfo["radioId"] : 0;
+            const curr_radio_id = state.deviceInfo ? state.deviceInfo["hostId"] : 0;
 
             // find the index of the current radio in the dropdown and set it as the selected index
             for (let i = 0; i < state.supported_radio_ids.length; i++) {

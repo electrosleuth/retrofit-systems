@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "rs_driver_base.h"
+#include "integration_app_base.h"
 
 /*
     Driver for the Mercedes Benz CM2191 radio, made by Alpine.

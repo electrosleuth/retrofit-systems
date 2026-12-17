@@ -35,7 +35,7 @@ struct App_Context {
 
     NVSOnboard* nvs;
 
-    RadioID radio_id;
+    rhid::Id host_id;
 
     SQueue <
         MAIN_TASK_QUEUE_DEPTH,

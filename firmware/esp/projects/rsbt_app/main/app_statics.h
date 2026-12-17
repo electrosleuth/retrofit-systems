@@ -81,4 +81,4 @@ static constexpr uint32_t RBCI_BAUD_RATE = 921600;
 
 static constexpr char NVS_KEY_LAST_SRC_WAS_SHARED[] = "rs1lsws";
 static constexpr char NVS_KEY_BT_NAME[] = "btname";
-static constexpr char NVS_KEY_RADIO_NAME[] = "radioname";
+static constexpr char NVS_KEY_HOST_NAME[] = "radioname";

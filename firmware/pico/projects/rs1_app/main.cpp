@@ -6,7 +6,7 @@
 
 #include "main.h"
 #include "app_statics.h"
-#include "rs_driver_base.h"
+#include "integration_app_base.h"
 
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
@@ -20,7 +20,7 @@
 #include "InterCoreQueueTypes.h"
 #include "rlog.h"
 #include "crp_platform.h"
-#include "rs_drivers.h"
+#include "integrations.h"
 
 #include "FreeRTOSConfig.h"
 #include "FreeRTOS.h"
@@ -32,7 +32,7 @@
 using namespace std;
 
 App_Context _ctx;
-std::unique_ptr<RS_Driver> _radio_app;
+std::unique_ptr<Integration_App> _integration_app;
 
 // forward async RBCI received messages to the main task queue
 void rbci_async_rx_callback(es::Framer_Error error, uint8_t const* data, uint16_t len) {
@@ -109,17 +109,43 @@ void handle_rbci_media_event(rbci::Media_Method method, uint8_t const* payload, 
             }
             auto const* args = reinterpret_cast<rbci::media::A2DP_State_Change_Notification_Args const*>(payload);
 
+            constexpr size_t strings_offset =
+                sizeof(rbci::media::A2DP_State_Change_Notification_Args) - sizeof(args->strings);
+            uint32_t strings_len =
+                args->artist_str_len + args->album_str_len + args->track_str_len;
+            if (strings_len > size - strings_offset) {
+                rloge("Invalid A2DP metadata length: expected %lu string bytes, got %u",
+                    static_cast<unsigned long>(strings_len), size - strings_offset);
+                break;
+            }
+
             // package to be easier to work with, then pass to radio app
-            RS_Driver::A2DP_State state;
+            Integration_App::A2DP_State state;
             state.connected = args->connected;
             state.transport_state = args->transport;
             memcpy(&state.connected_dev_addr, &args->connected_dev_addr, sizeof(state.connected_dev_addr));
-            state.artist = args->artist_str_len ? string(args->strings, args->artist_str_len) : "";
-            state.album = args->album_str_len ? string(args->strings + args->artist_str_len, args->album_str_len) : "";
-            state.title = args->track_str_len ? string(args->strings + args->artist_str_len + args->album_str_len, args->track_str_len) : "";
-            _radio_app->a2dp_state_changed(state);
+            state.artist.assign(args->strings, args->artist_str_len);
+            state.album.assign(args->strings + args->artist_str_len, args->album_str_len);
+            state.title.assign(
+                args->strings + args->artist_str_len + args->album_str_len,
+                args->track_str_len
+            );
+            if (_integration_app)
+                _integration_app->a2dp_state_changed(state);
         }
     }
+}
+
+const char* get_bt_name_from_host_id(rhid::Id const& host_id) {
+
+    if (host_id.vid == rhid::Vendor::special) {
+        rhid::Special_Model model = static_cast<rhid::Special_Model>(host_id.mid);
+        switch (model) {
+            case rhid::Special_Model::none:
+                return "Electrosleuth RS-1";
+        }
+    }
+    return host_id.name();
 }
 
 rbci::Error checkin(rbci::system::Checkin_Rsp_Args& rsp) {
@@ -127,9 +153,9 @@ rbci::Error checkin(rbci::system::Checkin_Rsp_Args& rsp) {
         PROJECT_VERSION_MAJOR,
         PROJECT_VERSION_MINOR,
         PROJECT_VERSION_PATCH,
-        _ctx.radio_id.as_uint32(),
-        _ctx.radio_id.name(),
-        _ctx.radio_id.name(),
+        _ctx.host_id.as_uint32(),
+        _ctx.host_id.name(),
+        get_bt_name_from_host_id(_ctx.host_id),
         rsp
     );
     if (err != rbci::Error::none)
@@ -145,13 +171,74 @@ void handle_rbci_system_event(rbci::System_Method method, uint8_t const* payload
     switch (method) {
         case rbci::System_Method::btm_booted: {
             rbci::system::Checkin_Rsp_Args rsp;
+
+            if (_integration_app)
+                _integration_app->bluetooth_boot_complete();
+
             rbci::Error err = checkin(rsp);
             if (err != rbci::Error::none) {
                 rloge("Checkin failed: %s", magic_enum::enum_name(err).data());
             } else {
                 rlogd("Checkin successful, BTM version: %d.%d.%d", rsp.btm_version_major, rsp.btm_version_minor, rsp.btm_version_patch);
+
+                _ctx.bt.report_supported_integrations(INTEGRATION_REGISTRATIONS);
             }
-            _radio_app->bluetooth_boot_complete();
+            break;
+        }
+    }
+}
+
+void handle_rbci_integration_event(rbci::Integration_Method method, uint8_t const* payload, uint8_t size) {
+    switch (method) {
+        case rbci::Integration_Method::set_host: {
+            if (size < sizeof(rbci::integration::Set_Host_Req_Args)) {
+                break;
+            }
+            auto const* args = reinterpret_cast<rbci::integration::Set_Host_Req_Args const*>(payload);
+
+            rhid::Id requested_host(args->host_id);
+            if (find_integration_registration(requested_host) == nullptr) {
+                rlogw("Rejecting unsupported host ID: 0x%x", args->host_id);
+                break;
+            }
+
+            // update host ID in context and NVS
+            _ctx.host_id = requested_host;
+            _ctx.nvs->set_u32(NVS_KEY_HOST_ID, _ctx.host_id.as_uint32());
+            _ctx.nvs->commit();
+
+            rlogi("Accepted new host ID: 0x%x (%s). Informing BTM and powering down...", _ctx.host_id.as_uint32(), _ctx.host_id.name());
+
+            // checkin with BTM with new host ID and name so it can use the correct values on next boot
+            rbci::system::Checkin_Rsp_Args rsp;
+            rbci::Error err = checkin(rsp);
+            if (err != rbci::Error::none) {
+                rloge("Host-change BTM checkin failed: %s", magic_enum::enum_name(err).data());
+            }
+
+            // pause briefly while UI shows that we will be rebooting soon
+            vTaskDelay(pdMS_TO_TICKS(1000));
+
+            // Tell the ESP32 to gracefully power down, stopping audio and disconnecting BT clients
+            err = _ctx.bt.power_down();
+            if (err != rbci::Error::none) {
+                rloge("ESP32 Power down error: %s", magic_enum::enum_name(err).data());
+            }
+
+            // actually turn off the ESP32 by driving its enable pin low
+            crp_gpio_output_conf_t esp_en_conf = {
+                .pin = GPIO_ESP_EN,
+                .initial_state = false
+            };
+            crp_gpio_register_output(esp_en_conf);
+
+            rlogi("Rebooting...", _ctx.host_id.as_uint32(), _ctx.host_id.name());
+
+            // pause briefly to take effect
+            vTaskDelay(pdMS_TO_TICKS(200));
+
+            // Reboot ourselves
+            Integration_App::reboot();
             break;
         }
     }
@@ -166,6 +253,9 @@ void handle_rbci_async_message(uint8_t const* data, uint16_t len) {
     switch (opcode.domain) {
         case rbci::Domain::system:
             handle_rbci_system_event(static_cast<rbci::System_Method>(opcode.method), payload, size);
+            break;
+        case rbci::Domain::integration:
+            handle_rbci_integration_event(static_cast<rbci::Integration_Method>(opcode.method), payload, size);
             break;
         case rbci::Domain::media:
             handle_rbci_media_event(static_cast<rbci::Media_Method>(opcode.method), payload, size);
@@ -202,31 +292,35 @@ void main_task_run(void *arg) {
         NVSOnboard::delInstance();
         _ctx.nvs = NVSOnboard::getInstance(true);
     }
-    if (!_ctx.nvs->contains(NVS_KEY_RADIO_ID)) {
-        rlogi("No radio ID found in NVS, setting to default of generic");
-        _ctx.radio_id.vid = Radio_Vendor::generic;
-        _ctx.radio_id.mid = 0;
-        _ctx.nvs->set_u32(NVS_KEY_RADIO_ID, _ctx.radio_id.as_uint32());
+    if (!_ctx.nvs->contains(NVS_KEY_HOST_ID)) {
+        rlogi("No host ID found in NVS, setting to default of none");
+        _ctx.host_id = rhid::Id(rhid::Special_Model::none);
+        _ctx.nvs->set_u32(NVS_KEY_HOST_ID, _ctx.host_id.as_uint32());
         _ctx.nvs->commit();
     } else {
         uint32_t id;
-        _ctx.nvs->get_u32(NVS_KEY_RADIO_ID, &id);
-        _ctx.radio_id = RadioID(id);
+        _ctx.nvs->get_u32(NVS_KEY_HOST_ID, &id);
+        _ctx.host_id = rhid::Id(id);
+        rlogi("Loaded host ID from NVS: 0x%x (%s)", _ctx.host_id.as_uint32(), _ctx.host_id.name());
     }
 
-    if constexpr (FORCE_RADIO_ID) {
-        _ctx.radio_id.vid = Radio_Vendor::becker;
-        _ctx.radio_id.mid = static_cast<uint16_t>(Becker_Model::be780);
+    if constexpr (FORCE_HOST_ID) {
+        _ctx.host_id = rhid::Id(rhid::Becker_Model::be780);
+        rlogi("### FORCING host ID to: 0x%x (%s)", _ctx.host_id.as_uint32(), _ctx.host_id.name());
     }
 
-    rlogi("Radio Model: %s", _ctx.radio_id.name());
+    _ctx.bt.start();
 
-    // create our radio driver based on the radio ID
-    _radio_app = create_radio_app(_ctx.radio_id, &_ctx);
-
-    bool success = _radio_app->start();
-    if (!success) {
-        rloge("###### Failed to start radio driver");
+    // create our integration app based on the host ID
+    _integration_app = create_integration_app(_ctx.host_id, &_ctx);
+    if (_integration_app) {
+        rlogi("Starting integration app for host: %s", _ctx.host_id.name());
+        if (!_integration_app->start())
+            rloge("###### Failed to start integration app");
+    } else if (find_integration_registration(_ctx.host_id) != nullptr) {
+        rlogi("Host selected with no integration app: %s. Turning ESP32 ON", _ctx.host_id.name());
+    } else {
+        rloge("No integration registration for host: %s. Turning ESP32 ON", _ctx.host_id.name());
     }
 
     crp_gpio_start();
@@ -240,6 +334,8 @@ void main_task_run(void *arg) {
     rlogi("Boot checkin %s", err == rbci::Error::none ? "ACKNOWLEDGED" : "no response");
     if (err == rbci::Error::none) {
         rlogi("BTM Version: %u.%u.%u", _ctx.btm_version_major, _ctx.btm_version_minor, _ctx.btm_version_patch);
+
+        _ctx.bt.report_supported_integrations(INTEGRATION_REGISTRATIONS);
     }
 
     Main_Task_Event event;
