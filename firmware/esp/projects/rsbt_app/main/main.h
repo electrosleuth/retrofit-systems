@@ -15,10 +15,12 @@
 #include "electrosleuth/utility/PersistentStore.h"
 #include "electrosleuth/media/Endpoint.h"
 #include "electrosleuth/platform/radio_id.h"
+#include "electrosleuth/platform/static_rtos.h"
 #include "RSBTOutputPlugin.h"
 #include "ntc_sensor.h"
 #include "Coprocessor.h"
 
+#include <atomic>
 #include <memory>
 #include <optional>
 
@@ -72,6 +74,39 @@ struct App_Context {
 
     std::string host_fw_version;
     RadioID radio_id;
+
+    void init_rcu_checkin_gate() {
+        rcu_checkin_semaphore.init();
+    }
+
+    void begin_rcu_checkin_wait() {
+        rcu_checkin_semaphore.take(0);
+        rcu_checkin_waiting.store(true, std::memory_order_release);
+    }
+
+    void signal_rcu_checkin() {
+        if (rcu_checkin_waiting.load(std::memory_order_acquire)) {
+            rcu_checkin_semaphore.give();
+        }
+    }
+
+    bool wait_for_rcu_checkin(uint32_t ms_to_wait) {
+        bool checked_in = rcu_checkin_semaphore.take(ms_to_wait);
+        rcu_checkin_waiting.store(false, std::memory_order_release);
+        if (!checked_in) {
+            rcu_checkin_semaphore.take(0);
+        }
+        return checked_in;
+    }
+
+    void cancel_rcu_checkin_wait() {
+        rcu_checkin_waiting.store(false, std::memory_order_release);
+        rcu_checkin_semaphore.take(0);
+    }
+
+private:
+    SBinary_Semaphore rcu_checkin_semaphore;
+    std::atomic_bool rcu_checkin_waiting = false;
 };
 
 namespace rsbt {

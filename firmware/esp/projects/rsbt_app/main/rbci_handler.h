@@ -130,6 +130,7 @@ private:
                 auto* args = reinterpret_cast<const rbci::system::Checkin_Req_Args*>(data);
                 _ctx->radio_id = args->radio_id;
                 _ctx->host_fw_version = emio::format("{}.{}.{}", args->host_version_major, args->host_version_minor, args->host_version_patch);
+                _ctx->signal_rcu_checkin();
                 etlogi("Host processor checked in:");
                 etlogi("    Version = {}. Radio ID = 0x{:X}:0x{:X}", _ctx->host_fw_version, static_cast<uint16_t>(_ctx->radio_id.vid), _ctx->radio_id.mid);
                 etlogi("    BT name = {}. Radio name = {}", args->bt_name, args->radio_name);

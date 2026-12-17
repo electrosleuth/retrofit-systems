@@ -199,6 +199,7 @@ public:
 
         _ctx.ntc_sensor.init();
 
+        _ctx.init_rcu_checkin_gate();
         _rbci_handler.init(&_ctx);
         _ctx.rbci.init();
 
@@ -498,10 +499,8 @@ public:
         ble::ota::registerCoprocessorInstallStatusHandler([this]() -> ble::ota::CoproInstallStatus {
 
             ble::ota::CoproInstallStatus status;
-            if (!_ctx.pico_updater.is_initialized()) {
-                status.phase = ble::ota::CoproInstallPhase::idle;
-            } else {
-                pup::Status updaterStatus = _ctx.pico_updater.getStatus();
+            pup::Status updaterStatus = _ctx.pico_updater.getStatus();
+            if (_ctx.pico_updater.is_initialized() || updaterStatus.state == pup::State::done) {
                 switch (updaterStatus.state) {
                     case pup::State::rebootingPico:
                     case pup::State::syncing:
@@ -523,6 +522,8 @@ public:
                         status.error = magic_enum::enum_name(updaterStatus.error);
                         break;
                 }
+            } else {
+                status.phase = ble::ota::CoproInstallPhase::idle;
             }
             return status;
         });
@@ -538,9 +539,12 @@ public:
             _ctx.pico_updater.prepareForUpdate(data, len);
 
             background_task_run([this]() {
+                _ctx.begin_rcu_checkin_wait();
+
                 // do the update
                 pup::Error err = _ctx.pico_updater.doUpdate();
                 if (err != pup::Error::none) {
+                    _ctx.cancel_rcu_checkin_wait();
                     etloge("Failed to update coprocessor firmware. Error = {} (Code={})", magic_enum::enum_name(err), (int)err);
                     return;
                 } else {
@@ -548,19 +552,21 @@ public:
                 }
 
                 // update is now complete and the app should be starting. Delay to allow boot
-                vTaskDelay(pdMS_TO_TICKS(200));
+                // vTaskDelay(pdMS_TO_TICKS(200));
 
                 _ctx.pico_updater.close_uart();
 
                 _ctx.rbci.init();
 
-                // if (!mCopro.ping()) {
-                //     etloge("Failed to confirm coprocessor app running. Error = {} (Code={})", PicoSerialUpdater::error_str(err), (int)err);
-                //     return;
-                // } else {
-                //     mCoproUpdater->confirmBooted();
-                //     etlogi("Coprocessor app confirmed running! Restart radio for full functionality.");
-                // }
+                static constexpr uint32_t RCU_CHECKIN_TIMEOUT_MS = 1000;
+                if (!_ctx.wait_for_rcu_checkin(RCU_CHECKIN_TIMEOUT_MS)) {
+                    _ctx.pico_updater.fail_boot_confirmation();
+                    etloge("Timed out waiting for RCU check-in after firmware update.");
+                    return;
+                }
+
+                _ctx.pico_updater.confirm_booted();
+                etlogi("RCU firmware update complete and check-in received.");
             });
         });
 

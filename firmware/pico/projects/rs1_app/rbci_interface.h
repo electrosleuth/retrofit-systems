@@ -8,7 +8,7 @@
 
 #include "crp_platform.h"
 #include "rlog.h"
-#include "static_rtos.h"
+#include "electrosleuth/platform/static_rtos.h"
 
 #include <hardware/uart.h>
 #include "electrosleuth/bluetooth/rbci.h"

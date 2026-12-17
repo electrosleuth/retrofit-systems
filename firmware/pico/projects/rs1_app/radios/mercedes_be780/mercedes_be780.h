@@ -10,7 +10,7 @@
 #include "magic_enum/magic_enum.hpp"
 #include "NVSOnboard.h"
 #include "hardware/irq.h"
-#include "static_rtos.h"
+#include "electrosleuth/platform/static_rtos.h"
 #include "main.h"
 
 #include <memory>
@@ -242,7 +242,8 @@ struct RegMap_Event {
         i2c_trace_rx,
         i2c_trace_tx,
         i2c_trace_end,
-        lcd_buffer_updated
+        lcd_buffer_updated,
+        status_request_received,
     };
     Type type;
 
@@ -370,6 +371,10 @@ private:
             value = value & 0xFE;
             value = value | (_isr_data.forward_prev_key_event << 0);
 
+            RegMap_Event evt = {
+                .type = RegMap_Event::Type::status_request_received
+            };
+            isr_regmap_event(evt);
         }
         // clear pending flags for specific registers
         else if (_isr_data.curr_tx_addr == REG_ADDR_AUDIO_SRC) {
@@ -629,26 +634,13 @@ public:
 
 private:
 
-    void enter_dormant_mode_until_ign_on() {
-        crp_enter_dormant_until_gpio_level(PLATPIN_OETAP_D7, true);
-        _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
-    }
-
-    Power_Mode bootup_power_mode() {
-        _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
-
-        // at initial boot, at most we boot into light sleep if ignition is on. We'll enter
-        // normal power mode after we get the version checkin message from the OE mod firmware,
-        // indicating the user turned the radio on
-        return _prev_ign_on_signal ? Power_Mode::light_sleep : Power_Mode::dormant;
-    }
-
     struct Event {
 
         enum class Type {
             ignition_on_signal_turned_off,
             regmap_isr_evt,
-            i2c_sniff_rx
+            i2c_sniff_rx,
+            power_on_detect_timer_fired
         };
         Type type;
 
@@ -855,6 +847,14 @@ private:
             case RegMap_Event::Type::lcd_buffer_updated:
                 handle_lcd_buffer_updated();
                 break;
+            case RegMap_Event::Type::status_request_received:
+
+                if (_power_on_det_delay_timer.is_active()) {
+                    _power_on_det_delay_timer.stop();
+                    rlogd("Status request received, radio appears to be powered ON");
+                    esp32_enable(true);
+                }
+                break;
         }
     }
 
@@ -940,6 +940,11 @@ private:
         printf("\n");
     }
 
+    void power_on_det_delay_timer_fired() {
+        rlogd("Power on detect delay timer fired, radio appears to be powered off");
+        esp32_enable(false);
+    }
+
     void task_run()
     {
 #if SNIFF_AUSIOSP
@@ -958,19 +963,17 @@ private:
         };
         _audiosp_sniffer = make_unique<I2CSlaveSniffer>(i2c_conf);
 #else
-        switch (bootup_power_mode()) {
-            case Power_Mode::light_sleep:
-                esp32_enable(false);
-                break;
-            case Power_Mode::dormant:
-                esp32_enable(false);
-                enter_dormant_mode_until_ign_on();
-                rlogi("Woke from dormant power mode");
-                break;
-            case Power_Mode::normal:
-                esp32_enable(true);
-                break;
+        // if the 5V ignition signal is not on, enter dormant mode immediately
+        _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
+        if (!_prev_ign_on_signal) {
+            esp32_enable(false);
+            crp_enter_dormant_until_gpio_level(PLATPIN_OETAP_D7, true);
+            _prev_ign_on_signal = crp_gpio_get(PLATPIN_OETAP_D7);
+            rlogi("Woke from dormant power mode");
         }
+
+        _power_on_det_delay_timer.init();
+        _power_on_det_delay_timer.start();
 
         _ctx->bt.start();
 
@@ -1007,6 +1010,9 @@ private:
                         break;
                     case Event::Type::i2c_sniff_rx:
                         print_tda7300_sniff(evt.i2c_sniff.payload, evt.i2c_sniff.size);
+                        break;
+                    case Event::Type::power_on_detect_timer_fired:
+                        power_on_det_delay_timer_fired();
                         break;
                 }
             }
@@ -1077,6 +1083,20 @@ private:
         _i2c_rx_callback
     > _reg_map;
 
+    static constexpr char POWER_ON_DETECT_DELAY_TIMER_NAME[] = "PWRONDET";
+    static void power_on_det_delay_timer_fired(void* arg) {
+        Event e;
+        e.type = Event::Type::power_on_detect_timer_fired;
+        xQueueSend(_instance->_queue(), &e, portMAX_DELAY);
+    }
+
+    STimer <
+        POWER_ON_DETECT_DELAY_TIMER_NAME,
+        400, // delay in milliseconds, twice the OE MCU's polling interval
+        false, // repeat
+        power_on_det_delay_timer_fired
+    > _power_on_det_delay_timer;
+
     App_Context* _ctx = nullptr;
 
     std::unique_ptr<I2CSlaveSniffer> _audiosp_sniffer;
@@ -1090,6 +1110,8 @@ private:
     size_t _lcd_scroll_offset = 0;
     uint8_t _lcd_scroll_poll_count = 0;
     SMutex _lcd_mutex;
+
+
 };
 
 }

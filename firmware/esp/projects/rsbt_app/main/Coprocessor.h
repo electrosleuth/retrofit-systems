@@ -52,6 +52,7 @@ enum class Error {
     unexpectedResponse,
     notInAppStartingState,
     noMem,
+    appBootTimeout,
 };
 
 enum class State {
@@ -300,9 +301,15 @@ public:
         return Error::none;
     }
 
-    void confirmBooted()
+    void confirm_booted()
     {
         mStatus.state = State::done;
+    }
+
+    void fail_boot_confirmation()
+    {
+        mStatus.state = State::error;
+        mStatus.error = Error::appBootTimeout;
     }
 
 private:
