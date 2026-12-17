@@ -10,7 +10,7 @@
 
 #include <stdint.h>
 #include <array>
-#include "electrosleuth/platform/radio_id.h"
+#include "electrosleuth/platform/host_id.h"
 
 // RS-1 Bluetooth Control Interface (RBCI)
 // Defines the messages sent between main processor (RP2040) and BT module (ESP32)
@@ -28,15 +28,20 @@ enum class Error : uint8_t {
 
 enum class Domain : uint8_t {
     system,
+    integration,
     connection,
-    media
+    media,
 };
 
 enum class System_Method : uint8_t {
     btm_booted,
     checkin,
-    power_down,
-    ping
+    power_down
+};
+
+enum class Integration_Method : uint8_t {
+    report_supported_hosts,
+    set_host
 };
 
 enum class Media_Method : uint8_t {
@@ -67,11 +72,11 @@ struct Opcode {
 namespace system {
 
     struct Checkin_Req_Args {
-        uint8_t host_version_major;
-        uint8_t host_version_minor;
-        uint16_t host_version_patch;
-        uint32_t radio_id;
-        char radio_name[48];
+        uint8_t rcu_version_major;
+        uint8_t rcu_version_minor;
+        uint16_t rcu_version_patch;
+        uint32_t host_id;
+        char host_name[48];
         char bt_name[48];
     } __attribute__((packed));
 
@@ -84,6 +89,25 @@ namespace system {
     struct Power_Down_Req_Args {
         uint8_t reserved;
     } __attribute__((packed));
+}
+
+namespace integration {
+
+    struct Host_Info {
+        uint32_t host_id;
+        uint8_t name_length;
+        char name[1];
+    } __attribute__((packed));
+
+    struct Report_Supported_Hosts_Req_Args {
+        uint16_t num_hosts;
+        Host_Info hosts[1];
+    } __attribute__((packed));
+
+    struct Set_Host_Req_Args {
+        uint32_t host_id;
+    } __attribute__((packed));
+
 }
 
 namespace media {

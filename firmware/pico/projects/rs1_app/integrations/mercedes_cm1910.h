@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "rs_driver_base.h"
+#include "integration_app_base.h"
 
 
 class MB_CM1910_Button_Sniffer

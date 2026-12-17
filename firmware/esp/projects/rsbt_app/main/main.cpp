@@ -107,22 +107,19 @@ void handle_a2dp_state_change(a2dp::State a2dp) {
     args->connected = a2dp.connected;
     args->transport = static_cast<rbci::media::Transport_State>(a2dp.transport);
     memcpy(args->connected_dev_addr, a2dp.connectedDeviceAddr.data(), 6);
-    args->artist_str_len = a2dp.artist.length() + 1;
-    args->album_str_len = a2dp.album.length() + 1;
-    args->track_str_len = a2dp.title.length() + 1;
+    args->artist_str_len = a2dp.artist.length();
+    args->album_str_len = a2dp.album.length();
+    args->track_str_len = a2dp.title.length();
 
     uint32_t offset = 0;
     memcpy(args->strings + offset, a2dp.artist.data(), a2dp.artist.length());
-    args->strings[a2dp.artist.length()] = '\0';
-    offset += a2dp.artist.length() + 1;
+    offset += a2dp.artist.length();
 
     memcpy(args->strings + offset, a2dp.album.data(), a2dp.album.length());
-    args->strings[offset + a2dp.album.length()] = '\0';
-    offset += a2dp.album.length() + 1;
+    offset += a2dp.album.length();
 
     memcpy(args->strings + offset, a2dp.title.data(), a2dp.title.length());
-    args->strings[offset + a2dp.title.length()] = '\0';
-    offset += a2dp.title.length() + 1;
+    offset += a2dp.title.length();
 
     _ctx.rbci.send_payload(sizeof(rbci::media::A2DP_State_Change_Notification_Args) + offset);
 }
@@ -311,58 +308,26 @@ public:
 
     void register_radio_model_change_ble_service()
     {
-        // ble::addJSONRPCHandler("rs1", [this](string method, nlohmann::json const& params, nlohmann::json& result) -> optional<ble::Error> {
-        //     if (method == "setRadID") {
-        //         if (!params.contains("id") || !params["id"].is_number()){
-        //             return make_pair(-1, "Missing or non-number \"id\" field");
-        //         }
-        //         cr_radio_id_t rad_id = (cr_radio_id_t)params["id"].get<uint32_t>();
+        ble::addJSONRPCHandler("rs1", [this](string method, nlohmann::json const& params, nlohmann::json& result) -> optional<ble::Error> {
+            if (method == "setRadID") {
+                if (!params.contains("id") || !params["id"].is_number()){
+                    return make_pair(-1, "Missing or non-number \"id\" field");
+                }
+                _ctx.rbci.change_host_id(params["id"].get<uint32_t>());
 
-        //         etlogi("Rebooting coprocessor into radio id change mode");
+            } else if (method == "getSupRadIDs") {
 
-        //         // configure the RP2040 AUX_IO_1 (radio id change request) and bootloader pins as outputs. reset should initially be high, bootloader low
-        //         gpio_reset_pin(pin::COPRO_RESET);
+                // get the set of radio ids that are supported by both the copro and the parser
+                std::map<uint32_t, std::string> supported_host_ids;
 
-        //         // begin by asserting the coprocessor reset line low to bring it into reset
-        //         gpio_set_level(pin::COPRO_RESET, 0);
-        //         gpio_set_direction(pin::COPRO_RESET, GPIO_MODE_OUTPUT_OD);
-
-        //         // configure the AUX_IO_1 pin as an output and set HIGH to indicate a radio ID change request
-        //         gpio_reset_pin(pin::COPRO_AUX_IO_1);
-        //         gpio_set_level(pin::COPRO_AUX_IO_1, 1);
-        //         gpio_set_direction(pin::COPRO_AUX_IO_1, GPIO_MODE_OUTPUT);
-
-        //         // pause to ensure levels stable and reset is picked up
-        //         vTaskDelay(pdMS_TO_TICKS(20));
-
-        //         // raise the reset line to bring it out of reset and into bootloader mode
-        //         gpio_set_level(pin::COPRO_RESET, 1);
-
-        //         // pause to allow boot
-        //         vTaskDelay(pdMS_TO_TICKS(100));
-
-        //         etlogi("Setting radio ID in NVS on copro to 0x{:X}", (int)rad_id);
-        //         mCopro.set_radio_id(rad_id);
-
-        //     } else if (method == "getSupRadIDs") {
-
-        //         std::vector<cr_radio_id_t> copro_supported_radio_ids;
-        //         mCopro.get_supported_radio_ids(copro_supported_radio_ids);
-
-        //         std::vector<cr_radio_id_t> parser_supported_radio_ids;
-        //         get_supported_radio_ids(parser_supported_radio_ids);
-
-        //         // get the set of radio ids that are supported by both the copro and the parser
-        //         std::map<cr_radio_id_t, std::string> supported_radio_ids;
-        //         for (auto id : copro_supported_radio_ids) {
-        //             if (std::find(parser_supported_radio_ids.begin(), parser_supported_radio_ids.end(), id) != parser_supported_radio_ids.end()) {
-        //                 supported_radio_ids[id] = getRadioIdString(id);
-        //             }
-        //         }
-        //         result["ids"] = supported_radio_ids;
-        //     }
-        //     return nullopt;
-        // });
+                // fill out using _ctx.supported_hosts
+                for (auto host : _ctx.supported_hosts) {
+                    supported_host_ids[host.host_id.as_uint32()] = host.host_name;
+                }
+                result["ids"] = supported_host_ids;
+            }
+            return nullopt;
+        });
     }
 
     void applyRadioState(RadioState const& rs)
@@ -449,9 +414,9 @@ public:
 
                 result["model"] = deviceInfo.model;
                 result["compat"] = deviceInfo.firmwareCompat;
-                result["radioId"] = mRadioId.as_uint32();
-                auto radioNamePair = _ctx.nvs->get<std::string>(NVS_KEY_RADIO_NAME);
-                result["radioName"] = radioNamePair.first == ESP_OK ? radioNamePair.second : "UNSET";
+                result["hostId"] = _ctx.host_id.as_uint32();
+                auto hostNamePair = _ctx.nvs->get<std::string>(NVS_KEY_HOST_NAME);
+                result["hostName"] = hostNamePair.first == ESP_OK ? hostNamePair.second : "UNSET";
                 result["fwversion"] = deviceInfo.firmwareVersion;
                 result["cpFwVer"] = _ctx.host_fw_version;
                 result["serial"] = deviceInfo.serialNumber;
@@ -475,7 +440,7 @@ public:
             {"a.lor", "Right Output Level (dB)"},
         };
         es::status::registerProvider(attributes, [this](es::status::ValueMap& values) {
-            auto deviceInfo = platform::getDeviceInfo();
+            // auto deviceInfo = platform::getDeviceInfo();
             // values["sys.upTime"] = (int)(esp_timer_get_time() / 1e3);
             // values["sys.cpTempC"] = (float)mCoproTemp_mC / 1000.f;
             // values["sys.ntcTempC"] = (float)_ctx.ntc_sensor.read_temp_mC() / 1000.f;
@@ -718,7 +683,6 @@ private:
     std::unique_ptr<RSBTMediaApp> mMediaApp;
     unique_ptr<RadioStateParser> mRadioStateParser;
     RadioProperties mRadioProps;
-    RadioID mRadioId;
     int32_t mCoproTemp_mC = 0;
     RadioSource mLastRadioSource = RadioSource::unknown;
 

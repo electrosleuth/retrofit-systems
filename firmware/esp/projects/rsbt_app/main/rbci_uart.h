@@ -79,6 +79,13 @@ public:
         send_rbci_request(rbci::Domain::system, static_cast<uint8_t>(rbci::System_Method::btm_booted));
     }
 
+    void change_host_id(uint32_t host_id) {
+        rbci::integration::Set_Host_Req_Args args;
+        args.host_id = host_id;
+        send_rbci_request(rbci::Domain::integration, static_cast<uint8_t>(rbci::Integration_Method::set_host),
+            reinterpret_cast<uint8_t*>(&args), sizeof(args));
+    }
+
     uint8_t* get_tx_payload_buffer() {
         return _framer.get_tx_payload_buffer();
     }

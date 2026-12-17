@@ -11,6 +11,9 @@
 #include "electrosleuth/platform/static_rtos.h"
 
 #include <hardware/uart.h>
+#include <cstddef>
+#include <cstring>
+#include <limits>
 #include "electrosleuth/bluetooth/rbci.h"
 #include "electrosleuth/utility/PeakableRingBuffer.h"
 #include "electrosleuth/utility/serial_framer.h"
@@ -42,24 +45,24 @@ public:
         _task.init(nullptr);
     }
 
-    Error checkin(uint8_t major, uint8_t minor, uint16_t patch, uint32_t radio_id,
-        const char* radio_name, const char* bt_name, rbci::system::Checkin_Rsp_Args& rsp_args) {
+    Error checkin(uint8_t major, uint8_t minor, uint16_t patch, uint32_t host_id,
+        const char* host_name, const char* bt_name, rbci::system::Checkin_Rsp_Args& rsp_args) {
         rbci::system::Checkin_Req_Args args = {
-            .host_version_major = major,
-            .host_version_minor = minor,
-            .host_version_patch = patch,
-            .radio_id = radio_id
+            .rcu_version_major = major,
+            .rcu_version_minor = minor,
+            .rcu_version_patch = patch,
+            .host_id = host_id
         };
 
-        if (strlen(radio_name) > sizeof(args.radio_name) - 1) {
+        if (strlen(host_name) > sizeof(args.host_name) - 1) {
             return Error::invalid_args;
         }
         if (strlen(bt_name) > sizeof(args.bt_name) - 1) {
             return Error::invalid_args;
         }
 
-        strncpy(args.radio_name, radio_name, sizeof(args.radio_name) - 1);
-        args.radio_name[strlen(radio_name)] = '\0';
+        strncpy(args.host_name, host_name, sizeof(args.host_name) - 1);
+        args.host_name[strlen(host_name)] = '\0';
 
         strncpy(args.bt_name, bt_name, sizeof(args.bt_name) - 1);
         args.bt_name[strlen(bt_name)] = '\0';
@@ -69,6 +72,47 @@ public:
         if (rsp.error == Error::none && rsp.payload && rsp.payload_len == sizeof(rsp_args)) {
             std::copy(rsp.payload, rsp.payload + rsp.payload_len, reinterpret_cast<uint8_t*>(&rsp_args));
         }
+        return rsp.error;
+    }
+
+    template <typename Registry>
+    Error report_supported_integrations(Registry const& integrations) {
+        if (integrations.size() > std::numeric_limits<uint16_t>::max())
+            return Error::invalid_args;
+
+        std::array<uint8_t, MAX_TX_MSG_SIZE - 1> args_buffer{};
+        auto* args = reinterpret_cast<rbci::integration::Report_Supported_Hosts_Req_Args*>(
+            args_buffer.data()
+        );
+        args->num_hosts = static_cast<uint16_t>(integrations.size());
+
+        size_t offset = offsetof(rbci::integration::Report_Supported_Hosts_Req_Args, hosts);
+        for (auto const& integration : integrations) {
+            char const* name = integration.host_id.name();
+            size_t const name_len = strlen(name);
+            constexpr size_t host_header_len = offsetof(rbci::integration::Host_Info, name);
+
+            if (name_len > std::numeric_limits<uint8_t>::max()
+                    || offset > args_buffer.size()
+                    || host_header_len + name_len > args_buffer.size() - offset) {
+                return Error::invalid_args;
+            }
+
+            auto* host = reinterpret_cast<rbci::integration::Host_Info*>(
+                args_buffer.data() + offset
+            );
+            host->host_id = integration.host_id.as_uint32();
+            host->name_length = static_cast<uint8_t>(name_len);
+            memcpy(host->name, name, name_len);
+            offset += host_header_len + name_len;
+        }
+
+        RBCI_Response rsp = send_rbci_request_sync(
+            rbci::Domain::integration,
+            static_cast<uint8_t>(rbci::Integration_Method::report_supported_hosts),
+            args_buffer.data(),
+            static_cast<uint16_t>(offset)
+        );
         return rsp.error;
     }
 

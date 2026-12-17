@@ -18,7 +18,7 @@
 
 #include <string>
 
-class RS_Driver
+class Integration_App
 {
 public:
 
@@ -33,15 +33,11 @@ public:
 
     virtual bool start() { return true; }
 
-    virtual std::pair<uint8_t const*, uint16_t> get_state_vector() = 0;
-    virtual QueueHandle_t get_queue() = 0;
-
     // optional callbacks to implement for async BT notifications
     virtual void bluetooth_boot_complete() {}
     virtual void a2dp_state_changed(A2DP_State const& state) {}
 
-protected:
-    void reboot()
+    static void reboot()
     {
         hw_clear_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_ENABLE_BITS);
         watchdog_hw->scratch[5] = 0;
@@ -53,7 +49,9 @@ protected:
         }
     }
 
-    void esp32_enable(bool enable) {
+protected:
+
+    static void esp32_enable(bool enable) {
         rlogi("Turning ESP32 %s", enable ? "on" : "off");
         if (enable) {
             crp_gpio_input_conf_t esp_en_input_conf = {

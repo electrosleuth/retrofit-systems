@@ -139,7 +139,11 @@ void LevelDetector::process(float** inputs, uint16_t numFrames)
 
 // This is a fast approximation to log2()
 // Y = C[0]*F*F*F + C[1]*F*F + C[2]*F + C[3] + E;
-float log2f_approx(float X) {
+static float log2f_approx(float X) {
+    if (X == 0.f) {
+        return -INFINITY;
+    }
+
     float Y, F;
     int E;
     F = frexpf(fabsf(X), &E);
@@ -160,9 +164,15 @@ float LevelDetector::getLeveldB(uint16_t channel)
 {
     assert(channel < mConfig.numChannels);
 
+    static constexpr float kSilenceLeveldB = -120.f;
+    if (mLevels[channel] <= 0.f) {
+        return kSilenceLeveldB;
+    }
+
     if (mConfig.algorithm == Algorithm::rms) {
         // convert to db and perform square root of mean squared in db domain, which turns it into a divide by 2, so only multiply by 10
-        return 10.f * log10f_fast(mLevels[channel]);
+        float leveldB = 10.f * log10f_fast(mLevels[channel]);
+        return leveldB;
     } else if (mConfig.algorithm == Algorithm::abs) {
         return 20.f * log10f_fast(mLevels[channel]);
     }

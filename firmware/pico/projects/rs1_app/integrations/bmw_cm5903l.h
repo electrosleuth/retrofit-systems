@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "rs_driver_base.h"
+#include "integration_app_base.h"
 
 template<
     void (*on_state_change)(uint8_t* state_vector, uint16_t len)
