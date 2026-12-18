@@ -79,9 +79,9 @@ ipcMain.on('update-firmware', (event, data) => {
     });
 });
 
-ipcMain.on('update-radio-model', (event, radio_id_list_index) => {
-    ble.set_radio_id(radio_id_list_index)
-    .catch(error => console.error("Failed to update radio model: ", error));
+ipcMain.on('update-host', (event, hostIdListIndex) => {
+    ble.setHostId(hostIdListIndex)
+    .catch(error => console.error("Failed to update host: ", error));
 });
 
 ipcMain.on('collect-diagnostics', (event, data) => {
@@ -247,18 +247,22 @@ class BLECentral
             }).then( attValsRsp => {
                 this.state.statusAttrValues = attValsRsp.result["status"];
 
-                const sup_radio_ids_req = {
-                    method: "rs1.getSupRadIDs"
+                const supportedHostsReq = {
+                    method: "rs1.getSupHosts"
                 };
-                return this.sendJSONAndWaitForReply(sup_radio_ids_req);
+                return this.sendJSONAndWaitForReply(supportedHostsReq);
             })
-            .then( sup_rad_ids => {
-
-                // save sup_rad_ids.result["ids"] to this.state.supported_radio_ids if it exists
-                if (sup_rad_ids && sup_rad_ids.result && ("ids" in sup_rad_ids.result)) {
-                    // console.log(sup_rad_ids.result["ids"]);
-                    this.state.supported_radio_ids = sup_rad_ids.result["ids"];
+            .then(supportedHostsRsp => {
+                if (supportedHostsRsp && supportedHostsRsp.error) {
+                    throw new Error(`Failed to get supported hosts: ${supportedHostsRsp.error.message}`);
                 }
+
+                if (!supportedHostsRsp ||
+                    !supportedHostsRsp.result ||
+                    !Array.isArray(supportedHostsRsp.result.ids)) {
+                    throw new Error("Supported hosts response did not contain an ID list");
+                }
+                this.state.supportedHosts = supportedHostsRsp.result.ids;
                 this.state.startup_exchange_complete = true;
                 this.updateUI();
 
@@ -319,10 +323,10 @@ class BLECentral
             bleSupported: true,
             connectionState: "scanning",
             deviceInfo: null,
-            supported_radio_ids: null,
+            supportedHosts: null,
             otaState: "idle",
             coproOtaState: "idle",
-            radModChgState: "idle",
+            hostChangeState: "idle",
             otaPctComplete: 0.0,
             diagState: "idle",
             diagStateDesc: "",
@@ -1134,27 +1138,27 @@ class BLECentral
         await this.sendJSONAndWaitForReply(rebootReq);
     }
 
-    async set_radio_id(id_index)
+    async setHostId(idIndex)
     {
-        console.log("Update Radio ID triggered to index " + id_index);
-        console.log("Radio ID: " + this.state.supported_radio_ids[id_index][0]);
-        console.log("Model name: " + this.state.supported_radio_ids[id_index][1]);
+        console.log("Update Host ID triggered for index " + idIndex);
+        console.log("Host ID: " + this.state.supportedHosts[idIndex][0]);
+        console.log("Host name: " + this.state.supportedHosts[idIndex][1]);
 
-        this.state.radModChgState = "changing";
+        this.state.hostChangeState = "changing";
         this.updateUI();
 
         const req = {
-            method: "rs1.setRadID",
+            method: "rs1.setHost",
             params: {
-                id: this.state.supported_radio_ids[id_index][0]
+                id: this.state.supportedHosts[idIndex][0]
             }
         };
         await this.sendJSONAndWaitForReply(req);
 
-        this.state.radModChgState = "done";
+        this.state.hostChangeState = "done";
         this.updateUI();
 
-        console.log("Radio ID set!");
+        console.log("Host ID set!");
     }
 
     async pollStatus() {
