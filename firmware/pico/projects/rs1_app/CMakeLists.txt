@@ -16,7 +16,7 @@ set(FREERTOS_KERNEL_PATH ${CMAKE_CURRENT_LIST_DIR}/../../FreeRTOS-Kernel)
 include(cmake/FreeRTOS_Kernel_import.cmake)
  
 # Set the name and version of the project
-project(rs1_app VERSION 0.2.2)
+project(rs1_app VERSION 0.2.3)
 
 # Initalise the SDK
 pico_sdk_init()
