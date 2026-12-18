@@ -7,13 +7,11 @@
 //
 
 #include "sause/AIC3204Codec.h"
-#include "electrosleuth/platform/elog.h"
 #include "electrosleuth/platform/Status.h"
 
 #include <string>
 #include <sstream>
 
-#define LOGTAG "SCOD"
 
 using namespace std;
 

@@ -6,7 +6,7 @@
 
 #include "platform/Platform.h"
 #include "platform/CrashReporter.h"
-#include "platform/elog.h"
+#include "electrosleuth/LogTags.h"
 #include "platform/FactoryReset.h"
 #include "platform/Status.h"
 #include "platform/BackgroundTask.h"
@@ -47,7 +47,6 @@ namespace crash {
 
 using namespace std;
 
-#define LOGTAG "DIAG"
 
 class CrashReporterService
 {
@@ -87,18 +86,18 @@ public:
 
             esp_partition_t const* filePart = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, "files");
             if (!filePart) {
-                etloge("Failed to find files partition to erase!");
+                eloge(kDiagLogTag, "Failed to find files partition to erase!");
                 return;
             }
 
-            etlogi("Erasing files partition");
+            elogi(kDiagLogTag, "Erasing files partition");
             auto err = esp_partition_erase_range(filePart, 0, filePart->size);
             if (err != ESP_OK) {
-                etloge("Failed to erase files partition: {}", err);
+                eloge(kDiagLogTag, "Failed to erase files partition: {}", err);
                 return;
             }
 
-            etlogi("Re-mounting files partition to force format");
+            elogi(kDiagLogTag, "Re-mounting files partition to force format");
             mountFATFs();
         });
 
@@ -135,7 +134,7 @@ public:
         // getting here means we did crash
 
         // we need to make a copy of the logs from the previous boot before we clear the no-init memory for this boot
-        mPrevBootLog = log::readBuffer();
+        mPrevBootLog = elog::history::read();
 
         // increment the counts
         mState.panicResetCount++;
@@ -153,7 +152,7 @@ public:
 
     void runLateInit()
     {
-        etlogi("Reset reason: {} Next crash idx: {}, wrapped: {}, total crash reports: {}, panic resets: {}",
+        elogi(kDiagLogTag, "Reset reason: {} Next crash idx: {}, wrapped: {}, total crash reports: {}, panic resets: {}",
             (int)esp_reset_reason(), mNextCrashIndex, mCrashIndexWrapped, mState.totalCrashes, mState.panicResetCount);
     }
 
@@ -191,9 +190,9 @@ public:
         bool collectCrashData = mConfig.saveCrashReports && crashed();
 
         if (collectCrashData) {
-            etlogi("Crash occurred, generating crash report...");
+            elogi(kDiagLogTag, "Crash occurred, generating crash report...");
         } else {
-            etlogi("Generating diagnostic report...");
+            elogi(kDiagLogTag, "Generating diagnostic report...");
         }
 
         // get the buffer of logs from before the crash
@@ -201,7 +200,7 @@ public:
 
         // add other info bits to the json we'll save
         diagData["isCrash"] = crashed();
-        diagData["logs"] = collectCrashData ? mPrevBootLog : log::readBuffer();
+        diagData["logs"] = collectCrashData ? mPrevBootLog : elog::history::read();
         diagData["model"] = mConfig.deviceInfo.model;
         diagData["compat"] = mConfig.deviceInfo.firmwareCompat;
         diagData["version"] = mConfig.deviceInfo.firmwareVersion;
@@ -226,22 +225,22 @@ public:
         bool coreDumpImageCheckPassed = false;
         esp_err_t err;
         if (collectCrashData) {
-            etlogi("Checking coredump validity...");
+            elogi(kDiagLogTag, "Checking coredump validity...");
             auto startCDCheckT = esp_timer_get_time();
             err = esp_core_dump_image_check();
             auto endCDCheckT = esp_timer_get_time();
 
             // if the partition is blank (aka no problems, just no core dump right now), it'll return ESP_ERR_NOT_FOUND (our modification) - don't erase
             if (err != ESP_OK && err != ESP_ERR_NOT_FOUND) {
-                etlogw("coredump image invalid, (err=0x{:X}), erasing...", err);
+                elogw(kDiagLogTag, "coredump image invalid, (err=0x{:X}), erasing...", err);
                 err = esp_core_dump_image_erase();
                 if (err != ESP_OK) {
-                    etloge("Failed to erase core dump partition (err=0x{:X})", err);
+                    eloge(kDiagLogTag, "Failed to erase core dump partition (err=0x{:X})", err);
                 }
                 diagData["cdcorrupt"] = true;
             } else if (err == ESP_OK) {
                 coreDumpImageCheckPassed = true;
-                etlogi("Validated coredump validity in {:.2f} seconds", (float)(endCDCheckT - startCDCheckT) / (float)1e6 );
+                elogi(kDiagLogTag, "Validated coredump validity in {:.2f} seconds", (float)(endCDCheckT - startCDCheckT) / (float)1e6 );
                 diagData["cdcorrupt"] = false;
             }
         }
@@ -256,7 +255,7 @@ public:
         FILE* diagDataFile = fopen(diagDataPath.c_str(), "w");
         if (diagDataFile) {
 
-            etlogi("Writing diagnostics info JSON to file...");
+            elogi(kDiagLogTag, "Writing diagnostics info JSON to file...");
 
             auto startT = esp_timer_get_time();
 
@@ -264,17 +263,17 @@ public:
             auto diagDataStr = diagData.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
             int written = fprintf(diagDataFile, diagDataStr.c_str());
             if (written != diagDataStr.size()) {
-                etloge("Tried to write {} bytes of diag data to file but wrote {}", diagDataStr.size(), written);
+                eloge(kDiagLogTag, "Tried to write {} bytes of diag data to file but wrote {}", diagDataStr.size(), written);
             }
             fclose(diagDataFile);
 
             auto endT = esp_timer_get_time();
 
             auto deltaSecs = (float)(endT - startT) / (float)1e6;
-            etlogi("Wrote {} byte diag info to {} in {:.2f} seconds ({:.1f} kB/s)",
+            elogi(kDiagLogTag, "Wrote {} byte diag info to {} in {:.2f} seconds ({:.1f} kB/s)",
                 diagDataStr.size(), diagDataPath, deltaSecs, (float)diagDataStr.size() / (1000.f * deltaSecs));
         } else {
-            etloge("Failed to open diag info file at {}", diagDataPath);
+            eloge(kDiagLogTag, "Failed to open diag info file at {}", diagDataPath);
             return;
         }
 
@@ -294,7 +293,7 @@ public:
 
         // if this wasn't a crash but just a triggered diagnostic, we're done
         if (!collectCrashData) {
-            etlogi("Diagnostic report complete");
+            elogi(kDiagLogTag, "Diagnostic report complete");
             mState.lifetimeDiags++;
             mNVS->set<uint32_t>(kLifetimeNumDiagsKey, mState.lifetimeDiags);
             return;
@@ -302,7 +301,7 @@ public:
 
         // we *should* have a coredump, but if it was corrupted, return early
         if (!coreDumpImageCheckPassed) {
-            etlogw("Coredump image check failed previously, not saving core");
+            elogw(kDiagLogTag, "Coredump image check failed previously, not saving core");
             return;
         }
 
@@ -311,7 +310,7 @@ public:
         size_t cdLen;
         err = esp_core_dump_image_get(&cdFlashAddr, &cdLen);
         if (err != ESP_OK) {
-            etloge("Coredump image get addr failed: {}", err);
+            eloge(kDiagLogTag, "Coredump image get addr failed: {}", err);
             return;
         }
 
@@ -320,18 +319,18 @@ public:
         spi_flash_mmap_handle_t mmapHandle;
         err = spi_flash_mmap(cdFlashAddr, cdLen, SPI_FLASH_MMAP_DATA, &pCoreDump, &mmapHandle);
         if (err != ESP_OK) {
-            etloge("Failed to mmap core dump flash location: {}", err);
+            eloge(kDiagLogTag, "Failed to mmap core dump flash location: {}", err);
             return;
         }
         if (pCoreDump == nullptr) {
-            etloge("mmap'd core dump pointer is NULL!");
+            eloge(kDiagLogTag, "mmap'd core dump pointer is NULL!");
             return;
         }
 
         // open a core dump file we'll write the data to
         FILE* cdFile = fopen(coreDumpPath.c_str(), "wb");
         if (!cdFile) {
-            etloge("Failed to open core dump file for writing");
+            eloge(kDiagLogTag, "Failed to open core dump file for writing");
             return;
         }
 
@@ -339,19 +338,19 @@ public:
             auto startT = esp_timer_get_time();
 
             // write the mmap'd data to the file then close. This will take a few seconds
-            etlogi("Writing core...");
+            elogi(kDiagLogTag, "Writing core...");
 
             int written = fwrite(pCoreDump, 1, cdLen, cdFile);
 
             if (written != cdLen) {
-                etloge("Attempted to write core data of len {}, but fwrite returned {}", cdLen, written);
+                eloge(kDiagLogTag, "Attempted to write core data of len {}, but fwrite returned {}", cdLen, written);
             }
             fclose(cdFile);
 
             auto endT = esp_timer_get_time();
 
             auto deltaSecs = (float)(endT - startT) / (float)1e6;
-            etlogi("Wrote {} byte core dump to {} in {:.2f} seconds ({:.1f} kB/s)",
+            elogi(kDiagLogTag, "Wrote {} byte core dump to {} in {:.2f} seconds ({:.1f} kB/s)",
                 cdLen, coreDumpPath, deltaSecs, (float)cdLen / (1000.f * deltaSecs));
 
             // unmap the memory region
@@ -360,14 +359,14 @@ public:
             // erase the core dump from its raw flash partition so that esp_core_dump_image_check() will return that there's no core dump available
             err = esp_core_dump_image_erase();
             if (err != ESP_OK) {
-                etloge("Failed to erase core dump iamge");
+                eloge(kDiagLogTag, "Failed to erase core dump iamge");
             }
         }
     }
 
     optional<ble::Error> handleJSONRPC(string method, nlohmann::json const& params, nlohmann::json& result)
     {
-        etlogd("Diags JSON RPC received: {}", method);
+        elogd(kDiagLogTag, "Diags JSON RPC received: {}", method);
         if (method == "summary") {
 
             result["crashTot"] = mState.totalCrashes;
@@ -443,7 +442,7 @@ public:
             uint32_t fileSize = coreDumpFile->tellg();
             coreDumpFile->seekg(0, ios::beg);
 
-            etlogd("Client requesting core dump for crash {}. Size = {} bytes", crashIndex, fileSize);
+            elogd(kDiagLogTag, "Client requesting core dump for crash {}. Size = {} bytes", crashIndex, fileSize);
 
             result["size"] = fileSize;
 
@@ -481,7 +480,7 @@ public:
             memcpy(aesCtx.key, mConfig.signatureGenAESKey, 16);
             int aesErr = esp_aes_crypt_cbc(&aesCtx, ESP_AES_ENCRYPT, kSigChallengeNumBytes, aesIVMutable.data(), randomBytes.data(), encrypted.data());
             if (aesErr) {
-                eloge(LOGTAG, "AES encrypt error: {}", aesErr);
+                eloge(kDiagLogTag, "AES encrypt error: {}", aesErr);
                 return make_pair(-1, "AES encrypt error");
             }
             // logDataBuffer("Encrypted challenge", encrypted);
@@ -518,14 +517,14 @@ public:
             }
             string signatureHexStr = signatureSS.str();
 
-            // etlogd("Challenge: {}\nSignature: {}", challengeHexStr, signatureHexStr);
+            // elogd(kDiagLogTag, "Challenge: {}\nSignature: {}", challengeHexStr, signatureHexStr);
 
             // and fill those into our result json
             result["challenge"] = challengeHexStr;
             result["signature"] = signatureHexStr;
             return std::nullopt;
         } else if (method == "getLog") {
-            result["log"] = log::readBuffer();
+            result["log"] = elog::history::read();
             return std::nullopt;
         } else if (method == "getStatus") {
             result["status"] = status::getJSONRepresentation();
@@ -542,7 +541,7 @@ public:
         for (const auto& byte : buffer) {
             ss << std::setw(2) << std::setfill('0') << static_cast<int>(byte);
         }
-        etlogd("{} data: {}", name, ss.str());
+        elogd(kDiagLogTag, "{} data: {}", name, ss.str());
     }
 
     void registerBLEHooks()

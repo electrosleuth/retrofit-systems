@@ -7,7 +7,6 @@
 //
 
 #include "electrosleuth/platform/GPIO.h"
-#include "electrosleuth/platform/elog.h"
 #include "esp_timer.h"
 
 namespace es {
@@ -15,7 +14,6 @@ namespace gpio {
 
 using namespace std;
 
-#define LOGTAG "GPIO"
 
 // ======================== INPUT BASE CLASS ========================== //
 class Input {

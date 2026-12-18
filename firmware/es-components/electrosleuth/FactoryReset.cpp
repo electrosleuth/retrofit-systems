@@ -8,11 +8,10 @@
 
 #include "platform/FactoryReset.h"
 #include "bluetooth/BLEServer.h"
-#include "platform/elog.h"
+#include "electrosleuth/LogTags.h"
 
 #include <vector>
 
-#define LOGTAG      "FACRST"
 
 namespace es {
 namespace factoryReset {
@@ -47,9 +46,9 @@ public:
     {
         ble::addJSONRPCHandler("factoryReset", [this](string method, nlohmann::json const& params, nlohmann::json& result) -> optional<ble::Error> {
             if (method == "trigger") {
-                etlogi("Factory reset triggered, initiating...");
+                elogi(kFactoryResetLogTag, "Factory reset triggered, initiating...");
                 triggerReset();
-                etlogi("Factory reset complete, restart to take effect");
+                elogi(kFactoryResetLogTag, "Factory reset complete, restart to take effect");
                 return nullopt;
             }
 

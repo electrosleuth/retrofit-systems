@@ -13,7 +13,7 @@
 
 #include "esp_log.h"
 
-#include "platform/elog.h"
+#include "electrosleuth/LogTags.h"
 #include "aes/esp_aes.h"
 
 #include <string>
@@ -22,7 +22,6 @@ using namespace std;
 
 namespace es {
 
-#define LOGTAG "UART"
 
 static constexpr auto kConsoleUart = static_cast<uart_port_t>(CONFIG_ESP_CONSOLE_UART_NUM);
 
@@ -63,21 +62,21 @@ SerialConntrolServer::SerialConntrolServer()
 
 void SerialConntrolServer::runRxTask()
 {
-    elogd(LOGTAG, "Serial Control Server starting Rx loop...");
+    elogd(kSerialControlLogTag, "Serial Control Server starting Rx loop...");
     while (1) {
         const int bytesRead = uart_read_bytes(kConsoleUart, mRxBuffer.data(), mRxBuffer.size() - 1, 50 / portTICK_PERIOD_MS);
         if (bytesRead > 0) {
             mRxBuffer[bytesRead] = 0;
             if (mRxBuffer[0] != '{') {
-                elogd(LOGTAG, "Ignoring non-JSON-looking Rx message, console input?");
+                elogd(kSerialControlLogTag, "Ignoring non-JSON-looking Rx message, console input?");
             }
             else if (nlohmann::json::accept(mRxBuffer)) {
                 auto json = nlohmann::json::parse(mRxBuffer);
 
                 if (!json.contains("id") || !json["id"].is_number()) {
-                    eloge(LOGTAG, "JSON object does not contain an id field: {}", (char*)mRxBuffer.data());
+                    eloge(kSerialControlLogTag, "JSON object does not contain an id field: {}", (char*)mRxBuffer.data());
                 } else if (!json.contains("method") || !json["method"].is_string()) {
-                    eloge(LOGTAG, "JSON object does not contain a method: {}", (char*)mRxBuffer.data());
+                    eloge(kSerialControlLogTag, "JSON object does not contain a method: {}", (char*)mRxBuffer.data());
                 } else {
                     auto replyStr = handleRxMessage(json).dump();
                     uart_write_bytes(kConsoleUart, (void*)replyStr.c_str(), replyStr.size());
@@ -96,7 +95,7 @@ void SerialConntrolServer::runRxTask()
                     }
                 }
             } else {
-                eloge(LOGTAG, "Invalid JSON: {}", (char*)mRxBuffer.data());
+                eloge(kSerialControlLogTag, "Invalid JSON: {}", (char*)mRxBuffer.data());
             }
         }
     }
@@ -110,7 +109,7 @@ nlohmann::json SerialConntrolServer::handleRxMessage(nlohmann::json const& msg)
     int32_t errorCode = -1;
     nlohmann::json result;
 
-    // elogd(LOGTAG, "Received msg {} calling method {}", id, method);
+    // elogd(kSerialControlLogTag, "Received msg {} calling method {}", id, method);
 
     if (method == "GetInfo") {
         esp_app_desc_t const* desc = esp_app_get_description();
@@ -211,7 +210,7 @@ nlohmann::json SerialConntrolServer::handleRxMessage(nlohmann::json const& msg)
         } else if (mOTAWriteOffset != mOTAImageSize) {
             errorMsg = emio::format("Expected to receive {} bytes but only received {}", mOTAImageSize, mOTAWriteOffset);
         } else {
-            elogd(LOGTAG, "Finished OTA write process!");
+            elogd(kSerialControlLogTag, "Finished OTA write process!");
             auto espErr = esp_ota_set_boot_partition(mOTAWritingPart);
             if (espErr != ESP_OK) {
                 errorCode = espErr;

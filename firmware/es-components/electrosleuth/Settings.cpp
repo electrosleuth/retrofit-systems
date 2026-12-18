@@ -5,7 +5,7 @@
 //
 
 #include "platform/Settings.h"
-#include "platform/elog.h"
+#include "electrosleuth/LogTags.h"
 #include "utility/PersistentStore.h"
 #include "bluetooth/BLEServer.h"
 #include "platform/FactoryReset.h"
@@ -18,7 +18,6 @@ using namespace std;
 namespace es {
 namespace settings {
 
-#define LOGTAG "settings"
 
 static bool isSetting(Entry const& e)
 {
@@ -71,17 +70,17 @@ public:
                 auto typedValue = get<decltype(v.minVal)>(value);
                 auto err = mNVSStorage.set<decltype(v.minVal)>(v.nvsKey, typedValue);
                 if (err != ESP_OK) {
-                    eloge(LOGTAG, "Failed to persist setting {}: {}", key, esp_err_to_name(err));
+                    eloge(kSettingsLogTag, "Failed to persist setting {}: {}", key, esp_err_to_name(err));
                     return;
                 }
-                elogi(LOGTAG, "Applied setting {} = {}", key, typedValue);
+                elogi(kSettingsLogTag, "Applied setting {} = {}", key, typedValue);
 
                 for (auto const& handler : mChangeHandlers) {
                     handler(key.c_str(), value);
                 }
             }, *setting);
         } else {
-            elogw(LOGTAG, "Unknown settings key: {}", key);
+            elogw(kSettingsLogTag, "Unknown settings key: {}", key);
         }
     }
 
