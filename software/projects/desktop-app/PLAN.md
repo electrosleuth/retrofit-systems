@@ -199,6 +199,8 @@ Open, low priority:
       matte black, orange-amber LCD readouts with visible unlit segments, dot-matrix lettering),
       and **Minty Green** (early-90s Ford/Alpine/Toyota: green VFD readouts, chunky rounded
       rubber keys, mint accents, yellow warnings).
+- [x] CI: `.github/workflows/desktop-app.yml` runs lint, typecheck, tests, renderer build, and an
+      unpacked Linux package on Node 24 (no hardware); badge in the root README.
 - [ ] Future: pick a default theme from the connected host (manual selection only for now).
 
 ### Notes for review
