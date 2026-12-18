@@ -1,14 +1,21 @@
 {
-    "appId": "com.electrosleuth.dashboard",
-    "productName": "Electrosleuth Dashboard",
-    "directories": {
-      "output": "dist"
-    },
-    "mac": {
-      "target": "dmg"
-    },
-    "win": {
-      "target": "nsis"
-    }
+  "appId": "com.electrosleuth.dashboard",
+  "productName": "Electrosleuth Dashboard",
+  "directories": {
+    "output": "dist"
+  },
+  "files": [
+    "src/**/*",
+    "package.json"
+  ],
+  "mac": {
+    "target": "dmg"
+  },
+  "win": {
+    "target": "nsis"
+  },
+  "linux": {
+    "target": "AppImage",
+    "category": "Utility"
   }
-  
+}

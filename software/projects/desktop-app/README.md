@@ -26,9 +26,26 @@ for configuring and maintaining an installation.
 - Plain HTML, CSS, and JavaScript for the renderer
 - `archiver` for diagnostic ZIP creation
 
-`main.js` owns Electron lifecycle, BLE communication, firmware updates, diagnostics, and dialogs.
-`ui-controller.js` manages the renderer UI. `ui-main.html` provides the page structure, and
-`vu-meter.js` implements the stereo VU meter control.
+## Layout
+
+```
+src/main/main.js              Electron lifecycle and window
+src/main/ipc.js               ipcMain.handle API used by the renderer
+src/main/protocol.js          UUIDs, JSON-RPC methods, binary domains (mirror firmware)
+src/main/ble/transport.js     noble scan/connect, serialized GATT operations
+src/main/ble/rpc-client.js    JSON-RPC calls; returns result or throws RpcError
+src/main/ble/*.js             binary frame encoding, core-dump reassembly
+src/main/rsbin.js             .rsbin parsing and validation
+src/main/device-session.js    startup exchange, reconnect, one-operation-at-a-time lock
+src/main/state-store.js       app state; changes are pushed to the renderer
+src/main/services/            firmware update, diagnostics, settings/host/reset, status polling
+src/preload.js                contextBridge API exposed to the renderer as window.rs1
+src/renderer/                 HTML, ui-controller.js, VU meter, styles, assets
+test/                         node:test unit tests, including a fake RS-1 for session flows
+```
+
+The renderer runs sandboxed with context isolation and no Node access. It talks to the main
+process only through `window.rs1` (see `src/preload.js`); the main process owns all device state.
 
 ## Requirements
 
@@ -63,16 +80,29 @@ bluetoothctl show
 If development tooling has changed, delete no lockfile or package metadata by hand; run `npm ci`
 after updating or pulling dependencies.
 
-## Packaging
-
-Packaging configuration is in `electron-builder.json`. To create a distributable with the
-installed toolchain:
+## Development checks
 
 ```bash
-npx electron-builder
+npm test           # unit tests (no hardware required)
+npm run lint       # ESLint
+npm run typecheck  # TypeScript checking of JSDoc-annotated main-process code
+```
+
+## Packaging
+
+Packaging configuration is in `electron-builder.json`:
+
+```bash
+npm run dist:mac    # or dist:win, dist:linux
 ```
 
 Generated packages are written to `dist/`.
+
+`@stoprocent/noble` has no Linux prebuild and compiles at install time against Node headers,
+which works in Electron because it is an N-API module. Do not rebuild it against Electron
+headers (`electron-builder install-app-deps` / `@electron/rebuild`); that build crashes
+Electron's V8 sandbox on startup. `package.json` overrides `node-gyp` because the version
+`dbus-next` pulls in cannot run on current Node releases.
 
 ## Style guide
 
@@ -104,7 +134,7 @@ same change.
 - **Firmware update fails:** confirm the `.rsbin` package matches the connected product and that
   power/BLE remain uninterrupted.
 
-Set `SHOW_DEV_TOOLS` in `main.js` to `true` when debugging renderer behavior.
+Run `RS_DEV_TOOLS=1 npm start` to open DevTools when debugging renderer behavior.
 
 ## Scope
 

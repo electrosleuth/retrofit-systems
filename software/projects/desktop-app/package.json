@@ -2,22 +2,34 @@
   "name": "electrosleuth-dashboard",
   "version": "0.2.0-rc1",
   "description": "Manage your Electrosleuth RS-1 device",
-  "main": "main.js",
+  "main": "src/main/main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node --test \"test/**/*.test.js\"",
+    "lint": "eslint .",
+    "typecheck": "tsc -p jsconfig.json",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac --arm64",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
   },
   "author": "Jay Coggin",
   "license": "ISC",
   "dependencies": {
     "@stoprocent/noble": "^2.8.0",
     "archiver": "^7.0.1",
-    "date-and-time": "^3.6.0",
-    "dbus-next": "^0.10.2",
-    "electron-prompt": "^1.7.0"
+    "dbus-next": "^0.10.2"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
     "electron": "^36.1.0",
     "electron-builder": "^26.0.12",
-    "electron-packager": "^17.1.2"
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "node-gyp": "^11.5.0"
   }
 }

@@ -415,6 +415,10 @@ public:
         } else {
             reply["result"] = domainResult;
         }
+        // Echo the request ID so the client can discard late replies to timed-out requests.
+        if (json.contains("id")) {
+            reply["id"] = json["id"];
+        }
         ble::send(reply);
     }
 
