@@ -49,7 +49,7 @@
             {#if uptime_parts.days}
                 <Vfd text={uptime_parts.days} size={13} /><span class="unit label">d</span>
             {/if}
-            <Vfd text={uptime_parts.clock} width={6} size={17} />
+            <Vfd text={uptime_parts.clock} width={6} placeholder="88:88:88" size={17} />
         </span>
     </div>
     {#if other.length}
