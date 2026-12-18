@@ -111,3 +111,16 @@ Set `SHOW_DEV_TOOLS` in `main.js` to `true` when debugging renderer behavior.
 This app is an RS-1 device-management client, not a general-purpose Bluetooth scanner. The service
 and characteristic UUIDs, command names, binary transfer formats, and `.rsbin` package format are
 part of the RS-1 protocol and must remain synchronized with firmware.
+
+## Corresponding firmware
+
+From this directory, the other sides of the system are:
+
+- ESP32/Bluetooth module firmware: `../../../firmware/esp/projects/rsbt_app`
+- Shared Electrosleuth ESP32 components, including BLE transport and OTA:
+  `../../../firmware/es-components/electrosleuth`
+- RCU/RP2040 firmware: `../../../firmware/pico/projects/rs1_app`
+- Firmware package and release helpers: `../../../firmware/scripts`
+
+When changing a JSON-RPC method, BLE characteristic behavior, binary protocol, host metadata,
+or `.rsbin` field, inspect and update the corresponding firmware side in the same change.
