@@ -52,7 +52,7 @@
         {/each}
     </svg>
     <div class="readout">
-        <Vfd text={celsius === null ? '' : celsius.toFixed(1)} width={3} size={15} tone={tone} />
+        <Vfd text={celsius === null ? '' : celsius.toFixed(1)} width={3} placeholder="88.8" size={15} tone={tone} />
     </div>
     <div class="caption label">{label} <span class="unit">°C</span></div>
 </div>

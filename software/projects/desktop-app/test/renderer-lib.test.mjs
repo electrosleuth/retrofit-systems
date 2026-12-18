@@ -67,3 +67,10 @@ test('segment readouts pad with blanks and ghost digits', async () => {
     assert.deepEqual(segment_text('00:59:42', 6), { lit: '00:59:42', ghost: '88:88:88' });
     assert.deepEqual(segment_text('', 2), { lit: '!!', ghost: '88' });
 });
+
+test('segment placeholder is drawn fully unlit', async () => {
+    const { segment_text } = await import('../src/renderer/lib/segment.ts');
+    assert.deepEqual(segment_text('', 6, '88:88:88'), { lit: '!! !! !!', ghost: '88:88:88' });
+    assert.deepEqual(segment_text('', 3, '88.8'), { lit: '!! !', ghost: '88.8' });
+    assert.deepEqual(segment_text('01:02:03', 6, '88:88:88'), { lit: '01:02:03', ghost: '88:88:88' });
+});

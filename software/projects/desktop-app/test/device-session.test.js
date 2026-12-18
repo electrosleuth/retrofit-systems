@@ -314,9 +314,13 @@ test('status is polled while a window is attached and paused during heavy operat
 });
 
 test('a status poll cut short by a disconnect is not logged as an error', async () => {
-    const { transport, session } = await connected_session({ 'status.getAll': () => NO_REPLY });
+    // Answer the startup exchange's status.getAll, then leave the first poll hanging.
+    let calls = 0;
+    const { transport, session } = await connected_session({
+        'status.getAll': () => (++calls === 1 ? { status: {} } : NO_REPLY),
+    });
     session.set_window_attached(true);
-    await wait_for(() => transport.methods().filter(m => m === 'status.getAll').length >= 2);
+    await wait_for(() => calls >= 2);
 
     const errors = [];
     const original = console.error;

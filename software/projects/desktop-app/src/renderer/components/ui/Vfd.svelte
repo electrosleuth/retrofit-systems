@@ -2,15 +2,17 @@
     import { segment_text } from '../../lib/segment';
 
     // Glowing 7-segment numeric readout with faint unlit segments behind it.
-    let { text, width = 0, size = 16, tone = 'display' }: {
+    let { text, width = 0, placeholder = '', size = 16, tone = 'display' }: {
         text: string;
         /** Minimum digit cells; unlit cells show as ghost segments. */
         width?: number;
+        /** Unlit pattern shown when `text` is empty, e.g. '88:88:88'. */
+        placeholder?: string;
         size?: number;
         tone?: 'display' | 'warn' | 'green' | 'red';
     } = $props();
 
-    const parts = $derived(segment_text(text, width));
+    const parts = $derived(segment_text(text, width, placeholder));
 </script>
 
 <!-- Decimal points get their own span so they can be spaced and enlarged; both layers get the
