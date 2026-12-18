@@ -197,7 +197,7 @@ Open, low priority:
       `userData/preferences.json` (atomic writes, validated, loaded before first paint).
       Themes: **Aqua VFD** (default; the original look), **Amber Glow** (late-80s/90s BMW:
       matte black, orange-amber LCD readouts with visible unlit segments, dot-matrix lettering),
-      and **Chunky Green** (early-90s Ford/Alpine/Toyota: green VFD readouts, chunky rounded
+      and **Minty Green** (early-90s Ford/Alpine/Toyota: green VFD readouts, chunky rounded
       rubber keys, mint accents, yellow warnings).
 - [ ] Future: pick a default theme from the connected host (manual selection only for now).
 
