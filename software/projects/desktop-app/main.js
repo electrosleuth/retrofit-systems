@@ -325,7 +325,7 @@ class BLECentral
             deviceInfo: null,
             supportedHosts: null,
             otaState: "idle",
-            coproOtaState: "idle",
+            rcuOtaState: "idle",
             hostChangeState: "idle",
             otaPctComplete: 0.0,
             diagState: "idle",
@@ -607,16 +607,16 @@ class BLECentral
                 // otherwise, this is a newer format that supports multiple named binaries, each with an
                 // offset, length, and crc. Offsets are relative to the start of the binary section, not the file
 
-                // if the bins section contains a "copro" field, this is copro firmware for the rp2040
-                if ("copro" in jsonHdr["bins"]) {
-                    const coproBin = jsonHdr["bins"]["copro"];
-                    const coproBinOffset = coproBin["offset"];
-                    const coproBinLength = coproBin["len"];
-                    const coproBinData = fileByteArray.subarray(strLen + 1 + coproBinOffset, strLen + 1 + coproBinOffset + coproBinLength);
-                    const coproBinCRC = coproBin["crc"];
+                // If the bins section contains an "rcu" field, this is firmware for the RP2040 RCU.
+                if ("rcu" in jsonHdr["bins"]) {
+                    const rcuBin = jsonHdr["bins"]["rcu"];
+                    const rcuBinOffset = rcuBin["offset"];
+                    const rcuBinLength = rcuBin["len"];
+                    const rcuBinData = fileByteArray.subarray(strLen + 1 + rcuBinOffset, strLen + 1 + rcuBinOffset + rcuBinLength);
+                    const rcuBinCRC = rcuBin["crc"];
 
-                    await this.doCoproOTA(coproBinData, coproBinCRC);
-                    console.log("Coprocessor firmware update complete");
+                    await this.doRcuOTA(rcuBinData, rcuBinCRC);
+                    console.log("RCU firmware update complete");
                 }
                 if ("esp" in jsonHdr["bins"]) {
 
@@ -714,14 +714,14 @@ class BLECentral
         // device will reboot soon, where we'll get a disconnection callback and trigger scanning again to connect and finalize update
     }
 
-    async doCoproOTA(binArrayBuffer, binCRC) {
+    async doRcuOTA(binArrayBuffer, binCRC) {
 
-        this.state.coproOtaState = "preparing";
+        this.state.rcuOtaState = "preparing";
         this.updateUI();
 
         const binLen = binArrayBuffer.byteLength;
         const startReq = {
-            method: "ota.startcpfwdl",
+            method: "ota.startrcufwdl",
             params: {
                 size: binLen,
                 crc: binCRC
@@ -735,9 +735,9 @@ class BLECentral
         }
 
         const maxChunkSize = rsp["result"]["chunkSize"];
-        console.log("Starting coprocessor OTA for binary of size " + binLen + " with chunk size " + maxChunkSize + " bytes");
+        console.log("Starting RCU OTA for binary of size " + binLen + " with chunk size " + maxChunkSize + " bytes");
 
-        this.state.coproOtaState = "download";
+        this.state.rcuOtaState = "download";
         this.updateUI();
 
         let offset = 0;
@@ -748,7 +748,7 @@ class BLECentral
 
             const binMsg = new Uint8Array(chunkSize + 4);
             let offset16Byte = offset / 16;
-            binMsg[0] = 2;  // domain id set to 2 for coprocessor firmware update
+            binMsg[0] = 2;  // Domain ID 2 is the RCU firmware update.
             binMsg[1] = offset16Byte & 0xFF;
             binMsg[2] = (offset16Byte >> 8) & 0xFF;
             binMsg[3] = (offset16Byte >> 16) & 0xFF;
@@ -763,7 +763,7 @@ class BLECentral
         }
 
         const finishReq = {
-            method: "ota.startcpfwinstall"
+            method: "ota.startrcufwinstall"
         };
         const finishResult = await this.sendJSONAndWaitForReply(finishReq);
         if ("error" in finishResult) {
@@ -773,21 +773,21 @@ class BLECentral
         }
 
         // Wait for the installation to complete
-        await this.awaitInstallCompletion(binLen);
+        await this.awaitRcuInstallCompletion(binLen);
     }
 
-    async awaitInstallCompletion(binLen) {
-        this.state.coproOtaState = "installStart";
+    async awaitRcuInstallCompletion(binLen) {
+        this.state.rcuOtaState = "installStart";
         this.state.otaPctComplete = 0;
         this.updateUI();
 
         const installStatusReq = {
-            method: "ota.cpinstprog"
+            method: "ota.rcuinstprog"
         };
 
         while (true) {
             await new Promise(resolve => setTimeout(resolve, 250));
-            console.log("Requesting copro install status...");
+            console.log("Requesting RCU install status...");
 
             const installStatus = await this.sendJSONAndWaitForReply(installStatusReq);
             if ("error" in installStatus) {
@@ -801,14 +801,14 @@ class BLECentral
             const phase = installStatus["result"]["phase"];
 
             if (phase === "startingBootloader") {
-                this.state.coproOtaState = "bootloader";
+                this.state.rcuOtaState = "bootloader";
             } else if (phase === "writing") {
-                this.state.coproOtaState = "installWriting";
+                this.state.rcuOtaState = "installWriting";
             } else if (phase === "finalizing") {
-                this.state.coproOtaState = "finalizing";
+                this.state.rcuOtaState = "finalizing";
             } else if (phase === "done") {
-                console.log("Copro OTA reported done");
-                this.state.coproOtaState = "done";
+                console.log("RCU OTA reported done");
+                this.state.rcuOtaState = "done";
                 this.updateUI();
                 return;
             }

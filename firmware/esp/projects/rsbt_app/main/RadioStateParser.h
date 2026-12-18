@@ -104,7 +104,7 @@ public:
     // static properties of the radio
     virtual RadioProperties getProperties() { return RadioProperties(); }
 
-    // parse the radio state blob delivered from the coprocessor into our standardized RadioState struct
+    // Parse the radio state blob delivered by the RCU into our standardized RadioState struct.
     virtual RadioState parseStateVector(uint8_t* data, uint16_t len) = 0;
 
     virtual void print() {}

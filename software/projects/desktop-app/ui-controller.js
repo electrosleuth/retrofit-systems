@@ -288,7 +288,7 @@ function initPage() {
         selectTab("tabContentUtilities");
     });
 
-    // coprocessor OTA buttons
+    // Host selection buttons
     document.getElementById("changeHostButton").addEventListener('click', () => {
         selectUtilityUITab("utilHostChangeContainer");
     });
@@ -318,7 +318,7 @@ function initPage() {
         ipc.send("customer-info-finished", customerData);
     });
 
-    // clear the copro update dropdown at start
+    // Clear the host dropdown at start.
     hostSelect = document.getElementById("hostSelect");
     hostSelect.innerHTML = "";
 
@@ -408,7 +408,7 @@ function updateView(state)
     document.getElementById("productField").innerHTML = "-";
     document.getElementById("serialField").innerHTML = "-";
     document.getElementById("versionField").innerHTML = "-";
-    document.getElementById("coproFWVersionField").innerHTML = "-";
+    document.getElementById("rcuFWVersionField").innerHTML = "-";
 
     document.getElementById("loadFirmwareButton").disabled = true;
     document.getElementById("changeHostButton").disabled = true;
@@ -419,12 +419,12 @@ function updateView(state)
         document.getElementById("productField").innerHTML = state.deviceInfo["model"];
         document.getElementById("versionField").innerHTML = state.deviceInfo["fwversion"];
         document.getElementById("serialField").innerHTML = state.deviceInfo["serial"];
-        if (state.deviceInfo["cpFwVer"]) {
-            document.getElementById("coproFWVersionField").innerHTML = state.deviceInfo["cpFwVer"];
+        if (state.deviceInfo["rcuFwVer"]) {
+            document.getElementById("rcuFWVersionField").innerHTML = state.deviceInfo["rcuFwVer"];
             document.getElementById("changeHostRow").hidden = false;
             
         } else {
-            document.getElementById("coproFWVersionField").innerHTML = "N/A";
+            document.getElementById("rcuFWVersionField").innerHTML = "N/A";
             document.getElementById("changeHostRow").hidden = true;
         }
         // Fill in the host field if it exists in the deviceInfo object.
@@ -441,7 +441,7 @@ function updateView(state)
         document.getElementById("productField").innerHTML = "-";
         document.getElementById("hostField").innerHTML = "-";
         document.getElementById("versionField").innerHTML = "-";
-        document.getElementById("coproFWVersionField").innerHTML = "-";
+        document.getElementById("rcuFWVersionField").innerHTML = "-";
         document.getElementById("serialField").innerHTML = "-";
         document.getElementById("loadFirmwareButton").disabled = true;
         document.getElementById("changeHostButton").disabled = true;
@@ -468,24 +468,24 @@ function updateView(state)
         }
     }
 
-    // coprocessor OTA
-    if (state.coproOtaState != "idle" && state.coproOtaState != "done") {
-        if (state.coproOtaState == "download") {
+    // RCU OTA
+    if (state.rcuOtaState != "idle" && state.rcuOtaState != "done") {
+        if (state.rcuOtaState == "download") {
             document.getElementById("mainOtaProgressBar").value = state.otaPctComplete;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Sending main firmware: " + state.otaPctComplete.toFixed(1) + " %";
-        } else if (state.coproOtaState == "installStart" || state.coproOtaState == "bootloader") {
+            document.getElementById("mainOtaStatusLabel").innerHTML = "Sending RCU firmware: " + state.otaPctComplete.toFixed(1) + " %";
+        } else if (state.rcuOtaState == "installStart" || state.rcuOtaState == "bootloader") {
             document.getElementById("mainOtaProgressBar").value = 0;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Starting main firmware install...";
-        } else if (state.coproOtaState == "installWriting") {
+            document.getElementById("mainOtaStatusLabel").innerHTML = "Starting RCU firmware install...";
+        } else if (state.rcuOtaState == "installWriting") {
             document.getElementById("mainOtaProgressBar").value = state.otaPctComplete;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Writing main firmware: " + state.otaPctComplete.toFixed(1) + " %";
-        } else if (state.coproOtaState == "finalizing") {
+            document.getElementById("mainOtaStatusLabel").innerHTML = "Writing RCU firmware: " + state.otaPctComplete.toFixed(1) + " %";
+        } else if (state.rcuOtaState == "finalizing") {
             document.getElementById("mainOtaProgressBar").value = 100;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Verifying main firmware...";
+            document.getElementById("mainOtaStatusLabel").innerHTML = "Verifying RCU firmware...";
         }
     }
 
-    const some_ota_active = state.otaState != "idle" || state.coproOtaState != "idle" || state.coproOtaState == "done";
+    const some_ota_active = state.otaState != "idle" || state.rcuOtaState != "idle" || state.rcuOtaState == "done";
     document.getElementById("mainOtaProgressBar").hidden = !some_ota_active;
     document.getElementById("mainOtaBackButton").disabled = some_ota_active;
     document.getElementById("selectMainFwFileButton").disabled = some_ota_active;
@@ -514,7 +514,7 @@ function updateView(state)
         hostDropdown.innerHTML = "";
     }
 
-    document.getElementById("hostChangeBackButton").disabled = state.coproOtaState != "idle";
+    document.getElementById("hostChangeBackButton").disabled = state.rcuOtaState != "idle";
     if (state.hostChangeState == "idle") {
         document.getElementById("hostChangeStatusLabel").hidden = true;
         document.getElementById("commitHostChangeButton").disabled = false;

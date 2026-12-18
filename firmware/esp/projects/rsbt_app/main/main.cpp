@@ -11,7 +11,7 @@
 
 #include "SettingsTables.h"
 #include "MediaApp.h"
-#include "Coprocessor.h"
+#include "RcuSerialUpdater.h"
 #include "RadioStateParser.h"
 #include "UISoundSource.h"
 
@@ -392,7 +392,7 @@ public:
                 auto hostNamePair = _ctx.nvs->get<std::string>(NVS_KEY_HOST_NAME);
                 result["hostName"] = hostNamePair.first == ESP_OK ? hostNamePair.second : "UNSET";
                 result["fwversion"] = deviceInfo.firmwareVersion;
-                result["cpFwVer"] = _ctx.host_fw_version;
+                result["rcuFwVer"] = _ctx.rcu_fw_version;
                 result["serial"] = deviceInfo.serialNumber;
                 result["crashTot"] = crashInfo.totalCrashes;
                 result["crashNew"] = crashInfo.newCrashes;
@@ -456,54 +456,54 @@ public:
         ble::ota::registerPreStartHook([this]() {
             enterUtilityMode();
         });
-        ble::ota::registerCoprocessorInstallStatusHandler([this]() -> ble::ota::CoproInstallStatus {
+        ble::ota::registerRcuFWInstallStatusHandler([this]() -> ble::ota::RcuInstallStatus {
 
-            ble::ota::CoproInstallStatus status;
-            pup::Status updaterStatus = _ctx.pico_updater.getStatus();
-            if (_ctx.pico_updater.is_initialized() || updaterStatus.state == pup::State::done) {
+            ble::ota::RcuInstallStatus status;
+            rcu_fw::Status updaterStatus = _ctx.rcu_updater.getStatus();
+            if (_ctx.rcu_updater.is_initialized() || updaterStatus.state == rcu_fw::State::done) {
                 switch (updaterStatus.state) {
-                    case pup::State::rebootingPico:
-                    case pup::State::syncing:
-                        status.phase = ble::ota::CoproInstallPhase::startingBootloader;
+                    case rcu_fw::State::rebootingRcu:
+                    case rcu_fw::State::syncing:
+                        status.phase = ble::ota::RcuInstallPhase::startingBootloader;
                         break;
-                    case pup::State::writing:
-                        status.phase = ble::ota::CoproInstallPhase::writing;
+                    case rcu_fw::State::writing:
+                        status.phase = ble::ota::RcuInstallPhase::writing;
                         status.bytesWritten = updaterStatus.bytesWritten;
                         break;
-                    case pup::State::sealing:
-                    case pup::State::startingApp:
-                        status.phase = ble::ota::CoproInstallPhase::finalizing;
+                    case rcu_fw::State::sealing:
+                    case rcu_fw::State::startingApp:
+                        status.phase = ble::ota::RcuInstallPhase::finalizing;
                         break;
-                    case pup::State::done:
-                        status.phase = ble::ota::CoproInstallPhase::done;
+                    case rcu_fw::State::done:
+                        status.phase = ble::ota::RcuInstallPhase::done;
                         break;
-                    case pup::State::error:
-                        status.phase = ble::ota::CoproInstallPhase::error;
+                    case rcu_fw::State::error:
+                        status.phase = ble::ota::RcuInstallPhase::error;
                         status.error = magic_enum::enum_name(updaterStatus.error);
                         break;
                 }
             } else {
-                status.phase = ble::ota::CoproInstallPhase::idle;
+                status.phase = ble::ota::RcuInstallPhase::idle;
             }
             return status;
         });
-        ble::ota::registerCoprocessorFWRxHandler([this](uint8_t const* data, uint32_t len) {
+        ble::ota::registerRcuFWRxHandler([this](uint8_t const* data, uint32_t len) {
 
             // close the UART used for normal RBCI communication
             _ctx.rbci.close_uart();
 
             // init the updater object which reopens the UART
-            _ctx.pico_updater.init();
+            _ctx.rcu_updater.init();
 
             // prepare the updater with the firmware data
-            _ctx.pico_updater.prepareForUpdate(data, len);
+            _ctx.rcu_updater.prepareForUpdate(data, len);
 
             background_task_run([this]() {
                 _ctx.begin_rcu_checkin_wait();
 
                 // do the RCU firmware update
-                pup::Error err = _ctx.pico_updater.doUpdate();
-                if (err != pup::Error::none) {
+                rcu_fw::Error err = _ctx.rcu_updater.doUpdate();
+                if (err != rcu_fw::Error::none) {
                     _ctx.cancel_rcu_checkin_wait();
                     etloge("Failed to update RCU firmware. Error = {} (Code={})", magic_enum::enum_name(err), (int)err);
                     return;
@@ -511,18 +511,18 @@ public:
                     etlogi("RCU firmware update successful.");
                 }
 
-                _ctx.pico_updater.close_uart();
+                _ctx.rcu_updater.close_uart();
 
                 _ctx.rbci.init();
 
                 static constexpr uint32_t RCU_CHECKIN_TIMEOUT_MS = 1000;
                 if (!_ctx.wait_for_rcu_checkin(RCU_CHECKIN_TIMEOUT_MS)) {
-                    _ctx.pico_updater.fail_boot_confirmation();
+                    _ctx.rcu_updater.fail_boot_confirmation();
                     etloge("Timed out waiting for RCU check-in after firmware update.");
                     return;
                 }
 
-                _ctx.pico_updater.confirm_booted();
+                _ctx.rcu_updater.confirm_booted();
                 etlogi("RCU firmware update complete and check-in received.");
             });
         });
@@ -679,12 +679,12 @@ private:
     std::unique_ptr<RSBTMediaApp> mMediaApp;
     unique_ptr<RadioStateParser> mRadioStateParser;
     RadioProperties mRadioProps;
-    int32_t mCoproTemp_mC = 0;
+    int32_t mRcuTemp_mC = 0;
     RadioSource mLastRadioSource = RadioSource::unknown;
 
     void on_sys_mon_update(int32_t temp_mC)
     {
-        mCoproTemp_mC = temp_mC;
+        mRcuTemp_mC = temp_mC;
     }
 
     static void _on_radio_state_update(uint8_t* data, uint16_t len) { _instance->on_radio_state_update(data, len); }

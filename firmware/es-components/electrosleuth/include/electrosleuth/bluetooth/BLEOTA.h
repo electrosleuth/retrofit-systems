@@ -23,8 +23,8 @@ enum class Step {
     receiving,
     finished,
     rebooting,
-    coproOTAReceiving,
-    coproOTAInstalling,
+    rcuOTAReceiving,
+    rcuOTAInstalling,
 };
 
 struct State {
@@ -36,7 +36,7 @@ struct Config {
     uint8_t aesKey[16];
 };
 
-enum class CoproInstallPhase {
+enum class RcuInstallPhase {
     idle,
     startingBootloader,
     writing,
@@ -45,21 +45,21 @@ enum class CoproInstallPhase {
     error,
 };
 
-static inline std::string getString(CoproInstallPhase phase)
+static inline std::string getString(RcuInstallPhase phase)
 {
     switch (phase) {
-        case CoproInstallPhase::idle: return "idle";
-        case CoproInstallPhase::startingBootloader: return "startingBootloader";
-        case CoproInstallPhase::writing: return "writing";
-        case CoproInstallPhase::finalizing: return "finalizing";
-        case CoproInstallPhase::done: return "done";
-        case CoproInstallPhase::error: return "error";
+        case RcuInstallPhase::idle: return "idle";
+        case RcuInstallPhase::startingBootloader: return "startingBootloader";
+        case RcuInstallPhase::writing: return "writing";
+        case RcuInstallPhase::finalizing: return "finalizing";
+        case RcuInstallPhase::done: return "done";
+        case RcuInstallPhase::error: return "error";
         default: return "UNKNOWN";
     }
 }
 
-struct CoproInstallStatus {
-    CoproInstallPhase phase = CoproInstallPhase::idle;
+struct RcuInstallStatus {
+    RcuInstallPhase phase = RcuInstallPhase::idle;
     uint32_t bytesWritten = 0;
     std::string error;
 };
@@ -72,11 +72,11 @@ void registerPreStartHook(PreStartHook hook);
 using StateChangeHandler = std::function<void(State const&)>;
 void registerStateChangeHandler(StateChangeHandler handler);
 
-using CoprocessorFWRxHandler = std::function<void(uint8_t const* data, uint32_t len)>;
-void registerCoprocessorFWRxHandler(CoprocessorFWRxHandler handler);
+using RcuFWRxHandler = std::function<void(uint8_t const* data, uint32_t len)>;
+void registerRcuFWRxHandler(RcuFWRxHandler handler);
 
-using CoprocessorFWInstallStatusHandler = std::function<CoproInstallStatus()>;
-void registerCoprocessorInstallStatusHandler(CoprocessorFWInstallStatusHandler handler);
+using RcuFWInstallStatusHandler = std::function<RcuInstallStatus()>;
+void registerRcuFWInstallStatusHandler(RcuFWInstallStatusHandler handler);
 
 State getState();
 
@@ -88,6 +88,8 @@ static inline std::string getString(Step step)
         case Step::receiving: return "receiving";
         case Step::finished: return "finished";
         case Step::rebooting: return "rebooting";
+        case Step::rcuOTAReceiving: return "rcuOTAReceiving";
+        case Step::rcuOTAInstalling: return "rcuOTAInstalling";
         default: return "UNKNOWN";
     }
 }

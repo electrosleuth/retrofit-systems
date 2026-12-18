@@ -49,7 +49,7 @@ public:
             handleEncryptedWrite(data, len);
         });
         ble::addBinaryDataHandler(2, [this](uint8_t const* data, uint16_t len) {
-            handleCoproFWWrite(data, len);
+            handleRcuFWWrite(data, len);
         });
     }
 
@@ -69,14 +69,14 @@ public:
         mStateChangeCBs.push_back(handler);
     }
 
-    void registerCoprocessorFWRxHandler(CoprocessorFWRxHandler handler)
+    void registerRcuFWRxHandler(RcuFWRxHandler handler)
     {
-        mCoproFWRxHandler = handler;
+        mRcuFWRxHandler = handler;
     }
 
-    void registerCoprocessorFWInstallStatusHandler(CoprocessorFWInstallStatusHandler handler)
+    void registerRcuFWInstallStatusHandler(RcuFWInstallStatusHandler handler)
     {
-        mCoproInstallStatusHandler = handler;
+        mRcuInstallStatusHandler = handler;
     }
 
 
@@ -184,11 +184,11 @@ private:
         mOTATimeoutTimer->start();
     }
 
-    void handleCoproFWWrite(uint8_t const* data, uint16_t len)
+    void handleRcuFWWrite(uint8_t const* data, uint16_t len)
     {
         // validate that we are supposed to be receiveing update data
-        if (mState.step != Step::coproOTAReceiving) {
-            elogw(LOGTAG, "Received coprocessor firmware fragment when not expected");
+        if (mState.step != Step::rcuOTAReceiving) {
+            elogw(LOGTAG, "Received RCU firmware fragment when not expected");
             return;
         }
 
@@ -205,8 +205,8 @@ private:
             return;
         }
 
-        // copy this new data into our coprocessor firmware receiving buffer
-        memcpy(mCoproFWBuffer.data() + mOTAWriteOffset, data + 3, len - 3);
+        // Copy this new data into our RCU firmware receiving buffer.
+        memcpy(mRcuFWBuffer.data() + mOTAWriteOffset, data + 3, len - 3);
 
         // increment our write offset and restart our timeout timer
         mOTAWriteOffset += (len - 3);
@@ -298,7 +298,7 @@ private:
                 }
             }
         }
-        else if (method == "startcpfwdl") {
+        else if (method == "startrcufwdl") {
             if (mState.step != Step::idle) {
                 errorMsg = "OTA session already started";
                 errorCode = -1;
@@ -311,28 +311,28 @@ private:
                     errorCode = -1;
                 } else {
                     mOTAImageSize = params["size"].get<uint32_t>();
-                    mCoproImageCRC = params["crc"].get<uint32_t>();
+                    mRcuImageCRC = params["crc"].get<uint32_t>();
 
-                    elogi(LOGTAG, "Client requesting to start coprocessor OTA update for binary of size {} bytes with CRC = 0x{:X}", mOTAImageSize, mCoproImageCRC);
+                    elogi(LOGTAG, "Client requesting RCU OTA update for binary of size {} bytes with CRC = 0x{:X}", mOTAImageSize, mRcuImageCRC);
 
                     // round the image size up to the next multiple of 4k
-                    // this is hacky but the copro firmware updater must write full pages of flash at a time, even on the last page, where
+                    // The RCU firmware updater must write full flash pages, including the final partial page.
                     // we'll probably have something less than a full page to write of firmware. This spare sspace allows the overrun to
                     // be into valid, zeroed memory. And it's external ram so we have plenty.
                     uint32_t bufferSize = (mOTAImageSize + 4095) & ~4095;
-                    mCoproFWBuffer.resize(bufferSize);
+                    mRcuFWBuffer.resize(bufferSize);
 
                     // fill with zeros
-                    std::fill(mCoproFWBuffer.begin(), mCoproFWBuffer.end(), 0);
+                    std::fill(mRcuFWBuffer.begin(), mRcuFWBuffer.end(), 0);
 
-                    etlogi("Allocated RAM buffer to receive coprocessor firmware");
+                    etlogi("Allocated RAM buffer to receive RCU firmware");
 
                     mOTAWriteOffset = 0;
-                    setStep(Step::coproOTAReceiving);
+                    setStep(Step::rcuOTAReceiving);
 
                     mOTATimeoutTimer = make_unique<Timer>(1.f, false, [this]() {
                         setStep(Step::idle);
-                        elogi(LOGTAG, "Coprocessor OTA aborted due to timeout");
+                        elogi(LOGTAG, "RCU OTA aborted due to timeout");
                     });
                     mOTATimeoutTimer->start();
 
@@ -344,7 +344,7 @@ private:
                     chunkSize = chunkSize - (chunkSize % 16);
 
                     result["chunkSize"] = chunkSize;
-                    elogi(LOGTAG, "Coprocessor OTA starting for image size {} with a chunk size of {}. Receiving coprocessor firmware image...", mOTAImageSize, chunkSize);
+                    elogi(LOGTAG, "RCU OTA starting for image size {} with chunk size {}. Receiving RCU firmware image...", mOTAImageSize, chunkSize);
                 }
             }
         }
@@ -366,52 +366,52 @@ private:
                     elogi(LOGTAG, "Finished OTA and updated boot partition!");
                 }
             }
-        } else if (method == "startcpfwinstall") {
-            if (mState.step != Step::coproOTAReceiving) {
-                errorMsg = "Copro OTA session not started";
+        } else if (method == "startrcufwinstall") {
+            if (mState.step != Step::rcuOTAReceiving) {
+                errorMsg = "RCU OTA session not started";
                 errorCode = -1;
             } else if (mOTAWriteOffset != mOTAImageSize) {
                 errorMsg = emio::format("Expected to receive {} bytes but only received {}", mOTAImageSize, mOTAWriteOffset);
                 errorCode = -1;
             } else {
-                // TODO reset the coprocessor into its new firmware
+                // The RCU installer handles rebooting into the new firmware.
 
                 mOTATimeoutTimer = nullptr;
-                mState.step = Step::coproOTAInstalling;
-                elogi(LOGTAG, "Finished receiving copro FW image. Checking that CRC matches...");
+                mState.step = Step::rcuOTAInstalling;
+                elogi(LOGTAG, "Finished receiving RCU firmware image. Checking that CRC matches...");
 
-                uint32_t crc = calc_crc(mCoproFWBuffer.data(), mOTAImageSize);
-                if (crc != mCoproImageCRC) {
-                    eloge(LOGTAG, "CRC mismatch! Expected 0x{:X} but calculated 0x{:X}", mCoproImageCRC, crc);
+                uint32_t crc = calc_crc(mRcuFWBuffer.data(), mOTAImageSize);
+                if (crc != mRcuImageCRC) {
+                    eloge(LOGTAG, "CRC mismatch! Expected 0x{:X} but calculated 0x{:X}", mRcuImageCRC, crc);
                     errorCode = -1;
-                    errorMsg = "CRC mismatch in received coprocessor firmware image";
+                    errorMsg = "CRC mismatch in received RCU firmware image";
                 } else {
                     elogi(LOGTAG, "CRC matches! Calling out to client to handle.");
 
-                    if (mCoproFWRxHandler) {
-                        mCoproFWRxHandler(mCoproFWBuffer.data(), mOTAImageSize);
+                    if (mRcuFWRxHandler) {
+                        mRcuFWRxHandler(mRcuFWBuffer.data(), mOTAImageSize);
                     }
                 }
             }
-        } else if (method == "cpinstprog") {
+        } else if (method == "rcuinstprog") {
             if (mState.step == Step::idle) {
                 result["phase"] = "idle";
                 result["bytesWritten"] = 0;
-            } else if (mState.step != Step::coproOTAInstalling) {
-                errorMsg = "Copro OTA session not installing";
+            } else if (mState.step != Step::rcuOTAInstalling) {
+                errorMsg = "RCU OTA session not installing";
                 errorCode = -1;
-            } else if (!mCoproInstallStatusHandler) {
-                errorMsg = "No coprocessor install status handler registered";
+            } else if (!mRcuInstallStatusHandler) {
+                errorMsg = "No RCU install status handler registered";
                 errorCode = -1;
             } else {
-                auto status = mCoproInstallStatusHandler();
-                if (status.phase == CoproInstallPhase::done) {
-                    etlogi("Copro firmware install complete, marking BLE OTA state as idle");
+                auto status = mRcuInstallStatusHandler();
+                if (status.phase == RcuInstallPhase::done) {
+                    etlogi("RCU firmware install complete, marking BLE OTA state as idle");
                     mState.step = Step::idle;
                 }
                 result["phase"] = getString(status.phase);
                 result["bytesWritten"] = status.bytesWritten;
-                etlogi("cpinstprog return phase: {} bytesWritte: {}", getString(status.phase), status.bytesWritten);
+                etlogi("RCU install progress: phase {}, bytes written {}", getString(status.phase), status.bytesWritten);
                 if (!status.error.empty()) {
                     result["error"] = status.error;
                 }
@@ -469,13 +469,13 @@ private:
     esp_partition_t const* mOTAWritingPart;
     uint32_t mOTAImageSize;
     uint32_t mOTAWriteOffset;
-    uint32_t mCoproImageCRC = 0;
-    std::vector<uint8_t> mCoproFWBuffer;
+    uint32_t mRcuImageCRC = 0;
+    std::vector<uint8_t> mRcuFWBuffer;
     std::unique_ptr<Timer> mOTATimeoutTimer;
     std::unique_ptr<Timer> mRebootTimer;
     uint8_t mAESIV[16];
-    CoprocessorFWRxHandler mCoproFWRxHandler = nullptr;
-    CoprocessorFWInstallStatusHandler mCoproInstallStatusHandler = nullptr;
+    RcuFWRxHandler mRcuFWRxHandler = nullptr;
+    RcuFWInstallStatusHandler mRcuInstallStatusHandler = nullptr;
 };
 
 unique_ptr<Core> sOTACore = nullptr;
@@ -498,16 +498,16 @@ void registerStateChangeHandler(StateChangeHandler handler)
     sOTACore->registerStateChangeHandler(handler);
 }
 
-void registerCoprocessorFWRxHandler(CoprocessorFWRxHandler handler)
+void registerRcuFWRxHandler(RcuFWRxHandler handler)
 {
     assert(sOTACore);
-    sOTACore->registerCoprocessorFWRxHandler(handler);
+    sOTACore->registerRcuFWRxHandler(handler);
 }
 
-void registerCoprocessorInstallStatusHandler(CoprocessorFWInstallStatusHandler handler)
+void registerRcuFWInstallStatusHandler(RcuFWInstallStatusHandler handler)
 {
     assert(sOTACore);
-    sOTACore->registerCoprocessorFWInstallStatusHandler(handler);
+    sOTACore->registerRcuFWInstallStatusHandler(handler);
 }
 
 State getState()
