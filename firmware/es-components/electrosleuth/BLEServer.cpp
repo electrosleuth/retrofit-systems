@@ -305,9 +305,15 @@ public:
                 }
                 break;
             case ESP_GATTS_CONF_EVT:
-                if (mCurrSendingBinFile && gatts_if == mBinIndicateIface && param->conf.conn_id == mBinIndicateConnId) {
+                if (mCurrSendingBinFile &&
+                    gatts_if == mBinIndicateIface &&
+                    param->conf.conn_id == mBinIndicateConnId &&
+                    param->conf.handle == mServiceHandleTable[IDX_CHAR_VAL_B]) {
                     sendNextBinaryFragment();
-                } else if (mCurrSendingStr.size() && gatts_if == mJSONIndicateIface && param->conf.conn_id == mJSONIndicateConnId) {
+                } else if (mCurrSendingStr.size() &&
+                           gatts_if == mJSONIndicateIface &&
+                           param->conf.conn_id == mJSONIndicateConnId &&
+                           param->conf.handle == mServiceHandleTable[IDX_CHAR_VAL_A]) {
                     sendNextJSONFragment();
                 }
                 break;
@@ -461,10 +467,10 @@ public:
 
     static constexpr uint8_t kDomainPlusHeaderSize = 5;
 
-    void sendFile(uint8_t domain, unique_ptr<std::ifstream>&& binaryFile)
+    void sendFile(uint8_t domain, shared_ptr<std::ifstream> binaryFile)
     {
         assert(mBinIndicateIface);
-        mCurrSendingBinFile = std::move(binaryFile);
+        mCurrSendingBinFile = binaryFile;
         mCurrSendingBinFile->seekg(0, ios::end);
         mCurrSendingBinFileSize = mCurrSendingBinFile->tellg();
         mCurrSendingBinFile->seekg(0, ios::beg);
@@ -552,7 +558,7 @@ private:
     string mCurrSendingStr;
     uint32_t mCurrSendingStrIdx;
 
-    unique_ptr<std::ifstream> mCurrSendingBinFile;
+    shared_ptr<std::ifstream> mCurrSendingBinFile;
     uint32_t mCurrSendingBinFileSize;
     uint32_t mCurrSendingBinOffset;
     uint8_t mCurrSendingBinFileDomain;
@@ -582,10 +588,10 @@ void send(nlohmann::json const& msg)
     assert(sServer);
     sServer->send(msg);
 }
-void sendFile(uint8_t domain, std::unique_ptr<std::ifstream>&& binaryFile)
+void sendFile(uint8_t domain, std::shared_ptr<std::ifstream> binaryFile)
 {
     assert(sServer);
-    sServer->sendFile(domain, std::move(binaryFile));
+    sServer->sendFile(domain, binaryFile);
 }
 State getState()
 {

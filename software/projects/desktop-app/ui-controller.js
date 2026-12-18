@@ -12,6 +12,10 @@ ipc.on('update-ui', function (evt, msg) {
     updateView(msg.state);
 });
 
+ipc.on('diagnostics-finished', function () {
+    selectTab("tabContentUtilities");
+});
+
 function settingChanged(key, value) {
     // send the new setting to the main app so it can send it to the device
     ipc.send("setting-change", key, value);
@@ -529,34 +533,32 @@ function updateView(state)
         document.getElementById("radModChgBackButton").disabled = false;
     }
 
-    if (state.diagState != "idle" && state.diagState != "offline") {
+    if (state.diagState != "idle") {
+        document.getElementById("diagsProgressBar").value = state.diagPctComplete;
 
         if (state.diagState == "summary") {
-            document.getElementById("diagsProgressBar").value = state.diagPctComplete;
             document.getElementById("diagsStatusLabel").innerHTML = "Getting crash info...";
         } else if (state.diagState == "collecting") {
-            document.getElementById("diagsProgressBar").value = state.diagPctComplete;
             document.getElementById("diagsStatusLabel").innerHTML = state.diagStateDesc;
         } else if (state.diagState == "customerInfo") {
             document.getElementById("diagsStatusLabel").innerHTML = "Diagnostics collected";
-            document.getElementById("uploadStatusLabel").innerHTML = "";
+            document.getElementById("diagSaveStatusLabel").innerHTML = "";
             setCustomerInfoInputHidden(false);
         } else if (state.diagState == "compressing") {
             setCustomerInfoInputHidden(true);
-            document.getElementById("uploadStatusLabel").innerHTML = "Compressing...";
-            document.getElementById("uploadStatusLabel").hidden = false;
-        } else if (state.diagState == "uploading") {
-            document.getElementById("uploadStatusLabel").innerHTML = "Uploading...";
+            document.getElementById("diagSaveStatusLabel").innerHTML = "Compressing...";
+            document.getElementById("diagSaveStatusLabel").hidden = false;
+        } else if (state.diagState == "saving") {
+            document.getElementById("diagSaveStatusLabel").innerHTML = "Saving...";
         } else if (state.diagState == "complete") {
-            document.getElementById("uploadStatusLabel").innerHTML = "Upload complete!";
+            document.getElementById("diagSaveStatusLabel").innerHTML = "Diagnostics saved!";
         }
     } else {
         setCustomerInfoInputHidden(true);
-
-        if (state.diagState == "offline") {
-            document.getElementById("uploadStatusLabel").innerHTML = "It seems you don't currently have internet access. The crash report will be uploaded automatically when internet is restored as long as this app is running.";
-            document.getElementById("uploadStatusLabel").hidden = false;
-        } 
+        document.getElementById("diagsProgressBar").value = 0;
+        document.getElementById("diagsStatusLabel").innerHTML = "";
+        document.getElementById("diagSaveStatusLabel").innerHTML = "";
+        document.getElementById("diagSaveStatusLabel").hidden = true;
     }
 
     if (state.factoryResetState != "idle") {
@@ -570,7 +572,7 @@ function updateView(state)
     }
 
     const otaDiagOrFRActive = state.deviceInfo &&
-        ((state.diagState != "idle" && state.diagState != "offline") ||
+        (state.diagState != "idle" ||
         (state.otaState != "idle" && state.otaState != "complete") ||
         state.factoryResetState != "idle");
 
@@ -578,13 +580,6 @@ function updateView(state)
     document.getElementById("changeRadioModelButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
     document.getElementById("collectDiagsButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
     document.getElementById("factoryResetButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
-
-    if (state.diagPendingUploads > 0) {
-        document.getElementById("pendingUploadsLabel").innerHTML = `Pending crash report uploads: ${state.diagPendingUploads}`;
-        document.getElementById("pendingUploadsLabel").hidden = false;
-    } else {
-        document.getElementById("pendingUploadsLabel").hidden = true;
-    }
 
     if (state.settings) {
 
@@ -929,7 +924,4 @@ function setCustomerInfoInputHidden(hidden)
     document.getElementById("customerNotes").hidden = hidden;
     document.getElementById("customerNotesLabel").hidden = hidden;
     document.getElementById("proceedCollectDiagBtn").hidden = hidden;
-    // document.getElementById("cancelCollectDiagBtn").hidden = hidden;
-    // document.getElementById("uploadStatusLabel").hidden = hidden;
-    // document.getElementById("uploadStatusLabel").innerHTML = "";
 }
