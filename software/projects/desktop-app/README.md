@@ -113,6 +113,11 @@ npm run lint       # ESLint (main process, preload, tests, tooling)
 npm run typecheck  # tsc for main-process JSDoc types + svelte-check for the renderer
 ```
 
+CI (`.github/workflows/desktop-app.yml`) runs `npm ci`, `lint`, `typecheck`, `test`, `build`,
+and an unpacked Linux package on Node 24 LTS for every change under this directory.
+`package.json` `allowScripts` lists the dependencies allowed to run install scripts (npm 11+);
+approve new ones with `npm install-scripts approve <pkg>` after reviewing them.
+
 ## Packaging
 
 Packaging configuration is in `electron-builder.json`:
