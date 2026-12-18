@@ -3,29 +3,29 @@
 //  Copyright © 2023 Jay Coggin. All rights reserved.
 //
 
-const _electron = require('electron');
-const _ipc = _electron.ipcRenderer;
+const _rs1 = window.rs1;
 
 let _stereo_in_meter, _stereo_out_meter;
 let _host_select = null;
 let _num_eq_bands = 0;
 
-_ipc.on('update-ui', function (evt, msg) {
-    update_view(msg.state);
-});
+_rs1.on_state_changed(update_view);
 
-_ipc.on('diagnostics-finished', function () {
+_rs1.on_diagnostics_finished(() => {
     select_tab("tab-content-utilities");
 });
 
+// Main-process failures that need the user's attention are already shown in a dialog.
+function log_failure(action) {
+    return error => console.error(`${action} failed:`, error);
+}
+
 function setting_changed(key, value) {
-    // send the new setting to the main app so it can send it to the device
-    _ipc.send("setting-change", key, value);
+    _rs1.set_setting(key, value).catch(log_failure(`Setting ${key}`));
 }
 
 function notify_tab_selected(tab_id) {
-    // send the new setting to the main app so it can send it to the device
-    _ipc.send("tab-selected", tab_id);
+    _rs1.select_tab(tab_id).catch(log_failure("Tab selection"));
 }
 
 function filter_pips(value, type) {
@@ -129,17 +129,18 @@ function create_eq_band_control(band_idx, freq_obj, gain_obj) {
     // Add the frequency wrapper to the EQ container
     control.appendChild(gain_wrapper);
   
-    // Sync gainBox with slider
+    // "slide" fires only for user movement (not on creation); "set" covers release and values
+    // typed into the box. Main coalesces and throttles writes, so sending on every event is safe.
     slider_container.noUiSlider.on("update", (values) => {
         gain_box.value = parseFloat(values[0]).toFixed(1);
-        console.log("Slider value changed: " + parseFloat(values[0]));
-        setting_changed(`aud.eq.${band_idx}.gain`, parseFloat(values[0]));
     });
+    const send_gain = (values) => setting_changed(`aud.eq.${band_idx}.gain`, parseFloat(values[0]));
+    slider_container.noUiSlider.on("slide", send_gain);
+    slider_container.noUiSlider.on("set", send_gain);
   
     gain_box.addEventListener("change", () => {
-        console.log("Gain box changed: " + parseFloat(gain_box.value));
+        // The slider's "set" handler sends the new value to the device.
         slider_container.noUiSlider.set(parseFloat(gain_box.value).toFixed(1));
-        // don't call settingChanged() from here - updating the slider above will cause its update handler to do that
     });
     gain_box.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
@@ -166,9 +167,6 @@ function create_audio_vu_meters() {
     _stereo_out_meter = new StereoMeter(container, 'assets/vu-meter-bg.png', 'Audio Out');
 }
 
-function filter_pips_ints_only(value, type) {
-    return value % 1 == 0 ? 1 : -1;
-}
 function filter_pips_1(value, type) {
     return value % 1 == 0 ? 1 : -1;
 }
@@ -180,9 +178,6 @@ function filter_pips_10(value, type) {
 }
 function filter_pips_50(value, type) {
     return value % 50 == 0 ? 1 : -1;
-}
-function filter_pips_60(value, type) {
-    return value % 60 == 0 ? 1 : -1;
 }
 function filter_pips_1000(value, type) {
     return value % 1000 == 0 ? 1 : -1;
@@ -284,7 +279,7 @@ function init_page() {
         select_utility_ui_tab("util-main-ota-container");
     });
     document.getElementById("select-main-fw-file-button").addEventListener('click', () => {
-        _ipc.send("update-firmware");
+        _rs1.install_firmware().catch(log_failure("Firmware update"));
     });
     document.getElementById("main-ota-back-button").addEventListener('click', () => {
         select_tab("tab-content-utilities");
@@ -295,7 +290,7 @@ function init_page() {
         select_utility_ui_tab("util-host-change-container");
     });
     document.getElementById("commit-host-change-button").addEventListener('click', () => {
-        _ipc.send("update-host", document.getElementById("host-select").selectedIndex);
+        _rs1.set_host(document.getElementById("host-select").selectedIndex).catch(log_failure("Host change"));
     });
     document.getElementById("host-change-back-button").addEventListener('click', () => {
         select_tab("tab-content-utilities");
@@ -303,12 +298,12 @@ function init_page() {
 
     // diagnostics buttons
     document.getElementById("collect-diags-button").addEventListener('click', () => {
-        _ipc.send("collect-diagnostics");
+        _rs1.collect_diagnostics().catch(log_failure("Diagnostics collection"));
         select_utility_ui_tab("util-diags-container");
     });
     document.getElementById("diags-back-button").addEventListener('click', () => {
         select_tab("tab-content-utilities");
-        _ipc.send("customer-info-cancelled");
+        _rs1.cancel_diagnostics().catch(log_failure("Diagnostics cancel"));
     });
     document.getElementById("proceed-collect-diag-btn").addEventListener('click', () => {
 
@@ -317,7 +312,7 @@ function init_page() {
             email: document.getElementById("customer-email").value,
             notes: document.getElementById("customer-notes").value,
         }
-        _ipc.send("customer-info-finished", customer_data);
+        _rs1.submit_customer_info(customer_data).catch(log_failure("Diagnostics customer info"));
     });
 
     // Clear the host dropdown at start.
@@ -326,7 +321,7 @@ function init_page() {
 
     // factory reset buttons
     document.getElementById("factory-reset-button").addEventListener('click', () => {
-        _ipc.send("factory-reset");
+        _rs1.factory_reset().catch(log_failure("Factory reset"));
         select_utility_ui_tab("util-fact-reset-container");
     });
     document.getElementById("fact-reset-back-button").addEventListener('click', () => {
@@ -353,8 +348,12 @@ function init_page() {
         });
     });
 
-    select_tab("tab-content-settings")
+    select_tab("tab-content-settings");
+    notify_tab_selected("tab-content-settings");
+    _rs1.get_state().then(update_view).catch(log_failure("Initial state load"));
 }
+
+document.addEventListener('DOMContentLoaded', init_page);
 
 // function that returns a full description sentence for a given setting key
 function get_setting_description(key) {
@@ -381,19 +380,14 @@ function get_setting_description(key) {
 
 function update_view(state)
 {
-    if (!state.ble_supported) {
-        document.getElementById("status-label").innerHTML = "Browser does not support WebBluetooth or computer doesn't support Bluetooth LE. Use Chrome and a computer that supports Bluetooth 4.0 or higher.";
-        return;
-    }
-
     if (state.connection_state != "connected") {
         document.getElementById("settings-table").hidden = true;
         document.getElementById("audio-settings-table").hidden = true;
         reset_tab_section();
     }
 
-    if (state.connection_state == "disconnected") {
-        document.getElementById("status-label").innerHTML = "Disconnected";
+    if (state.connection_state == "adapter-off") {
+        document.getElementById("status-label").innerHTML = "Bluetooth is off or unavailable";
     } else if (state.connection_state == "scanning") {
         document.getElementById("status-label").innerHTML = "Searching for device...";
     } else if (state.connection_state == "connecting") {
@@ -402,8 +396,6 @@ function update_view(state)
         document.getElementById("status-label").innerHTML = "Initializing...";
     } else if (state.connection_state == "connected") {
         document.getElementById("status-label").innerHTML = "Connected";
-    } else if (state.connection_state == "disconnected") {
-        document.getElementById("status-label").innerHTML = "Disconnected";
     }
 
     document.getElementById("host-field").innerHTML = "-";
@@ -449,10 +441,6 @@ function update_view(state)
         document.getElementById("change-host-button").disabled = true;
         document.getElementById("factory-reset-button").disabled = true;
         document.getElementById("collect-diags-button").disabled = true;
-    }
-
-    if (state.error) {
-        document.getElementById("status-label").innerHTML = `ERROR: ${state.error}`;
     }
 
     // main ESP32 OTA
@@ -527,7 +515,7 @@ function update_view(state)
         document.getElementById("commit-host-change-button").disabled = true;
         document.getElementById("host-change-back-button").disabled = true;
     } else if (state.host_change_state == "done") {
-        document.getElementById("host-change-status-label").innerHTML = "Host updated! Power cycle the host to finish.";
+        document.getElementById("host-change-status-label").innerHTML = "Host updated! Rebooting shortly...";
         document.getElementById("host-change-status-label").hidden = false;
         document.getElementById("commit-host-change-button").disabled = true;
         document.getElementById("host-change-back-button").disabled = false;
@@ -624,10 +612,9 @@ function update_view(state)
             if (has_eq_enabled_setting) {
                 const eq_enabled_checkbox = document.getElementById("eq-enable");
                 eq_enabled_checkbox.checked = state.settings["aud.eq.en"].value;
-                eq_enabled_checkbox.addEventListener('change', (event) => {
-                    const is_checked = event.target.checked;
-                    setting_changed("aud.eq.en", is_checked);
-                });
+                eq_enabled_checkbox.onchange = (event) => {
+                    setting_changed("aud.eq.en", event.target.checked);
+                };
             }
             for (let i = 0; i < _num_eq_bands; i++) {
                 const eq_control = create_eq_band_control(i, state.settings[`aud.eq.${i}.freq`], state.settings[`aud.eq.${i}.gain`]);
@@ -717,7 +704,7 @@ function update_view(state)
         document.getElementById("status-table").hidden = false;
     } else {
         document.getElementById("status-table").hidden = true;
-        statusTableBody.innerHTML = '';
+        document.getElementById("status-table-body").innerHTML = '';
     }
 }
 
@@ -861,7 +848,7 @@ function create_slider_setting_control_horiz(is_float, min_val, max_val, step_va
     slider_container.classList.add("slider-container-horiz");
     control.appendChild(slider_container);
 
-    let func = null;
+    let func;
     const max_min_diff = max_val - min_val;
     if (max_min_diff <= 16) {
         func = filter_pips_1;
@@ -883,7 +870,6 @@ function create_slider_setting_control_horiz(is_float, min_val, max_val, step_va
             min: min_val,
             max: max_val,
         },
-        start: init_val,
         step: step_val,
         tooltips: false,
         pips: {
@@ -904,12 +890,17 @@ function create_slider_setting_control_horiz(is_float, min_val, max_val, step_va
     value_label.innerText = `${init_val.toFixed(num_decimals)} ` + unit_name;
     control.appendChild(value_label);
   
-    // Add handler for slider value changed
+    // "slide" fires only for user movement (not on creation); "set" covers release. Main
+    // coalesces and throttles writes, so sending on every event is safe.
     slider_container.noUiSlider.on("update", (values) => {
         value_label.innerText = `${parseFloat(values[0]).toFixed(num_decimals)} ` + unit_name;
-        console.log("Setting slider value changed: " + parseInt(values[0]));
-        setting_changed(setting_key, parseInt(values[0]));
     });
+    const send_value = (values) => {
+        const value = parseFloat(values[0]);
+        setting_changed(setting_key, is_float ? value : Math.round(value));
+    };
+    slider_container.noUiSlider.on("slide", send_value);
+    slider_container.noUiSlider.on("set", send_value);
   
     return control;
 }

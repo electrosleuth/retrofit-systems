@@ -3,6 +3,8 @@
 //  Copyright © 2025 Jay Coggin. All rights reserved.
 //
 
+/* exported StereoMeter */
+
 class StereoMeter {
     constructor(parent_element, background_image_url, label_text = '') {
         this._root = document.createElement('div');

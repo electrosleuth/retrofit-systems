@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.16)
 
 list(APPEND EXTRA_COMPONENT_DIRS "../../../es-components")
 list(APPEND COMPONENTS "main esp_adc_cal bt driver electrosleuth sause nlohmann-json emio")
-set(PROJECT_VER "0.2.0" CACHE STRING "Project version")
+set(PROJECT_VER "0.2.69" CACHE STRING "Project version")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 set(COMPONENTS main)
