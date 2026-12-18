@@ -336,12 +336,12 @@ void main_task_run(void *arg) {
     _ctx.nvs = NVSOnboard::getInstance(ERASE_NVS_ON_STARTUP);
     uint32_t numKeys = _ctx.nvs->numKeys();
     if (numKeys == 0) {
-        rlogi("No keys found in NVS, possibly uninitialized NVS region. Erasing and reinitializing...");
+        elogi("No keys found in NVS, possibly uninitialized NVS region. Erasing and reinitializing...");
         NVSOnboard::delInstance();
         _ctx.nvs = NVSOnboard::getInstance(true);
     }
     if (!_ctx.nvs->contains(NVS_KEY_HOST_ID)) {
-        rlogi("No host ID found in NVS, setting to default of none");
+        elogi("No host ID found in NVS, setting to default of none");
         _ctx.host_id = rhid::Id(rhid::Special_Model::none);
         _ctx.nvs->set_u32(NVS_KEY_HOST_ID, _ctx.host_id.as_uint32());
         _ctx.nvs->commit();
@@ -349,26 +349,31 @@ void main_task_run(void *arg) {
         uint32_t id;
         _ctx.nvs->get_u32(NVS_KEY_HOST_ID, &id);
         _ctx.host_id = rhid::Id(id);
-        rlogi("Loaded host ID from NVS: 0x%x (%s)", _ctx.host_id.as_uint32(), _ctx.host_id.name());
+        elogi("Loaded host ID from NVS: 0x{:X} ({})", _ctx.host_id.as_uint32(), _ctx.host_id.name());
     }
 
     if constexpr (FORCE_HOST_ID) {
         _ctx.host_id = rhid::Id(rhid::Becker_Model::be780);
-        rlogi("### FORCING host ID to: 0x%x (%s)", _ctx.host_id.as_uint32(), _ctx.host_id.name());
+        // elogi("### FORCING host ID to: 0x{:X} ({})", _ctx.host_id.as_uint32(), _ctx.host_id.name());
     }
+
+    elogd("This is a debug message");
+    elogi("This is an info message");
+    elogw("This is a warning message");
+    eloge("This is an error message");
 
     _ctx.bt.start();
 
     // create our integration app based on the host ID
     _integration_app = create_integration_app(_ctx.host_id, &_ctx);
     if (_integration_app) {
-        rlogi("Starting integration app for host: %s", _ctx.host_id.name());
+        elogi("Starting integration app for host: {}", _ctx.host_id.name());
         if (!_integration_app->start())
             rloge("###### Failed to start integration app");
     } else if (find_integration_registration(_ctx.host_id) != nullptr) {
-        rlogi("Host selected with no integration app: %s", _ctx.host_id.name());
+        // elogi("Host selected with no integration app: {}", _ctx.host_id.name());
     } else {
-        rloge("No integration registration for host: %s", _ctx.host_id.name());
+        // eloge("No integration registration for host: {}", _ctx.host_id.name());
     }
 
     crp_gpio_start();

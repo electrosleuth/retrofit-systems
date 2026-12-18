@@ -233,14 +233,12 @@ private:
 
         RBCI_Response response;
         if (rsp.first == nullptr) {
-            rloge("BTM response data is NULL");
             response.domain = domain;
             response.method = method;
             response.error = Error::timeout;
             response.payload = nullptr;
             response.payload_len = 0;
         } else if (rsp.second < 2) {
-            rlogw("BTM Response too short (%d bytes)", rsp.second);
             response.domain = domain;
             response.method = method;
             response.error = Error::insufficient_args_len;
@@ -278,7 +276,7 @@ private:
         // wait on a semaphore for a response with a timeout
         bool success = _semaphore.take(timeout_ms);
         if (!success) {
-            rlogw("Framer sync response timed out after %d ms", timeout_ms);
+            rlogw("Framer receive timed out after %d ms", timeout_ms);
 
             // Stop a late reply from being handed to the next request.
             _rbci_wait_seq = 0;
