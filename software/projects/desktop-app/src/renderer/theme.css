@@ -1,6 +1,8 @@
 /*
- * Theme tokens. Brand colors are work in progress; change them here only.
- * Surfaces and accents are adapted from the Tokyo Night palette.
+ * Theme: dark, quietly vintage audio/tech hardware. Two materials:
+ *   - panels: subtly brushed, beveled faceplates with silkscreen-style labels (.card, .btn)
+ *   - display windows: recessed dark glass with softly glowing readouts (.glass, Vfd.svelte)
+ * Brand colors are work in progress; change them here only.
  */
 :root {
     /* Brand */
@@ -8,41 +10,57 @@
     --brand-secondary: #51a7b8;
     --brand-neutral: #ede7e3;
 
-    /* Surfaces, darkest to lightest */
-    --bg: #16161e;
-    --surface: #1a1b26;
-    --surface-raised: #1f2335;
-    --surface-hover: #292e42;
-    --border: #2a2f45;
-    --border-strong: #3b4261;
+    /* Faceplate */
+    --bg: #0f1013;
+    --panel-top: #222329;
+    --panel-bottom: #1a1b1f;
+    --panel-edge: #08080a;
+    --panel-highlight: rgb(255 255 255 / 0.07);
+    --surface-raised: #26272d;
+    --surface-hover: #2e2f36;
+    --border: #2b2c32;
+    --border-strong: #3a3b42;
 
-    /* Text */
+    /* Display glass */
+    --glass: #050909;
+    --glass-edge: #010202;
+    --vfd: #74f0dc;
+    --vfd-dim: color-mix(in srgb, var(--vfd) 55%, transparent);
+    --vfd-faint: color-mix(in srgb, var(--vfd) 14%, transparent);
+
+    /* Illumination and indicators */
+    --amber: #ffad33;
+    --led-green: var(--brand-primary);
+    --led-red: #ff4f4a;
+
+    /* Text: warm silkscreen neutrals */
     --text: var(--brand-neutral);
-    --text-secondary: #a9b1d6;
-    --text-muted: #6b7394;
+    --text-secondary: #bdb7b0;
+    --text-muted: #7c7771;
 
-    /* Accents */
-    --accent-blue: #7aa2f7;
-    --accent-cyan: #0db9d7;
-    --accent-purple: #bb9af7;
-    --accent-orange: #ff9e64;
-    --accent-yellow: #e0af68;
-    --accent-red: #f7768e;
+    /* EQ band colors (multicolor-display palette) */
+    --band-1: #ff6ac1;
+    --band-2: var(--amber);
+    --band-3: #b6f25a;
+    --band-4: #5cc8ff;
+    --band-5: #ff7a45;
 
     /* Semantic */
-    --ok: var(--brand-primary);
-    --warn: var(--accent-yellow);
-    --danger: var(--accent-red);
-    --focus-ring: color-mix(in srgb, var(--brand-secondary) 70%, transparent);
+    --ok: var(--led-green);
+    --warn: var(--amber);
+    --danger: var(--led-red);
+    --focus-ring: color-mix(in srgb, var(--amber) 70%, transparent);
 
     /* Meters: low -> high level */
-    --meter-low: var(--brand-primary);
-    --meter-mid: var(--accent-yellow);
-    --meter-high: var(--accent-red);
+    --meter-low: var(--led-green);
+    --meter-mid: var(--amber);
+    --meter-high: var(--led-red);
 
     --font: 'Barlow', system-ui, sans-serif;
-    --radius: 10px;
-    --radius-sm: 6px;
+    --font-label: 'Barlow Semi Condensed', 'Barlow', sans-serif;
+    --font-seg7: 'DSEG7', monospace;
+    --radius: 8px;
+    --radius-sm: 5px;
     --gap: 12px;
 
     color-scheme: dark;
@@ -58,7 +76,9 @@ html,
 body {
     margin: 0;
     height: 100%;
-    background: var(--bg);
+    background:
+        radial-gradient(140% 90% at 50% 0%, #17181c 0%, var(--bg) 70%),
+        var(--bg);
     color: var(--text);
     font-family: var(--font);
     font-size: 14px;
@@ -83,20 +103,45 @@ textarea {
     outline-offset: 2px;
 }
 
-/* Numbers that update live should not jitter in width. */
 .num {
     font-variant-numeric: tabular-nums;
 }
 
+/* Silkscreened panel lettering */
 .label {
     color: var(--text-muted);
+    font-family: var(--font-label);
     font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
 }
 
-/* Shared form controls */
+/* Recessed display window */
+.glass {
+    position: relative;
+    border: 1px solid var(--glass-edge);
+    border-radius: 6px;
+    background:
+        radial-gradient(120% 120% at 50% -30%, color-mix(in srgb, var(--vfd) 7%, transparent), transparent 60%),
+        var(--glass);
+    box-shadow:
+        inset 0 2px 8px rgb(0 0 0 / 0.85),
+        inset 0 0 0 1px rgb(255 255 255 / 0.025),
+        0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+/* Soft glass reflection, above the content but not interactive. */
+.glass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(165deg, rgb(255 255 255 / 0.04), transparent 35%);
+    pointer-events: none;
+}
+
+/* Head-unit push buttons */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -104,50 +149,61 @@ textarea {
     gap: 6px;
     height: 32px;
     padding: 0 14px;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--panel-edge);
     border-radius: var(--radius-sm);
-    background: var(--surface-raised);
+    background: linear-gradient(180deg, #303138, #232429);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.09),
+        0 1px 0 rgb(255 255 255 / 0.04),
+        0 2px 3px rgb(0 0 0 / 0.45);
+    color: var(--text-secondary);
+    font-family: var(--font-label);
     font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     cursor: pointer;
-    transition: background 120ms, border-color 120ms;
+    transition: color 120ms, filter 120ms;
 }
 
 .btn:hover:not(:disabled) {
-    background: var(--surface-hover);
+    color: var(--text);
+    filter: brightness(1.12);
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.6);
 }
 
 .btn:disabled {
-    opacity: 0.45;
+    opacity: 0.4;
     cursor: not-allowed;
 }
 
 .btn.primary {
-    border-color: transparent;
-    background: var(--brand-primary);
-    color: #0b1a12;
-}
-
-.btn.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--brand-primary) 85%, white);
+    background: linear-gradient(180deg, #18c96c, #0e9a52);
+    color: #03150b;
 }
 
 .btn.danger {
-    border-color: transparent;
-    background: var(--danger);
-    color: #1a0b0f;
+    background: linear-gradient(180deg, #f0605a, #c13a36);
+    color: #1c0504;
 }
 
 .btn.ghost {
     border-color: transparent;
     background: transparent;
+    box-shadow: none;
 }
 
 .field {
     height: 32px;
     padding: 0 10px;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--glass-edge);
     border-radius: var(--radius-sm);
-    background: var(--bg);
+    background: var(--glass);
+    box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.7), 0 1px 0 rgb(255 255 255 / 0.05);
+    color: var(--text);
     user-select: text;
 }
 
@@ -158,19 +214,25 @@ textarea.field {
 }
 
 .field:focus {
-    border-color: var(--brand-secondary);
+    border-color: color-mix(in srgb, var(--amber) 60%, transparent);
     outline: none;
 }
 
+/* Segmented LED progress bar */
 .progress {
-    height: 6px;
+    height: 10px;
+    padding: 2px;
+    border: 1px solid var(--glass-edge);
     border-radius: 3px;
-    background: var(--bg);
+    background: var(--glass);
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.8);
     overflow: hidden;
 }
 
 .progress > div {
     height: 100%;
-    background: linear-gradient(90deg, var(--brand-secondary), var(--brand-primary));
+    background: var(--led-green);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--led-green) 60%, transparent);
+    mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
     transition: width 150ms linear;
 }

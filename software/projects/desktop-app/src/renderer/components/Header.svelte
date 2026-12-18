@@ -1,55 +1,65 @@
 <script lang="ts">
     import AudioLines from '@lucide/svelte/icons/audio-lines';
-    import Bluetooth from '@lucide/svelte/icons/bluetooth';
-    import BluetoothOff from '@lucide/svelte/icons/bluetooth-off';
-    import BluetoothSearching from '@lucide/svelte/icons/bluetooth-searching';
-    import BluetoothConnected from '@lucide/svelte/icons/bluetooth-connected';
     import type { Connection_State } from '../../shared/types';
     import { app } from '../lib/app-state.svelte';
 
     const CONNECTION = {
-        'adapter-off': { text: 'Bluetooth off', tone: 'danger', icon: BluetoothOff },
-        scanning: { text: 'Searching for RS-1', tone: 'searching', icon: BluetoothSearching },
-        connecting: { text: 'Connecting', tone: 'busy', icon: Bluetooth },
-        initializing: { text: 'Loading device', tone: 'busy', icon: Bluetooth },
-        connected: { text: 'Connected', tone: 'ok', icon: BluetoothConnected },
-    } satisfies Record<Connection_State, { text: string; tone: string; icon: unknown }>;
+        'adapter-off': { text: 'Bluetooth off', tone: 'red' },
+        scanning: { text: 'Searching for RS-1', tone: 'amber' },
+        connecting: { text: 'Connecting', tone: 'amber' },
+        initializing: { text: 'Loading device', tone: 'amber' },
+        connected: { text: 'Connected', tone: 'green' },
+    } as const satisfies Record<Connection_State, { text: string; tone: string }>;
 
-    const connection = $derived(CONNECTION[app.state?.connection ?? 'adapter-off']);
+    const state = $derived(app.state?.connection ?? 'adapter-off');
+    const connection = $derived(CONNECTION[state]);
     const model = $derived(app.state?.device.info?.model);
 </script>
 
 <header>
     <div class="brand">
         <!-- Placeholder until there is an Electrosleuth logo. -->
-        <div class="logo" aria-hidden="true"><AudioLines size={18} /></div>
+        <div class="logo" aria-hidden="true"><AudioLines size={17} /></div>
         <span class="wordmark">ELECTROSLEUTH</span>
-        <span class="divider"></span>
-        <span class="product">{model ?? 'RS-1'} Dashboard</span>
+        <span class="badge label">{model ?? 'RS-1'} Dashboard</span>
     </div>
 
-    <div class="pill {connection.tone}" role="status">
-        <span class="dot"></span>
-        <connection.icon size={14} />
+    <div class="status" role="status">
+        <span class="led {connection.tone}" class:blink={state !== 'connected' && state !== 'adapter-off'}></span>
         <span>{connection.text}</span>
     </div>
 </header>
 
 <style>
     header {
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        height: 52px;
+        height: 54px;
         padding: 0 16px;
-        border-bottom: 1px solid var(--border);
-        background: var(--surface);
+        border-bottom: 1px solid var(--panel-edge);
+        background:
+            repeating-linear-gradient(90deg, rgb(255 255 255 / 0.012) 0 1px, transparent 1px 3px),
+            linear-gradient(180deg, #25262c, #1b1c20);
+        box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+    }
+
+    /* Chrome trim strip along the bottom edge */
+    header::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        bottom: -1px;
+        left: 0;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.18) 30%, rgb(255 255 255 / 0.18) 70%, transparent);
     }
 
     .brand {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 12px;
     }
 
     .logo {
@@ -57,62 +67,63 @@
         place-items: center;
         width: 30px;
         height: 30px;
-        border-radius: 8px;
+        border-radius: 6px;
         background: linear-gradient(135deg, var(--brand-primary), var(--brand-secondary));
-        color: #0b1a12;
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 1px 3px rgb(0 0 0 / 0.5);
+        color: #04140c;
     }
 
     .wordmark {
-        font-size: 18px;
+        font-size: 19px;
         font-weight: 700;
-        letter-spacing: 0.12em;
+        letter-spacing: 0.14em;
+        text-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
     }
 
-    .divider {
-        width: 1px;
-        height: 18px;
-        background: var(--border-strong);
+    .badge {
+        padding: 3px 8px;
+        border: 1px solid var(--border-strong);
+        border-radius: 3px;
+        color: var(--text-secondary);
     }
 
-    .product {
-        color: var(--text-muted);
-        font-weight: 500;
-    }
-
-    .pill {
-        --tone: var(--text-muted);
+    /* Recessed status window with an indicator LED */
+    .status {
         display: flex;
         align-items: center;
-        gap: 7px;
-        height: 28px;
+        gap: 9px;
+        height: 30px;
         padding: 0 12px;
-        border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
-        border-radius: 14px;
-        background: color-mix(in srgb, var(--tone) 10%, transparent);
-        color: var(--tone);
-        font-size: 13px;
+        border: 1px solid var(--glass-edge);
+        border-radius: 5px;
+        background: var(--glass);
+        box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.75), 0 1px 0 rgb(255 255 255 / 0.05);
+        color: var(--text-secondary);
+        font-family: var(--font-label);
+        font-size: 12px;
         font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
     }
 
-    .pill.ok { --tone: var(--ok); }
-    .pill.busy { --tone: var(--warn); }
-    .pill.searching { --tone: var(--accent-blue); }
-    .pill.danger { --tone: var(--danger); }
-
-    .dot {
-        width: 7px;
-        height: 7px;
+    .led {
+        --tone: var(--text-muted);
+        width: 8px;
+        height: 8px;
         border-radius: 50%;
         background: var(--tone);
-        box-shadow: 0 0 8px var(--tone);
+        box-shadow: 0 0 8px var(--tone), inset 0 -1px 2px rgb(0 0 0 / 0.4);
     }
 
-    .searching .dot,
-    .busy .dot {
-        animation: pulse 1.2s ease-in-out infinite;
+    .led.green { --tone: var(--led-green); }
+    .led.amber { --tone: var(--amber); }
+    .led.red { --tone: var(--led-red); }
+
+    .blink {
+        animation: blink 1s steps(2, start) infinite;
     }
 
-    @keyframes pulse {
-        50% { opacity: 0.25; }
+    @keyframes blink {
+        to { opacity: 0.2; }
     }
 </style>

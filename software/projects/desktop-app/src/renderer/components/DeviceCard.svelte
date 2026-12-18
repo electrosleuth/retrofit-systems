@@ -25,14 +25,14 @@
 <Card title="Device">
     <dl>
         {#each rows as row (row.label)}
-            <dt>{row.label}</dt>
-            <dd class="num" class:empty={!row.value}>
-                <span>{row.value ?? '—'}</span>
+            <dt class="label">{row.label}</dt>
+            <dd class="num" class:empty={!row.value} title={row.value ?? ''}>
                 {#if row.copy && row.value}
                     <button class="copy" onclick={() => copy(String(row.value))} aria-label="Copy serial number">
                         {#if copied}<Check size={12} />{:else}<Copy size={12} />{/if}
                     </button>
                 {/if}
+                <span>{row.value ?? '—'}</span>
             </dd>
         {/each}
     </dl>
@@ -42,12 +42,13 @@
     dl {
         display: grid;
         grid-template-columns: auto 1fr;
-        gap: 6px 12px;
+        align-items: center;
+        gap: 7px 12px;
         margin: 0;
     }
 
     dt {
-        color: var(--text-muted);
+        font-size: 10px;
     }
 
     dd {
@@ -58,7 +59,6 @@
         min-width: 0;
         margin: 0;
         font-weight: 600;
-        text-align: right;
         user-select: text;
     }
 
@@ -83,6 +83,6 @@
     }
 
     .copy:hover {
-        color: var(--brand-secondary);
+        color: var(--amber);
     }
 </style>

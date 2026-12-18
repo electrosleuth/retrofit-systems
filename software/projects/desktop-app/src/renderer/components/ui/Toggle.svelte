@@ -7,6 +7,7 @@
     } = $props();
 </script>
 
+<!-- Slide switch with an indicator LED -->
 <button
     class="toggle"
     role="switch"
@@ -15,46 +16,67 @@
     {disabled}
     onclick={() => onchange(!checked)}
 >
-    <span class="thumb"></span>
+    <span class="led" aria-hidden="true"></span>
+    <span class="slot" aria-hidden="true"><span class="thumb"></span></span>
 </button>
 
 <style>
     .toggle {
-        position: relative;
+        display: inline-flex;
         flex: none;
-        width: 36px;
-        height: 20px;
+        align-items: center;
+        gap: 7px;
         padding: 0;
-        border: 1px solid var(--border-strong);
-        border-radius: 10px;
-        background: var(--bg);
+        border: 0;
+        background: none;
         cursor: pointer;
-        transition: background 150ms, border-color 150ms;
-    }
-
-    .toggle[aria-checked='true'] {
-        border-color: transparent;
-        background: var(--brand-primary);
     }
 
     .toggle:disabled {
-        opacity: 0.45;
+        opacity: 0.4;
         cursor: not-allowed;
     }
 
-    .thumb {
-        position: absolute;
-        top: 2px;
-        left: 2px;
-        width: 14px;
-        height: 14px;
+    .led {
+        width: 7px;
+        height: 7px;
         border-radius: 50%;
-        background: var(--text-secondary);
-        transition: transform 150ms, background 150ms;
+        background: #2a1a1a;
+        box-shadow: inset 0 -1px 2px rgb(0 0 0 / 0.6);
+        transition: background 120ms, box-shadow 120ms;
     }
 
-    .toggle[aria-checked='true'] .thumb {
-        background: #0b1a12;
-        transform: translateX(16px);
+    [aria-checked='true'] .led {
+        background: var(--led-green);
+        box-shadow: 0 0 7px var(--led-green);
+    }
+
+    .slot {
+        position: relative;
+        width: 38px;
+        height: 18px;
+        border: 1px solid var(--glass-edge);
+        border-radius: 3px;
+        background: var(--glass);
+        box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.8), 0 1px 0 rgb(255 255 255 / 0.05);
+    }
+
+    /* Ribbed slider cap */
+    .thumb {
+        position: absolute;
+        top: 1px;
+        left: 1px;
+        width: 18px;
+        height: 14px;
+        border-radius: 2px;
+        background:
+            repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 1px, transparent 1px 3px) center / 9px 8px no-repeat,
+            linear-gradient(180deg, #4a4b52, #2f3036);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15), 0 1px 2px rgb(0 0 0 / 0.6);
+        transition: transform 140ms;
+    }
+
+    [aria-checked='true'] .thumb {
+        transform: translateX(18px);
     }
 </style>
