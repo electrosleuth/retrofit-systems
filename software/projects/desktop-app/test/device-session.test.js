@@ -79,22 +79,48 @@ test('set_setting updates stored settings after the device accepts it', async ()
     assert.equal(store.state.device.settings['aud.sub.lvl'].value, 4);
 });
 
-test('host change refreshes device info', async () => {
+const FAST_HOST_TIMEOUTS = { host_change_timeouts: { disconnect_timeout_ms: 100, reconnect_timeout_ms: 1000 } };
+
+test('host change waits for the device to restart and verifies the new host', async () => {
     let host_id = 1;
+    const ref = {};
     const { store, session } = await connected_session({
-        'rs1.setHost': params => { host_id = params.id; },
+        // Like the RCU: accept, then restart the system shortly after replying.
+        'rs1.setHost': params => {
+            host_id = params.id;
+            setTimeout(async () => {
+                await ref.transport.disconnect();
+                setTimeout(() => reconnect(ref.transport), 20);
+            }, 10);
+        },
         'device.getInfo': () => ({ serial: 'SN1', compat: 'es-rs1', hostId: host_id }),
     });
-    await new Device_Control(session).set_host(1);
+    ref.transport = session.transport;
+
+    const stages = [];
+    store.on('change', state => stages.push(state.host_change.stage));
+    await new Device_Control(session, FAST_HOST_TIMEOUTS).set_host(1);
+
     assert.equal(store.state.device.info.hostId, 2);
     assert.equal(store.state.host_change.stage, 'done');
+    assert.ok(stages.includes('rebooting'), 'reports the restart');
+    assert.equal(store.state.device.ready, true);
+});
+
+test('host change reports a host the device rejected without restarting', async () => {
+    const { store, session } = await connected_session({
+        'rs1.setHost': () => ({}),
+        'device.getInfo': () => ({ serial: 'SN1', compat: 'es-rs1', hostId: 1 }),
+    });
+    await assert.rejects(new Device_Control(session, FAST_HOST_TIMEOUTS).set_host(1), /did not accept Host B/);
+    assert.equal(store.state.host_change.stage, 'idle');
 });
 
 test('host change failure returns to idle', async () => {
     const { store, session } = await connected_session({
         'rs1.setHost': () => { throw new Error('denied'); },
     });
-    await assert.rejects(new Device_Control(session).set_host(0), /denied/);
+    await assert.rejects(new Device_Control(session, FAST_HOST_TIMEOUTS).set_host(0), /denied/);
     assert.equal(store.state.host_change.stage, 'idle');
 });
 
@@ -102,8 +128,9 @@ test('only one long-running operation runs at a time', async () => {
     let release;
     const { session } = await connected_session({
         'rs1.setHost': () => new Promise(resolve => { release = resolve; }),
+        'device.getInfo': () => ({ serial: 'SN1', compat: 'es-rs1', hostId: 1 }),
     });
-    const control = new Device_Control(session);
+    const control = new Device_Control(session, FAST_HOST_TIMEOUTS);
     const first = control.set_host(0);
     await assert.rejects(control.factory_reset(), /while host change is in progress/);
     await wait_for(() => release);

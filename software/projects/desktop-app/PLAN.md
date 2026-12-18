@@ -182,6 +182,10 @@ Open, low priority:
       check on RS-1 (drag-to-device EQ, dialogs, tooltips), `npm run dev`, packaged AppImage;
       README updated.
 
+- [x] Review fixes: host dialog selection reset by status polls (also in reset/diagnostics
+      dialogs); host change now waits for the automatic restart, verifies the new host after
+      reconnect, and reports hosts the RCU rejects (it rejects without restarting).
+
 ### Notes for review
 
 - Temperature gauge scale is 0–100 °C with warning at 70 °C and critical at 85 °C

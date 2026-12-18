@@ -2,17 +2,22 @@
 
 const { METHOD } = require('../protocol');
 const { Settings_Writer } = require('./settings-writer');
+const { User_Error } = require('../errors');
 
 const FACTORY_RESET_REBOOT_DELAY_MS = 1500;
+// The RCU saves the new host, checks in, waits ~1 s, then restarts the system. It rejects
+// unsupported hosts without restarting.
+const HOST_CHANGE_TIMEOUTS = { disconnect_timeout_ms: 8000, reconnect_timeout_ms: 45000 };
 
 /** Settings, host selection, and factory reset. */
 class Device_Control {
     /**
      * @param {import('../device-session').Device_Session} session
-     * @param {{settings_min_interval_ms?: number}} [options]
+     * @param {{settings_min_interval_ms?: number, host_change_timeouts?: typeof HOST_CHANGE_TIMEOUTS}} [options]
      */
     constructor(session, options = {}) {
         this._session = session;
+        this._host_change_timeouts = options.host_change_timeouts ?? HOST_CHANGE_TIMEOUTS;
         this._settings_writer = new Settings_Writer({
             rpc: session.rpc,
             transport: session.transport,
@@ -57,9 +62,26 @@ class Device_Control {
             console.log(`Setting host to ${host_name} (${host_id})`);
             store.update('host_change', { stage: 'changing' });
             try {
-                await rpc.call(METHOD.HOST_SET, { id: host_id });
-                const device_info = await rpc.call(METHOD.DEVICE_GET_INFO);
-                store.update('device', { info: device_info });
+                const reboot = session.wait_for_reboot(this._host_change_timeouts);
+                // Keep a failed reboot-wait from going unhandled if setHost itself fails.
+                reboot.catch(() => {});
+                try {
+                    await rpc.call(METHOD.HOST_SET, { id: host_id });
+                } catch (error) {
+                    // A reply lost to the restart still means the change is under way.
+                    if (session.transport.is_connected) {
+                        throw error;
+                    }
+                }
+                store.update('host_change', { stage: 'rebooting' });
+
+                if (await reboot === 'no-reboot') {
+                    store.update('device', { info: await rpc.call(METHOD.DEVICE_GET_INFO) });
+                }
+                // After a reboot the startup exchange has already re-read device info.
+                if (store.state.device.info?.hostId !== host_id) {
+                    throw new User_Error(`The device did not accept ${host_name} as its host.`);
+                }
                 store.update('host_change', { stage: 'done' });
             } catch (error) {
                 store.update('host_change', { stage: 'idle' });

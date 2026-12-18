@@ -57,7 +57,8 @@ export interface Firmware_Section {
 }
 
 export interface Host_Change_Section {
-    stage: 'idle' | 'changing' | 'done';
+    /** 'rebooting': the device restarts to apply the new host; 'done' after it reconnects. */
+    stage: 'idle' | 'changing' | 'rebooting' | 'done';
 }
 
 export interface Diagnostics_Section {

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import Dialog from '../ui/Dialog.svelte';
     import Alert from '../ui/Alert.svelte';
     import StepProgress from '../ui/StepProgress.svelte';
@@ -13,10 +14,14 @@
 
     const stage = $derived(app.state?.factory_reset.stage ?? 'idle');
 
+    // Reset when the dialog opens. Track only `open`; reacting to `running` would wipe the
+    // result as soon as the reset finishes.
     $effect(() => {
-        if (open && !running) {
-            requested = false;
-            error = null;
+        if (open && !untrack(() => running)) {
+            untrack(() => {
+                requested = false;
+                error = null;
+            });
         }
     });
 
