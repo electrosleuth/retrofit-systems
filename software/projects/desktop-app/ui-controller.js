@@ -289,13 +289,13 @@ function initPage() {
     });
 
     // coprocessor OTA buttons
-    document.getElementById("changeRadioModelButton").addEventListener('click', () => {
-        selectUtilityUITab("utilRadModChgContainer");
+    document.getElementById("changeHostButton").addEventListener('click', () => {
+        selectUtilityUITab("utilHostChangeContainer");
     });
-    document.getElementById("commitRadioModelChangeButton").addEventListener('click', () => {
-        ipc.send("update-radio-model" , document.getElementById("radioModelSelect").selectedIndex);
+    document.getElementById("commitHostChangeButton").addEventListener('click', () => {
+        ipc.send("update-host", document.getElementById("hostSelect").selectedIndex);
     });
-    document.getElementById("radModChgBackButton").addEventListener('click', () => {
+    document.getElementById("hostChangeBackButton").addEventListener('click', () => {
         selectTab("tabContentUtilities");
     });
 
@@ -319,8 +319,8 @@ function initPage() {
     });
 
     // clear the copro update dropdown at start
-    radioSelect = document.getElementById("radioModelSelect");
-    radioSelect.innerHTML = "";
+    hostSelect = document.getElementById("hostSelect");
+    hostSelect.innerHTML = "";
 
     // factory reset buttons
     document.getElementById("factoryResetButton").addEventListener('click', () => {
@@ -360,7 +360,7 @@ function getSettingDescription(key) {
         "med.uisnden": "Play notification sounds when Bluetooth connection or audio source changes",
         "dis.bl.pwm": "Set the brightness of Display+",
         "dis.uimode": "This sets the Display+ interface style. Choose Rich to enable track info scrolling, or Minimal for a simpler interface without scrolling.",
-        "hfp.disable": "If you don't install a microphone in the vehicle, select this option so your phone doesn't try to use the radio for phone calls. This also disables voice assistant features.",
+        "hfp.disable": "If a microphone is not installed, select this option so your phone doesn't try to use the host for phone calls. This also disables voice assistant features.",
         "med.scrub2seek": "Select this option to use the left and right directions on the 4-way pad as previous and next track rather than rewind and fast forward.",
         "aud.lnspksw": "Set whether you are using the speaker outputs or line outputs from Amp+.",
         "aud.fader": "Set the front to back audio distribution.",
@@ -370,7 +370,7 @@ function getSettingDescription(key) {
         "aud.xov.freq": "Crossover frequency for subwoofer low-ass and main speaker high-pass.",
         "aud.xolp.en": "Enable a low-pass crossover filter at the subwoofer crossover frequency on the subwoofer output.",
         "aud.xohp.en": "Enable a high-pass crossover filter at the subwoofer crossover frequency on the main speaker outputs.",
-        "tun.antmode": "Set whether the power radio antenna should be raised whenever the radio is powered on, or just when listening to a tuner band (AM/FM/WB)"
+        "tun.antmode": "Set whether the powered antenna should be raised whenever the host is powered on, or just when listening to a tuner band (AM/FM/WB)"
     };
 
     // if the key doesn't exist, return an empty string
@@ -411,7 +411,7 @@ function updateView(state)
     document.getElementById("coproFWVersionField").innerHTML = "-";
 
     document.getElementById("loadFirmwareButton").disabled = true;
-    document.getElementById("changeRadioModelButton").disabled = true;
+    document.getElementById("changeHostButton").disabled = true;
     document.getElementById("factoryResetButton").disabled = true;
     document.getElementById("collectDiagsButton").disabled = true;
 
@@ -421,18 +421,18 @@ function updateView(state)
         document.getElementById("serialField").innerHTML = state.deviceInfo["serial"];
         if (state.deviceInfo["cpFwVer"]) {
             document.getElementById("coproFWVersionField").innerHTML = state.deviceInfo["cpFwVer"];
-            document.getElementById("changeRadioModelRow").hidden = false;
+            document.getElementById("changeHostRow").hidden = false;
             
         } else {
             document.getElementById("coproFWVersionField").innerHTML = "N/A";
-            document.getElementById("changeRadioModelRow").hidden = true;
+            document.getElementById("changeHostRow").hidden = true;
         }
-        // fill in radio field if it exists in the deviceInfo object
+        // Fill in the host field if it exists in the deviceInfo object.
         if (state.deviceInfo["hostName"]) {
             document.getElementById("hostField").innerHTML = state.deviceInfo["hostName"];
         }
         document.getElementById("loadFirmwareButton").disabled = false;
-        document.getElementById("changeRadioModelButton").disabled = false;
+        document.getElementById("changeHostButton").disabled = false;
         document.getElementById("factoryResetButton").disabled = false;
         if (state.deviceInfo["crashTot"] > 0) {
             document.getElementById("collectDiagsButton").disabled = false;
@@ -444,7 +444,7 @@ function updateView(state)
         document.getElementById("coproFWVersionField").innerHTML = "-";
         document.getElementById("serialField").innerHTML = "-";
         document.getElementById("loadFirmwareButton").disabled = true;
-        document.getElementById("changeRadioModelButton").disabled = true;
+        document.getElementById("changeHostButton").disabled = true;
         document.getElementById("factoryResetButton").disabled = true;
         document.getElementById("collectDiagsButton").disabled = true;
     }
@@ -457,10 +457,10 @@ function updateView(state)
     if (state.otaState != "idle") {
         if (state.otaState == "preparing") {
             document.getElementById("mainOtaProgressBar").value = 0;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Preparing main firmware install...";
+            document.getElementById("mainOtaStatusLabel").innerHTML = "Preparing Bluetooth firmware install...";
         } else if (state.otaState == "updating") {
             document.getElementById("mainOtaProgressBar").value = state.otaPctComplete;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Updating main Bluetooth firmware: " + state.otaPctComplete.toFixed(1) + " %";
+            document.getElementById("mainOtaStatusLabel").innerHTML = "Updating Bluetooth firmware: " + state.otaPctComplete.toFixed(1) + " %";
         } else if (state.otaState == "rebooting") {
             document.getElementById("mainOtaStatusLabel").innerHTML = "Rebooting...";
         } else if (state.otaState == "complete") {
@@ -472,16 +472,16 @@ function updateView(state)
     if (state.coproOtaState != "idle" && state.coproOtaState != "done") {
         if (state.coproOtaState == "download") {
             document.getElementById("mainOtaProgressBar").value = state.otaPctComplete;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Sending radio driver firmware: " + state.otaPctComplete.toFixed(1) + " %";
+            document.getElementById("mainOtaStatusLabel").innerHTML = "Sending main firmware: " + state.otaPctComplete.toFixed(1) + " %";
         } else if (state.coproOtaState == "installStart" || state.coproOtaState == "bootloader") {
             document.getElementById("mainOtaProgressBar").value = 0;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Starting radio driver install...";
+            document.getElementById("mainOtaStatusLabel").innerHTML = "Starting main firmware install...";
         } else if (state.coproOtaState == "installWriting") {
             document.getElementById("mainOtaProgressBar").value = state.otaPctComplete;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Writing radio driver firmware: " + state.otaPctComplete.toFixed(1) + " %";
+            document.getElementById("mainOtaStatusLabel").innerHTML = "Writing main firmware: " + state.otaPctComplete.toFixed(1) + " %";
         } else if (state.coproOtaState == "finalizing") {
             document.getElementById("mainOtaProgressBar").value = 100;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Verifying radio driver firmware...";
+            document.getElementById("mainOtaStatusLabel").innerHTML = "Verifying main firmware...";
         }
     }
 
@@ -491,46 +491,44 @@ function updateView(state)
     document.getElementById("selectMainFwFileButton").disabled = some_ota_active;
     document.getElementById("mainOtaStatusLabel").hidden = !some_ota_active;
 
-    const radio_model_dropdown = document.getElementById("radioModelSelect");
+    const hostDropdown = document.getElementById("hostSelect");
 
-    // add all the supported radios to the radio select dropdown
-    if (state.supported_radio_ids) {
-        if (radio_model_dropdown.innerHTML == "") {
-            state.supported_radio_ids.forEach(radio => {
+    if (state.supportedHosts) {
+        if (hostDropdown.innerHTML == "") {
+            state.supportedHosts.forEach(host => {
                 const option = document.createElement("option");
-                option.text = radio[1];
-                radio_model_dropdown.add(option);
+                option.text = host[1];
+                hostDropdown.add(option);
             });
 
-            const curr_radio_id = state.deviceInfo ? state.deviceInfo["hostId"] : 0;
+            const currentHostId = state.deviceInfo ? state.deviceInfo["hostId"] : 0;
 
-            // find the index of the current radio in the dropdown and set it as the selected index
-            for (let i = 0; i < state.supported_radio_ids.length; i++) {
-                if (state.supported_radio_ids[i][0] == curr_radio_id) {
-                    radio_model_dropdown.selectedIndex = i;
+            for (let i = 0; i < state.supportedHosts.length; i++) {
+                if (state.supportedHosts[i][0] == currentHostId) {
+                    hostDropdown.selectedIndex = i;
                     break;
                 }
             }
         }
     } else {
-        radio_model_dropdown.innerHTML = "";
+        hostDropdown.innerHTML = "";
     }
 
-    document.getElementById("radModChgBackButton").disabled = state.coproOtaState != "idle";
-    if (state.radModChgState == "idle") {
-        document.getElementById("radModChgStatusLabel").hidden = true;
-        document.getElementById("commitRadioModelChangeButton").disabled = false;
-        document.getElementById("radModChgBackButton").disabled = false;
-    } else if (state.radModChgState == "changing") {
-        document.getElementById("radModChgStatusLabel").innerHTML = "Updating radio model...";
-        document.getElementById("radModChgStatusLabel").hidden = false;
-        document.getElementById("commitRadioModelChangeButton").disabled = true;
-        document.getElementById("radModChgBackButton").disabled = true;
-    } else if (state.radModChgState == "done") {
-        document.getElementById("radModChgStatusLabel").innerHTML = "Radio model updated! Power cycle the radio to finish.";
-        document.getElementById("radModChgStatusLabel").hidden = false;
-        document.getElementById("commitRadioModelChangeButton").disabled = true;
-        document.getElementById("radModChgBackButton").disabled = false;
+    document.getElementById("hostChangeBackButton").disabled = state.coproOtaState != "idle";
+    if (state.hostChangeState == "idle") {
+        document.getElementById("hostChangeStatusLabel").hidden = true;
+        document.getElementById("commitHostChangeButton").disabled = false;
+        document.getElementById("hostChangeBackButton").disabled = false;
+    } else if (state.hostChangeState == "changing") {
+        document.getElementById("hostChangeStatusLabel").innerHTML = "Updating host...";
+        document.getElementById("hostChangeStatusLabel").hidden = false;
+        document.getElementById("commitHostChangeButton").disabled = true;
+        document.getElementById("hostChangeBackButton").disabled = true;
+    } else if (state.hostChangeState == "done") {
+        document.getElementById("hostChangeStatusLabel").innerHTML = "Host updated! Power cycle the host to finish.";
+        document.getElementById("hostChangeStatusLabel").hidden = false;
+        document.getElementById("commitHostChangeButton").disabled = true;
+        document.getElementById("hostChangeBackButton").disabled = false;
     }
 
     if (state.diagState != "idle") {
@@ -577,7 +575,7 @@ function updateView(state)
         state.factoryResetState != "idle");
 
     document.getElementById("loadFirmwareButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
-    document.getElementById("changeRadioModelButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
+    document.getElementById("changeHostButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
     document.getElementById("collectDiagsButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
     document.getElementById("factoryResetButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
 

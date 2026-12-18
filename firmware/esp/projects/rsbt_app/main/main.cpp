@@ -293,8 +293,6 @@ public:
         settings::registerBLEService();
         settings::applyFromNVS();
 
-        register_radio_model_change_ble_service();
-
         platform::setBluetoothDiscoverable(true);
 
         printRAMUsage("Startup Complete");
@@ -304,30 +302,6 @@ public:
             mPrintStatsTimer.init(nullptr);
             mPrintStatsTimer.start();
         }
-    }
-
-    void register_radio_model_change_ble_service()
-    {
-        ble::addJSONRPCHandler("rs1", [this](string method, nlohmann::json const& params, nlohmann::json& result) -> optional<ble::Error> {
-            if (method == "setRadID") {
-                if (!params.contains("id") || !params["id"].is_number()){
-                    return make_pair(-1, "Missing or non-number \"id\" field");
-                }
-                _ctx.rbci.change_host_id(params["id"].get<uint32_t>());
-
-            } else if (method == "getSupRadIDs") {
-
-                // get the set of radio ids that are supported by both the copro and the parser
-                std::map<uint32_t, std::string> supported_host_ids;
-
-                // fill out using _ctx.supported_hosts
-                for (auto host : _ctx.supported_hosts) {
-                    supported_host_ids[host.host_id.as_uint32()] = host.host_name;
-                }
-                result["ids"] = supported_host_ids;
-            }
-            return nullopt;
-        });
     }
 
     void applyRadioState(RadioState const& rs)
@@ -427,8 +401,28 @@ public:
             } else if (method == "reboot") {
                 _ctx.rbci.reboot_system();
             }
-
             return make_pair(-1, emio::format("Unknown method: \"{}\"", method));
+        });
+
+        ble::addJSONRPCHandler("rs1", [this](string method, nlohmann::json const& params, nlohmann::json& result) -> optional<ble::Error> {
+            if (method == "setHost") {
+                if (!params.contains("id") || !params["id"].is_number()){
+                    return make_pair(-1, "Missing or non-number \"id\" field");
+                }
+                _ctx.rbci.change_host_id(params["id"].get<uint32_t>());
+
+            } else if (method == "getSupHosts") {
+
+                // Get the host IDs supported by the RCU
+                std::map<uint32_t, std::string> supported_host_ids;
+                for (auto host : _ctx.supported_hosts) {
+                    supported_host_ids[host.host_id.as_uint32()] = host.host_name;
+                }
+                result["ids"] = supported_host_ids;
+            } else {
+                return make_pair(-1, emio::format("Unknown method: \"{}\"", method));
+            }
+            return nullopt;
         });
 
         // register device info status providers

@@ -99,9 +99,9 @@
                         <td class="util-button-td"><button id="loadFirmwareButton" type="button" disabled="true" class="util-button">Update Firmware</button></td>
                         <td class="util-button-td">Update the firmware on your product to take advantage of new features or bug fixes.</td>
                     </tr>
-                    <tr id="changeRadioModelRow">
-                        <td class="util-button-td"><button id="changeRadioModelButton" type="button" disabled="true" class="util-button">Change Radio Model</button></td>
-                        <td class="util-button-td">Set or change the target radio in which your product is installed.</td>
+                    <tr id="changeHostRow">
+                        <td class="util-button-td"><button id="changeHostButton" type="button" disabled="true" class="util-button">Change Host</button></td>
+                        <td class="util-button-td">Set or change the host device in which your product is installed.</td>
                     </tr>
                     <tr>
                         <td class="util-button-td"><button id="collectDiagsButton" type="button" disabled="true" class="util-button">Collect Diagnostics</button></td>
@@ -123,16 +123,16 @@
                 <progress id="mainOtaProgressBar" value="0" max="100" hidden="true" class="progressBar"></progress>
             </div>
         </div>
-        <div class="tab-content" id="utilRadModChgContainer">
-            <button id="radModChgBackButton" type="button" class="util-back-button">Back</button>
-            <p>Change the radio model to match a new product installation.</p>
-            <div class="radio-selector-container">
-                <select id="radioModelSelect" name="radioModelSelect" class="radio-model-dropdown">
+        <div class="tab-content" id="utilHostChangeContainer">
+            <button id="hostChangeBackButton" type="button" class="util-back-button">Back</button>
+            <p>Choose the host device to match a new product installation.</p>
+            <div class="host-selector-container">
+                <select id="hostSelect" name="hostSelect" class="host-dropdown">
                     <!-- Options will be filled at runtime -->
                 </select>
             </div>
-            <button id="commitRadioModelChangeButton" type="button" class="util-button">Commit Change</button>
-            <p id="radModChgStatusLabel" class="progressLabel"></p>
+            <button id="commitHostChangeButton" type="button" class="util-button">Commit Change</button>
+            <p id="hostChangeStatusLabel" class="progressLabel"></p>
         </div>
         <div class="tab-content" id="utilDiagsContainer">
             <button id="diagsBackButton" type="button" class="util-back-button">Back</button>
