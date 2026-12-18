@@ -8,7 +8,6 @@
 
 #pragma once
 
-#include "InterCoreQueueTypes.h"
 #if LIB_FREERTOS_KERNEL
 #include "FreeRTOS.h"
 #include "task.h"

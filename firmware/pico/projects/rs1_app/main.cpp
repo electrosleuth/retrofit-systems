@@ -17,7 +17,6 @@
 #include "hardware/adc.h"
 
 #include "app_statics.h"
-#include "InterCoreQueueTypes.h"
 #include "elog.h"
 #include "crp_platform.h"
 #include "integrations.h"
