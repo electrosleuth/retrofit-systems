@@ -312,3 +312,20 @@ test('status is polled while a window is attached and paused during heavy operat
     await sleep(300);
     assert.equal(count_status_polls(transport), after_detach, 'polling continued after window closed');
 });
+
+test('a status poll cut short by a disconnect is not logged as an error', async () => {
+    const { transport, session } = await connected_session({ 'status.getAll': () => NO_REPLY });
+    session.set_window_attached(true);
+    await wait_for(() => transport.methods().filter(m => m === 'status.getAll').length >= 2);
+
+    const errors = [];
+    const original = console.error;
+    console.error = (...args) => errors.push(args.join(' '));
+    try {
+        await transport.disconnect();
+        await new Promise(resolve => setTimeout(resolve, 50));
+    } finally {
+        console.error = original;
+    }
+    assert.deepEqual(errors.filter(e => e.includes('poll')), []);
+});

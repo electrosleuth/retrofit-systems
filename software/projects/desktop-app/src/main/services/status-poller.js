@@ -1,6 +1,7 @@
 // @ts-check
 
 const { METHOD } = require('../protocol');
+const { Disconnected_Error } = require('../errors');
 
 const DEFAULT_POLL_DELAY_MS = 100;
 
@@ -62,7 +63,10 @@ class Status_Poller {
                 this._store.update('device', { status });
             }
         } catch (error) {
-            console.error('Failed to poll status:', error);
+            // A poll cut short by a disconnect is expected; the session handles the reconnect.
+            if (!(error instanceof Disconnected_Error)) {
+                console.error('Failed to poll status:', error);
+            }
         } finally {
             this._in_progress = false;
             this._schedule();

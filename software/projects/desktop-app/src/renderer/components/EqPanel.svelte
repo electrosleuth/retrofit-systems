@@ -349,7 +349,7 @@
 
     .handle .drag-label {
         fill: var(--display);
-        font-family: var(--font-display-label);
+        font-family: var(--font-display-text);
         font-size: 11px;
         font-weight: 600;
         letter-spacing: 0.05em;

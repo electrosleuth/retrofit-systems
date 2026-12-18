@@ -1,5 +1,5 @@
 import { app } from './app-state.svelte';
-import { rs1, error_message } from './bridge';
+import { rs1, error_message, is_disconnect_error } from './bridge';
 import { toasts } from './toasts.svelte';
 
 // The main process coalesces and throttles setting writes, so controls send on every change.
@@ -30,6 +30,10 @@ class Setting_Edits {
         rs1.set_setting(key, value).catch(error => {
             if (this.overrides[key]?.edited_at === edited_at) {
                 delete this.overrides[key];
+            }
+            // The connection indicator already shows a dropped link; no toast needed.
+            if (is_disconnect_error(error)) {
+                return;
             }
             toasts.show(`Couldn't change ${app.state?.device.settings?.[key]?.name ?? key}: ${error_message(error)}`);
         });

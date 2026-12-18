@@ -1,6 +1,7 @@
 // @ts-check
 
 const { METHOD } = require('../protocol');
+const { Disconnected_Error } = require('../errors');
 
 const DEFAULT_MIN_INTERVAL_MS = 150;
 
@@ -42,7 +43,7 @@ class Settings_Writer {
         this._min_interval_ms = min_interval_ms;
         /** @type {Map<string, Key_State>} */
         this._keys = new Map();
-        transport.on('disconnected', () => this._reset(new Error('BLE device disconnected')));
+        transport.on('disconnected', () => this._reset(new Disconnected_Error()));
     }
 
     /**

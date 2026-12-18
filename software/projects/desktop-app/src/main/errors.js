@@ -17,4 +17,16 @@ class Cancelled_Error extends Error {
     }
 }
 
-module.exports = { User_Error, Cancelled_Error };
+/**
+ * The BLE link dropped (or changed) before an operation finished. Expected whenever the device
+ * powers off or reboots, so callers usually handle it quietly.
+ */
+class Disconnected_Error extends Error {
+    /** @param {string} [message] */
+    constructor(message = 'BLE device disconnected') {
+        super(message);
+        this.name = 'Disconnected_Error';
+    }
+}
+
+module.exports = { User_Error, Cancelled_Error, Disconnected_Error };

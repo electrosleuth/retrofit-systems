@@ -5,7 +5,7 @@ const { METHOD, BINARY_DOMAIN } = require('./protocol');
 const { decode_inbound_frame } = require('./ble/binary-frames');
 const { Core_Dump_Receiver } = require('./ble/core-dump-receiver');
 const { Status_Poller } = require('./services/status-poller');
-const { User_Error } = require('./errors');
+const { User_Error, Disconnected_Error } = require('./errors');
 
 /**
  * Connection-level orchestration: runs the startup exchange when the transport connects,
@@ -181,7 +181,7 @@ class Device_Session extends EventEmitter {
 
     _on_disconnected() {
         this._status_poller.stop();
-        this.core_dump.abort(new Error('BLE device disconnected'));
+        this.core_dump.abort(new Disconnected_Error());
 
         const { store } = this;
         store.reset('device');

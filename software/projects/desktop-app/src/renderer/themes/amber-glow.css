@@ -28,8 +28,10 @@
     --display-faint: color-mix(in srgb, var(--display) 16%, transparent);
     --display-ghost: 11%;
     --display-glow: 3px;
-    --font-display-label: 'Doto', var(--font-label);
-    --display-label-size: 11px;
+    /* Static legends are printed glyphs; only changing text uses the 5x7 dot matrix. */
+    --font-display-label: var(--font-label);
+    --font-display-text: 'Doto', var(--font-label);
+    --display-label-size: 10px;
     --status-text: var(--display);
 
     --text: #ecebe8;

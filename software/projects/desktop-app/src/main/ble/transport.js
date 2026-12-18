@@ -1,6 +1,7 @@
 // @ts-check
 
 const { EventEmitter } = require('events');
+const { Disconnected_Error } = require('../errors');
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 15000;
 const DEFAULT_WRITE_TIMEOUT_MS = 5000;
@@ -136,7 +137,7 @@ class Ble_Transport extends EventEmitter {
         const generation = this._link_generation;
         const queued = this._gatt_queue.then(() => {
             if (!this._connected || generation !== this._link_generation) {
-                throw new Error('BLE connection changed before the operation could be sent');
+                throw new Disconnected_Error('BLE connection changed before the operation could be sent');
             }
             return operation();
         });
@@ -162,7 +163,7 @@ class Ble_Transport extends EventEmitter {
      */
     _write(characteristic, data, description) {
         if (!characteristic) {
-            return Promise.reject(new Error(`Cannot send ${description}: not connected`));
+            return Promise.reject(new Disconnected_Error(`Cannot send ${description}: not connected`));
         }
         return new Promise((resolve, reject) => {
             const timeout = setTimeout(

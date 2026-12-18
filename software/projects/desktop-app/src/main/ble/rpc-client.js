@@ -1,5 +1,7 @@
 // @ts-check
 
+const { Disconnected_Error } = require('../errors');
+
 const DEFAULT_RESPONSE_TIMEOUT_MS = 5000;
 const MAX_MESSAGE_BYTES = 1024 * 1024;
 
@@ -75,7 +77,7 @@ class Rpc_Client {
         this._pending = null;
 
         transport.on('json-data', data => this._on_data(data));
-        transport.on('disconnected', () => this._fail_pending(new Error('BLE device disconnected')));
+        transport.on('disconnected', () => this._fail_pending(new Disconnected_Error()));
     }
 
     /**

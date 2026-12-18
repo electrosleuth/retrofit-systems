@@ -6,6 +6,7 @@
 
 const { ipcMain, dialog, app } = require('electron');
 const path = require('path');
+const { Disconnected_Error } = require('./errors');
 
 /**
  * @param {object} deps
@@ -33,7 +34,11 @@ function register_ipc_handlers({ get_window, is_trusted_url, store, session, dev
             try {
                 return await handler(...args);
             } catch (error) {
-                console.error(`${channel} failed:`, error);
+                if (error instanceof Disconnected_Error) {
+                    console.log(`${channel} interrupted: ${error.message}`);
+                } else {
+                    console.error(`${channel} failed:`, error);
+                }
                 throw error;
             }
         });
