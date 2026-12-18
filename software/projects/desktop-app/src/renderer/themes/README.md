@@ -8,6 +8,7 @@ default, and its CSS also applies to plain `:root`. Brand colors, LEDs, and layo
 | Token | Purpose |
 | --- | --- |
 | `--bg`, `--bg-glow` | App background and the soft glow at its top |
+| `--radius`, `--radius-sm` | Optional: panel and button corner rounding (defaults in `../theme.css`) |
 | `--panel-top`, `--panel-bottom`, `--panel-edge`, `--panel-highlight`, `--panel-texture` | Faceplate panels |
 | `--button-top`, `--button-bottom`, `--control-cap` | Push buttons, switch and fader caps |
 | `--surface-raised`, `--surface-hover`, `--border`, `--border-strong` | Dialogs, tooltips, outlines |

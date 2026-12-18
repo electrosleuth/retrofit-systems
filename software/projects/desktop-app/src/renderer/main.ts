@@ -9,6 +9,7 @@ import '@fontsource/doto/700.css';
 import './theme.css';
 import './themes/aqua-vfd.css';
 import './themes/amber-glow.css';
+import './themes/chunky-green.css';
 import App from './App.svelte';
 import { start_state_sync } from './lib/app-state.svelte';
 import { load_segment_fonts } from './lib/fonts';

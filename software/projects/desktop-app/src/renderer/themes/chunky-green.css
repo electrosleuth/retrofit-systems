@@ -1,0 +1,55 @@
+/*
+ * Chunky Green: early-90s Ford, Alpine, and Toyota head units. Matte black plastic, chunky
+ * rounded rubber keys, bright green VFD/LCD readouts, mint-green accents (Alpine keys), and
+ * yellow warnings (Toyota buttons).
+ */
+:root[data-theme='chunky-green'] {
+    --radius: 11px;
+    --radius-sm: 8px;
+
+    --bg: #0a0b0b;
+    --bg-glow: #131514;
+
+    --panel-top: #1d1f1e;
+    --panel-bottom: #151716;
+    --panel-edge: #000;
+    --panel-highlight: rgb(255 255 255 / 0.07);
+    --panel-texture: linear-gradient(transparent, transparent);
+    --button-top: #2e312f;
+    --button-bottom: #1b1d1c;
+    --control-cap: #474b48;
+    --surface-raised: #1e201f;
+    --surface-hover: #272a28;
+    --border: #252826;
+    --border-strong: #353937;
+
+    --glass: #020703;
+    --glass-edge: #000;
+    --glass-tint: 9%;
+    --display: #62ff8f;
+    --display-dim: color-mix(in srgb, var(--display) 55%, transparent);
+    --display-faint: color-mix(in srgb, var(--display) 14%, transparent);
+    --display-ghost: 9%;
+    --display-glow: 6px;
+    --font-display-label: var(--font-label);
+    --font-display-text: var(--font-label);
+    --display-label-size: 10px;
+    --status-text: var(--display);
+
+    --text: #e9ece9;
+    --text-secondary: #b2b8b3;
+    --text-muted: #737b75;
+
+    --accent: #7dffb0;
+    --warn: #ffc93a;
+
+    --meter-low: #62ff8f;
+    --meter-mid: #e2ff4a;
+    --meter-high: var(--led-red);
+
+    --band-1: #b8ff5c;
+    --band-2: #ffd23f;
+    --band-3: #3ee6c4;
+    --band-4: #8fd8ff;
+    --band-5: #ff9a5c;
+}

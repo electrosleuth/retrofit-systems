@@ -195,8 +195,10 @@ Open, low priority:
 - [x] Themes (skins): token schema in `src/renderer/themes/README.md`, registry in
       `src/shared/themes.json`, header picker, choice persisted by the main process to
       `userData/preferences.json` (atomic writes, validated, loaded before first paint).
-      Themes: **Aqua VFD** (default; the original look) and **Amber Glow** (late-80s/90s BMW:
-      matte black, orange-amber LCD readouts with visible unlit segments, dot-matrix lettering).
+      Themes: **Aqua VFD** (default; the original look), **Amber Glow** (late-80s/90s BMW:
+      matte black, orange-amber LCD readouts with visible unlit segments, dot-matrix lettering),
+      and **Chunky Green** (early-90s Ford/Alpine/Toyota: green VFD readouts, chunky rounded
+      rubber keys, mint accents, yellow warnings).
 - [ ] Future: pick a default theme from the connected host (manual selection only for now).
 
 ### Notes for review
