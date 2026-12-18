@@ -157,14 +157,38 @@ rbci::Error checkin(rbci::system::Checkin_Rsp_Args& rsp) {
     return err;
 }
 
+void perform_graceful_reboot() {
+
+    // Tell the ESP32 to gracefully power down, stopping audio and disconnecting BT clients
+    rbci::Error err = _ctx.bt.power_down();
+    if (err != rbci::Error::none) {
+        rloge("ESP32 Power down error: %s", magic_enum::enum_name(err).data());
+    }
+
+    // actually turn off the ESP32 by driving its enable pin low
+    crp_gpio_output_conf_t esp_en_conf = {
+        .pin = GPIO_ESP_EN,
+        .initial_state = false
+    };
+    crp_gpio_register_output(esp_en_conf);
+
+    rlogi("Rebooting...", _ctx.host_id.as_uint32(), _ctx.host_id.name());
+
+    // pause briefly to take effect
+    vTaskDelay(pdMS_TO_TICKS(200));
+
+    // Reboot ourselves
+    Integration_App::reboot();
+}
+
 void handle_rbci_system_event(rbci::System_Method method, uint8_t const* payload, uint8_t size) {
     switch (method) {
         case rbci::System_Method::btm_booted: {
-            rbci::system::Checkin_Rsp_Args rsp;
-
+            rlogi("BTM boot complete");
             if (_integration_app)
                 _integration_app->bluetooth_boot_complete();
 
+            rbci::system::Checkin_Rsp_Args rsp;
             rbci::Error err = checkin(rsp);
             if (err != rbci::Error::none) {
                 rloge("Checkin failed: %s", magic_enum::enum_name(err).data());
@@ -173,6 +197,17 @@ void handle_rbci_system_event(rbci::System_Method method, uint8_t const* payload
 
                 _ctx.bt.report_supported_integrations(INTEGRATION_REGISTRATIONS);
             }
+            break;
+        }
+        case rbci::System_Method::factory_reset: {
+            rlogi("Factory reset requested, erasing all NVS keys");
+            _ctx.nvs->erase_all();
+            _ctx.nvs->commit();
+            break;
+        }
+        case rbci::System_Method::reboot: {
+            rlogi("Reboot requested, performing graceful reboot...");
+            perform_graceful_reboot();
             break;
         }
     }
@@ -209,26 +244,7 @@ void handle_rbci_integration_event(rbci::Integration_Method method, uint8_t cons
             // pause briefly while UI shows that we will be rebooting soon
             vTaskDelay(pdMS_TO_TICKS(1000));
 
-            // Tell the ESP32 to gracefully power down, stopping audio and disconnecting BT clients
-            err = _ctx.bt.power_down();
-            if (err != rbci::Error::none) {
-                rloge("ESP32 Power down error: %s", magic_enum::enum_name(err).data());
-            }
-
-            // actually turn off the ESP32 by driving its enable pin low
-            crp_gpio_output_conf_t esp_en_conf = {
-                .pin = GPIO_ESP_EN,
-                .initial_state = false
-            };
-            crp_gpio_register_output(esp_en_conf);
-
-            rlogi("Rebooting...", _ctx.host_id.as_uint32(), _ctx.host_id.name());
-
-            // pause briefly to take effect
-            vTaskDelay(pdMS_TO_TICKS(200));
-
-            // Reboot ourselves
-            Integration_App::reboot();
+            perform_graceful_reboot();
             break;
         }
     }
@@ -350,9 +366,9 @@ void main_task_run(void *arg) {
         if (!_integration_app->start())
             rloge("###### Failed to start integration app");
     } else if (find_integration_registration(_ctx.host_id) != nullptr) {
-        rlogi("Host selected with no integration app: %s. Turning ESP32 ON", _ctx.host_id.name());
+        rlogi("Host selected with no integration app: %s", _ctx.host_id.name());
     } else {
-        rloge("No integration registration for host: %s. Turning ESP32 ON", _ctx.host_id.name());
+        rloge("No integration registration for host: %s", _ctx.host_id.name());
     }
 
     crp_gpio_start();

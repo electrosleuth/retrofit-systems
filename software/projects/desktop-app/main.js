@@ -1129,7 +1129,7 @@ class BLECentral
         await new Promise(resolve => setTimeout(resolve, 1500));
 
         const rebootReq = {
-            method: "ota.reboot"
+            method: "device.reboot"
         };
         await this.sendJSONAndWaitForReply(rebootReq);
     }

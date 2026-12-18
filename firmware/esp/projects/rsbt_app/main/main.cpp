@@ -424,6 +424,8 @@ public:
                 result["crashNew"] = crashInfo.newCrashes;
                 result["lifetc"] = crashInfo.lifetimeCrashes;
                 return nullopt;
+            } else if (method == "reboot") {
+                _ctx.rbci.reboot_system();
             }
 
             return make_pair(-1, emio::format("Unknown method: \"{}\"", method));
@@ -536,6 +538,10 @@ public:
         factoryReset::registerBLEService();
         factoryReset::registerPreStartHook([this]() {
             enterUtilityMode();
+        });
+        factoryReset::registerHandler([this]() {
+            etlogi("Sending factory reset notification to RCU");
+            _ctx.rbci.factory_reset();
         });
         status::registerBLEService();
     }

@@ -86,6 +86,14 @@ public:
             reinterpret_cast<uint8_t*>(&args), sizeof(args));
     }
 
+    void factory_reset() {
+        send_rbci_request(rbci::Domain::system, static_cast<uint8_t>(rbci::System_Method::factory_reset));
+    }
+
+    void reboot_system() {
+        send_rbci_request(rbci::Domain::system, static_cast<uint8_t>(rbci::System_Method::reboot));
+    }
+
     uint8_t* get_tx_payload_buffer() {
         return _framer.get_tx_payload_buffer();
     }

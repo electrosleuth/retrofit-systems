@@ -1013,10 +1013,6 @@ private:
         }
     }
 
-    virtual void bluetooth_boot_complete() override {
-        rlogi("BTM boot complete");
-    }
-
     virtual void a2dp_state_changed(Integration_App::A2DP_State const& state) override {
         rlogi("A2DP state changed: connected=%d, transport=%s", state.connected, magic_enum::enum_name(state.transport_state).data());
         rlogi("     artist='%s', album='%s', title='%s'", state.artist.c_str(), state.album.c_str(), state.title.c_str());

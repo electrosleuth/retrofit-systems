@@ -396,7 +396,7 @@ private:
         bool is_response = data[0] & 0x1;
 
         if (is_response && _state != State::rbci_send_recv_active) {
-            rlogw("Late DC reply opcode 0x%02x dropped", data[0]);
+            rlogw("Late reply opcode 0x%02x dropped", data[0]);
         } else if (is_response) {
             if (data[0] != _rbci_expected_rsp_opcode) {
                 rlogw("Reply opcode 0x%02x, expected 0x%02x, dropped", data[0], _rbci_expected_rsp_opcode);
