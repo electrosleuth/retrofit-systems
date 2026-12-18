@@ -98,11 +98,13 @@ npm run dist:mac    # or dist:win, dist:linux
 
 Generated packages are written to `dist/`.
 
-`@stoprocent/noble` has no Linux prebuild and compiles at install time against Node headers,
-which works in Electron because it is an N-API module. Do not rebuild it against Electron
-headers (`electron-builder install-app-deps` / `@electron/rebuild`); that build crashes
-Electron's V8 sandbox on startup. `package.json` overrides `node-gyp` because the version
-`dbus-next` pulls in cannot run on current Node releases.
+Native modules (`@stoprocent/noble` has no Linux prebuild) compile at install time and are
+rebuilt for Electron during packaging; both builds work with the current Electron.
+
+`package.json` overrides a few transitive dependencies of the unmaintained `dbus-next`
+(Linux BLE): `usocket` 1.x builds on current Node, and `xml2js` 0.6 fixes a security advisory.
+Inside Electron, `dbus-next` falls back to Node's `net` socket when `usocket` cannot load, which
+is expected. A scoped `minimatch` override clears an advisory in `archiver`'s glob helper.
 
 ## Style guide
 

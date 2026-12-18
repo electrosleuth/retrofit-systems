@@ -4,7 +4,7 @@ const { EventEmitter } = require('events');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const archiver = require('archiver');
+const { ZipArchive } = require('archiver');
 const { METHOD } = require('../protocol');
 const { CancelledError, UserError } = require('../errors');
 const { compact_timestamp, readable_timestamp } = require('../time-format');
@@ -249,7 +249,7 @@ class DiagnosticsCollector extends EventEmitter {
 function zip_directory(source_dir, zip_path) {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(zip_path);
-        const archive = archiver('zip');
+        const archive = new ZipArchive();
         output.on('close', resolve);
         output.on('error', reject);
         archive.on('error', reject);

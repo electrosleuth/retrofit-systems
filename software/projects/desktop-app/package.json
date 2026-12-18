@@ -17,19 +17,23 @@
   "license": "ISC",
   "dependencies": {
     "@stoprocent/noble": "^2.8.0",
-    "archiver": "^7.0.1",
+    "archiver": "^8.0.0",
     "dbus-next": "^0.10.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.8",
-    "electron": "^36.1.0",
-    "electron-builder": "^26.0.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "typescript": "^5.9.3"
   },
   "overrides": {
-    "node-gyp": "^11.5.0"
+    "usocket": "^1.1.0",
+    "xml2js": "^0.6.2",
+    "readdir-glob": {
+      "minimatch": "^11.0.17"
+    }
   }
 }
