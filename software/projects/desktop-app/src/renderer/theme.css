@@ -1,60 +1,24 @@
 /*
- * Theme: dark, quietly vintage audio/tech hardware. Two materials:
- *   - panels: subtly brushed, beveled faceplates with silkscreen-style labels (.card, .btn)
- *   - display windows: recessed dark glass with softly glowing readouts (.glass, Vfd.svelte)
- * Brand colors are work in progress; change them here only.
+ * Shared styles and theme-independent tokens. Two materials:
+ *   - panels: beveled faceplates with silkscreen-style labels (.card, .btn)
+ *   - display windows: recessed glass with glowing readouts (.glass, Vfd.svelte)
+ *
+ * Themes (skins) live in themes/<id>.css and set the tokens listed in themes/README.md on
+ * :root[data-theme='<id>']. Brand colors are work in progress; change them here only.
  */
 :root {
-    /* Brand */
+    /* Brand: identical in every theme (header logo, wordmark, primary buttons). */
     --brand-primary: #00cc66;
     --brand-secondary: #51a7b8;
     --brand-neutral: #ede7e3;
 
-    /* Faceplate */
-    --bg: #0f1013;
-    --panel-top: #222329;
-    --panel-bottom: #1a1b1f;
-    --panel-edge: #08080a;
-    --panel-highlight: rgb(255 255 255 / 0.07);
-    --surface-raised: #26272d;
-    --surface-hover: #2e2f36;
-    --border: #2b2c32;
-    --border-strong: #3a3b42;
-
-    /* Display glass */
-    --glass: #050909;
-    --glass-edge: #010202;
-    --vfd: #74f0dc;
-    --vfd-dim: color-mix(in srgb, var(--vfd) 55%, transparent);
-    --vfd-faint: color-mix(in srgb, var(--vfd) 14%, transparent);
-
-    /* Illumination and indicators */
-    --amber: #ffad33;
+    /* Physical indicator LEDs: identical in every theme. */
     --led-green: var(--brand-primary);
     --led-red: #ff4f4a;
 
-    /* Text: warm silkscreen neutrals */
-    --text: var(--brand-neutral);
-    --text-secondary: #bdb7b0;
-    --text-muted: #7c7771;
-
-    /* EQ band colors (multicolor-display palette) */
-    --band-1: #ff6ac1;
-    --band-2: var(--amber);
-    --band-3: #b6f25a;
-    --band-4: #5cc8ff;
-    --band-5: #ff7a45;
-
-    /* Semantic */
     --ok: var(--led-green);
-    --warn: var(--amber);
     --danger: var(--led-red);
-    --focus-ring: color-mix(in srgb, var(--amber) 70%, transparent);
-
-    /* Meters: low -> high level */
-    --meter-low: var(--led-green);
-    --meter-mid: var(--amber);
-    --meter-high: var(--led-red);
+    --focus-ring: color-mix(in srgb, var(--accent) 70%, transparent);
 
     --font: 'Barlow', system-ui, sans-serif;
     --font-label: 'Barlow Semi Condensed', 'Barlow', sans-serif;
@@ -77,7 +41,7 @@ body {
     margin: 0;
     height: 100%;
     background:
-        radial-gradient(140% 90% at 50% 0%, #17181c 0%, var(--bg) 70%),
+        radial-gradient(140% 90% at 50% 0%, var(--bg-glow) 0%, var(--bg) 70%),
         var(--bg);
     color: var(--text);
     font-family: var(--font);
@@ -123,7 +87,7 @@ textarea {
     border: 1px solid var(--glass-edge);
     border-radius: 6px;
     background:
-        radial-gradient(120% 120% at 50% -30%, color-mix(in srgb, var(--vfd) 7%, transparent), transparent 60%),
+        radial-gradient(120% 120% at 50% -30%, color-mix(in srgb, var(--display) var(--glass-tint), transparent), transparent 60%),
         var(--glass);
     box-shadow:
         inset 0 2px 8px rgb(0 0 0 / 0.85),
@@ -151,9 +115,9 @@ textarea {
     padding: 0 14px;
     border: 1px solid var(--panel-edge);
     border-radius: var(--radius-sm);
-    background: linear-gradient(180deg, #303138, #232429);
+    background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.09),
+        inset 0 1px 0 var(--panel-highlight),
         0 1px 0 rgb(255 255 255 / 0.04),
         0 2px 3px rgb(0 0 0 / 0.45);
     color: var(--text-secondary);
@@ -214,7 +178,7 @@ textarea.field {
 }
 
 .field:focus {
-    border-color: color-mix(in srgb, var(--amber) 60%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
     outline: none;
 }
 

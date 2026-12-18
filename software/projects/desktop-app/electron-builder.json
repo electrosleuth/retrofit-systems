@@ -6,6 +6,7 @@
   },
   "files": [
     "src/main/**/*",
+    "src/shared/**/*",
     "src/preload.js",
     "build/renderer/**/*",
     "package.json"

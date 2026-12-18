@@ -83,6 +83,6 @@
     }
 
     .copy:hover {
-        color: var(--amber);
+        color: var(--accent);
     }
 </style>

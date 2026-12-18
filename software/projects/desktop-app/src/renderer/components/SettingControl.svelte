@@ -65,7 +65,7 @@
         padding: 0 10px;
         border: 1px solid var(--panel-edge);
         border-radius: 4px;
-        background: linear-gradient(180deg, #303138, #232429);
+        background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
         box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.45);
         color: var(--text-secondary);
         font-family: var(--font-label);
@@ -81,7 +81,7 @@
         width: 5px;
         height: 5px;
         border-radius: 50%;
-        background: #3a2a14;
+        background: color-mix(in srgb, var(--accent) 18%, #000);
     }
 
     .segmented button[aria-checked='true'] {
@@ -90,8 +90,8 @@
     }
 
     .segmented button[aria-checked='true']::before {
-        background: var(--amber);
-        box-shadow: 0 0 6px var(--amber);
+        background: var(--accent);
+        box-shadow: 0 0 6px var(--accent);
     }
 
     select.field {
@@ -117,8 +117,8 @@
     }
 
     small {
-        color: var(--vfd-dim);
-        font-family: var(--font-label);
-        font-size: 10px;
+        color: var(--display-dim);
+        font-family: var(--font-display-label);
+        font-size: var(--display-label-size);
     }
 </style>

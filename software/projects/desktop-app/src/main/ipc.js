@@ -16,8 +16,9 @@ const path = require('path');
  * @param {import('./services/device-control').Device_Control} deps.device_control
  * @param {import('./services/firmware-updater').Firmware_Updater} deps.firmware_updater
  * @param {import('./services/diagnostics').Diagnostics_Collector} deps.diagnostics
+ * @param {import('./preferences').Preferences_Store} deps.preferences
  */
-function register_ipc_handlers({ get_window, is_trusted_url, store, session, device_control, firmware_updater, diagnostics }) {
+function register_ipc_handlers({ get_window, is_trusted_url, store, session, device_control, firmware_updater, diagnostics, preferences }) {
     /**
      * Register a handler that only accepts calls from our own page. Errors reject the
      * renderer's promise; the renderer decides how to present them.
@@ -37,6 +38,14 @@ function register_ipc_handlers({ get_window, is_trusted_url, store, session, dev
             }
         });
     }
+
+    handle('preferences:get', () => preferences.values);
+    handle('preferences:set', (/** @type {any} */ changes) => {
+        if (changes === null || typeof changes !== 'object') {
+            throw new Error('Invalid preferences');
+        }
+        return preferences.update(changes);
+    });
 
     handle('state:get', () => store.snapshot());
 

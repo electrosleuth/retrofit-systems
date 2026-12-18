@@ -53,7 +53,7 @@
     .radar span {
         position: absolute;
         inset: 0;
-        border: 2px solid var(--brand-secondary);
+        border: 2px solid var(--display);
         border-radius: 50%;
         opacity: 0;
         animation: ping 2.4s ease-out infinite;
@@ -66,8 +66,8 @@
         position: absolute;
         inset: 46px;
         border-radius: 50%;
-        background: var(--brand-primary);
-        box-shadow: 0 0 24px var(--brand-primary);
+        background: var(--display);
+        box-shadow: 0 0 24px var(--display);
     }
 
     .off .radar span {

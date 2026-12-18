@@ -93,9 +93,9 @@
         width: 22px;
         /* Align with the ladder area above the readout and label rows. */
         margin-bottom: 38px;
-        color: var(--vfd-dim);
-        font-family: var(--font-label);
-        font-size: 10px;
+        color: var(--display-dim);
+        font-family: var(--font-display-label);
+        font-size: var(--display-label-size);
         text-align: right;
     }
 
@@ -113,8 +113,9 @@
     }
 
     .group .label {
-        color: var(--vfd-dim);
-        font-size: 10px;
+        color: var(--display-dim);
+        font-family: var(--font-display-label);
+        font-size: var(--display-label-size);
     }
 
     .bars {

@@ -192,6 +192,13 @@ Open, low priority:
       with indicator LEDs; warm neutral text with amber accents. Deliberately no literal
       car-radio motifs.
 
+- [x] Themes (skins): token schema in `src/renderer/themes/README.md`, registry in
+      `src/shared/themes.json`, header picker, choice persisted by the main process to
+      `userData/preferences.json` (atomic writes, validated, loaded before first paint).
+      Themes: **Aqua VFD** (default; the original look) and **Amber Glow** (late-80s/90s BMW:
+      matte black, orange-amber LCD readouts with visible unlit segments, dot-matrix lettering).
+- [ ] Future: pick a default theme from the connected host (manual selection only for now).
+
 ### Notes for review
 
 - Temperature gauge scale is 0–100 °C with warning at 70 °C and critical at 85 °C

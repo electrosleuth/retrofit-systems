@@ -88,8 +88,17 @@ export interface Customer_Info {
     notes: string;
 }
 
+/** App preferences persisted by the main process (not device settings). */
+export interface Preferences {
+    /** Theme id from src/shared/themes.json. */
+    theme: string;
+}
+
 /** API exposed by src/preload.js as `window.rs1`. */
 export interface Rs1_Bridge {
+    get_preferences(): Promise<Preferences>;
+    set_preferences(changes: Partial<Preferences>): Promise<Preferences>;
+
     get_state(): Promise<App_State>;
     on_state_changed(callback: (state: App_State) => void): () => void;
     on_diagnostics_finished(callback: () => void): () => void;

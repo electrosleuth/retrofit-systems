@@ -45,7 +45,7 @@
         border: 1px solid var(--glass-edge);
         border-radius: 2px;
         background:
-            linear-gradient(90deg, var(--vfd-dim) var(--fill), transparent var(--fill)),
+            linear-gradient(90deg, var(--display-dim) var(--fill), transparent var(--fill)),
             var(--glass);
         box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.8), 0 1px 0 rgb(255 255 255 / 0.05);
     }
@@ -56,9 +56,9 @@
         margin-top: -8px;
         border-radius: 2px;
         background:
-            linear-gradient(90deg, transparent 5px, var(--amber) 5px 7px, transparent 7px),
+            linear-gradient(90deg, transparent 5px, var(--accent) 5px 7px, transparent 7px),
             repeating-linear-gradient(0deg, rgb(0 0 0 / 0.3) 0 1px, transparent 1px 3px),
-            linear-gradient(180deg, #4a4b52, #2c2d33);
+            linear-gradient(180deg, var(--control-cap), var(--button-bottom));
         appearance: none;
         box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15), 0 1px 3px rgb(0 0 0 / 0.7);
     }
