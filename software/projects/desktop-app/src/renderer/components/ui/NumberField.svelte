@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Vfd from './Vfd.svelte';
     import { clamp, decimals_for_step, snap } from '../../lib/format';
 
     let { value, min, max, step, unit = '', label, disabled = false, onchange }: {
@@ -29,21 +30,27 @@
     }
 </script>
 
-<label class="number">
-    <input
-        class="num"
-        inputmode="decimal"
-        aria-label={label}
-        {disabled}
-        value={editing ? text : value.toFixed(decimals)}
-        onfocus={event => { editing = true; text = value.toFixed(decimals); event.currentTarget.select(); }}
-        oninput={event => (text = event.currentTarget.value)}
-        onblur={commit}
-        onkeydown={event => {
-            if (event.key === 'Enter') event.currentTarget.blur();
-            if (event.key === 'Escape') { editing = false; event.currentTarget.blur(); }
-        }}
-    />
+<!-- Shows a Vfd readout (with spaced decimal points) until focused, then the raw input text. -->
+<label class="number" class:editing class:disabled>
+    <span class="field-wrap">
+        {#if !editing}
+            <span class="readout"><Vfd text={value.toFixed(decimals)} size={12} /></span>
+        {/if}
+        <input
+            class="num"
+            inputmode="decimal"
+            aria-label={label}
+            {disabled}
+            value={editing ? text : value.toFixed(decimals)}
+            onfocus={event => { editing = true; text = value.toFixed(decimals); event.currentTarget.select(); }}
+            oninput={event => (text = event.currentTarget.value)}
+            onblur={commit}
+            onkeydown={event => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+                if (event.key === 'Escape') { editing = false; event.currentTarget.blur(); }
+            }}
+        />
+    </span>
     {#if unit}<span class="unit">{unit}</span>{/if}
 </label>
 
@@ -61,6 +68,33 @@
 
     .number:focus-within {
         border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    }
+
+    .readout {
+        position: absolute;
+        right: 4px;
+        display: flex;
+        align-items: center;
+        height: 100%;
+        pointer-events: none;
+    }
+
+    .disabled .readout {
+        opacity: 0.5;
+    }
+
+    .field-wrap {
+        position: relative;
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+    }
+
+    /* The Vfd readout stands in for the input text until the field is focused. */
+    .number:not(.editing) input {
+        color: transparent;
+        text-shadow: none;
     }
 
     input {

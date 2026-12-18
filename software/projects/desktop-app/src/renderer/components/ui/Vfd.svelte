@@ -13,9 +13,15 @@
     const parts = $derived(segment_text(text, width));
 </script>
 
+<!-- Decimal points get their own span so they can be spaced and enlarged; both layers get the
+     same treatment so ghost and lit segments stay aligned. -->
+{#snippet layer(chars: string, class_name: string)}
+    <span class={class_name} aria-hidden="true">{#each chars.split(/(\.)/) as chunk, i (i)}{#if chunk === '.'}<span class="dot">.</span>{:else}{chunk}{/if}{/each}</span>
+{/snippet}
+
 <span class="vfd {tone}" style:font-size="{size}px" aria-label={text}>
-    <span class="ghost" aria-hidden="true">{parts.ghost}</span>
-    <span class="lit" aria-hidden="true">{parts.lit}</span>
+    {@render layer(parts.ghost, 'ghost')}
+    {@render layer(parts.lit, 'lit')}
 </span>
 
 <style>
@@ -32,6 +38,14 @@
     .warn { --tone: var(--warn); }
     .green { --tone: var(--led-green); }
     .red { --tone: var(--led-red); }
+
+    /* DSEG's decimal point is a small glyph squeezed between digits; give it room and weight. */
+    .dot {
+        display: inline-block;
+        margin: 0 0.07em 0 0.05em;
+        transform: scale(1.35);
+        transform-origin: 50% 85%;
+    }
 
     .ghost {
         color: color-mix(in srgb, var(--tone) var(--display-ghost), transparent);
