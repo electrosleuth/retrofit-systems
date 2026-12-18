@@ -129,7 +129,9 @@ npm run dist:mac    # or dist:win, dist:linux
 Generated packages are written to `dist/`.
 
 Native modules (`@stoprocent/noble` has no Linux prebuild) compile at install time and are
-rebuilt for Electron during packaging; both builds work with the current Electron.
+rebuilt for Electron during packaging; both builds work with the current Electron. Packaging on
+Linux needs a C/C++ toolchain, Python 3, and the libudev headers (`libudev-dev` on
+Debian/Ubuntu, `systemd-libs` on Arch) for the `usb` module.
 
 `package.json` overrides a few transitive dependencies of the unmaintained `dbus-next`
 (Linux BLE): `usocket` 1.x builds on current Node, and `xml2js` 0.6 fixes a security advisory.
