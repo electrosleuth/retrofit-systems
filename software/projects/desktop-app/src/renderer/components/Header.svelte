@@ -1,13 +1,15 @@
 <script lang="ts">
     import AudioLines from '@lucide/svelte/icons/audio-lines';
+    import Palette from '@lucide/svelte/icons/palette';
+    import { THEME_LIST, theme, set_theme } from '../lib/theme.svelte';
     import type { Connection_State } from '../../shared/types';
     import { app } from '../lib/app-state.svelte';
 
     const CONNECTION = {
         'adapter-off': { text: 'Bluetooth off', tone: 'red' },
-        scanning: { text: 'Searching for RS-1', tone: 'amber' },
-        connecting: { text: 'Connecting', tone: 'amber' },
-        initializing: { text: 'Loading device', tone: 'amber' },
+        scanning: { text: 'Searching for RS-1', tone: 'warn' },
+        connecting: { text: 'Connecting', tone: 'warn' },
+        initializing: { text: 'Loading device', tone: 'warn' },
         connected: { text: 'Connected', tone: 'green' },
     } as const satisfies Record<Connection_State, { text: string; tone: string }>;
 
@@ -24,9 +26,19 @@
         <span class="badge label">{model ?? 'RS-1'} Dashboard</span>
     </div>
 
+    <div class="right">
+    <label class="theme" title="Display theme">
+        <Palette size={14} />
+        <select aria-label="Display theme" value={theme.current} onchange={event => set_theme(event.currentTarget.value)}>
+            {#each THEME_LIST as option (option.id)}
+                <option value={option.id}>{option.name}</option>
+            {/each}
+        </select>
+    </label>
     <div class="status" role="status">
         <span class="led {connection.tone}" class:blink={state !== 'connected' && state !== 'adapter-off'}></span>
         <span>{connection.text}</span>
+    </div>
     </div>
 </header>
 
@@ -40,8 +52,8 @@
         padding: 0 16px;
         border-bottom: 1px solid var(--panel-edge);
         background:
-            repeating-linear-gradient(90deg, rgb(255 255 255 / 0.012) 0 1px, transparent 1px 3px),
-            linear-gradient(180deg, #25262c, #1b1c20);
+            var(--panel-texture),
+            linear-gradient(180deg, var(--panel-top), var(--panel-bottom));
         box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
     }
 
@@ -87,6 +99,51 @@
         color: var(--text-secondary);
     }
 
+    .right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .theme {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 4px 0 10px;
+        border: 1px solid var(--panel-edge);
+        border-radius: 5px;
+        background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
+        box-shadow: inset 0 1px 0 var(--panel-highlight), 0 1px 2px rgb(0 0 0 / 0.4);
+        color: var(--text-muted);
+        cursor: pointer;
+    }
+
+    .theme:hover {
+        color: var(--text-secondary);
+    }
+
+    .theme select {
+        height: 100%;
+        padding: 0 4px;
+        border: 0;
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: var(--font-label);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        outline: none;
+        cursor: pointer;
+    }
+
+    .theme select option {
+        background: var(--surface-raised);
+        color: var(--text);
+        text-transform: none;
+    }
+
     /* Recessed status window with an indicator LED */
     .status {
         display: flex;
@@ -98,8 +155,8 @@
         border-radius: 5px;
         background: var(--glass);
         box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.75), 0 1px 0 rgb(255 255 255 / 0.05);
-        color: var(--text-secondary);
-        font-family: var(--font-label);
+        color: var(--status-text);
+        font-family: var(--font-display-label);
         font-size: 12px;
         font-weight: 600;
         letter-spacing: 0.1em;
@@ -116,7 +173,7 @@
     }
 
     .led.green { --tone: var(--led-green); }
-    .led.amber { --tone: var(--amber); }
+    .led.warn { --tone: var(--warn); }
     .led.red { --tone: var(--led-red); }
 
     .blink {

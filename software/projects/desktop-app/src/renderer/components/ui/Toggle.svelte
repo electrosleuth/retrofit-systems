@@ -71,7 +71,7 @@
         border-radius: 2px;
         background:
             repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 1px, transparent 1px 3px) center / 9px 8px no-repeat,
-            linear-gradient(180deg, #4a4b52, #2f3036);
+            linear-gradient(180deg, var(--control-cap), var(--button-bottom));
         box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15), 0 1px 2px rgb(0 0 0 / 0.6);
         transition: transform 140ms;
     }

@@ -2,12 +2,12 @@
     import { segment_text } from '../../lib/segment';
 
     // Glowing 7-segment numeric readout with faint unlit segments behind it.
-    let { text, width = 0, size = 16, tone = 'vfd' }: {
+    let { text, width = 0, size = 16, tone = 'display' }: {
         text: string;
         /** Minimum digit cells; unlit cells show as ghost segments. */
         width?: number;
         size?: number;
-        tone?: 'vfd' | 'amber' | 'green' | 'red';
+        tone?: 'display' | 'warn' | 'green' | 'red';
     } = $props();
 
     const parts = $derived(segment_text(text, width));
@@ -20,7 +20,7 @@
 
 <style>
     .vfd {
-        --tone: var(--vfd);
+        --tone: var(--display);
         position: relative;
         display: inline-block;
         font-family: var(--font-seg7);
@@ -29,18 +29,18 @@
         white-space: pre;
     }
 
-    .amber { --tone: var(--amber); }
+    .warn { --tone: var(--warn); }
     .green { --tone: var(--led-green); }
     .red { --tone: var(--led-red); }
 
     .ghost {
-        color: color-mix(in srgb, var(--tone) 7%, transparent);
+        color: color-mix(in srgb, var(--tone) var(--display-ghost), transparent);
     }
 
     .lit {
         position: absolute;
         inset: 0;
         color: var(--tone);
-        text-shadow: 0 0 5px color-mix(in srgb, var(--tone) 45%, transparent);
+        text-shadow: 0 0 var(--display-glow) color-mix(in srgb, var(--tone) 45%, transparent);
     }
 </style>

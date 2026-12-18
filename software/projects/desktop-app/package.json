@@ -26,6 +26,7 @@
     "@eslint/js": "^10.0.1",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@fontsource/doto": "^5.3.1",
     "@lucide/svelte": "^1.94.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",

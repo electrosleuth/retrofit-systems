@@ -73,7 +73,7 @@
         padding: 0 10px;
         border: 1px solid var(--panel-edge);
         border-radius: var(--radius-sm);
-        background: linear-gradient(180deg, #303138, #222328);
+        background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
         box-shadow:
             inset 0 1px 0 rgb(255 255 255 / 0.09),
             0 2px 3px rgb(0 0 0 / 0.45);
@@ -115,11 +115,11 @@
         border: 1px solid var(--glass-edge);
         border-radius: 3px;
         background: var(--glass);
-        color: var(--amber);
+        color: var(--accent);
         font-family: var(--font-seg7);
         font-size: 10px;
         line-height: 16px;
         text-align: center;
-        text-shadow: 0 0 5px var(--amber);
+        text-shadow: 0 0 5px var(--accent);
     }
 </style>

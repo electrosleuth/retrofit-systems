@@ -16,6 +16,7 @@ const { Device_Control } = require('./services/device-control');
 const { Firmware_Updater } = require('./services/firmware-updater');
 const { Diagnostics_Collector } = require('./services/diagnostics');
 const { register_ipc_handlers, make_save_path_chooser } = require('./ipc');
+const { Preferences_Store } = require('./preferences');
 
 const SHOW_DEV_TOOLS = process.env.RS_DEV_TOOLS === '1';
 // Set by `npm run dev` (scripts/dev.mjs) to load the renderer from the Vite dev server.
@@ -55,7 +56,7 @@ function create_window() {
         height: 760,
         minWidth: 1000,
         minHeight: 660,
-        backgroundColor: '#16161e',
+        backgroundColor: '#0f1013',
         show: false,
         webPreferences: {
             preload: path.join(__dirname, '..', 'preload.js'),
@@ -110,9 +111,13 @@ function start_device_session() {
     store.on('change', state => send_to_window('state:changed', state));
     diagnostics.on('finished', () => send_to_window('diagnostics:finished'));
 
+    const preferences = new Preferences_Store(path.join(app.getPath('userData'), 'preferences.json'));
+    preferences.load();
+
     register_ipc_handlers({
         get_window,
         is_trusted_url,
+        preferences,
         store,
         session,
         device_control: new Device_Control(session),

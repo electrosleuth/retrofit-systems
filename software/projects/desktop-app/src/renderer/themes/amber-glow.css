@@ -1,0 +1,52 @@
+/*
+ * Amber Glow: late-80s/90s BMW head units. Matte black plastic, white silkscreen, orange-amber
+ * readouts on near-black backlit LCD glass (unlit segments faintly visible), 5x7 dot-matrix
+ * lettering inside the displays.
+ */
+:root[data-theme='amber-glow'] {
+    --bg: #09090a;
+    --bg-glow: #121213;
+
+    --panel-top: #18181a;
+    --panel-bottom: #131315;
+    --panel-edge: #000;
+    --panel-highlight: rgb(255 255 255 / 0.05);
+    --panel-texture: linear-gradient(transparent, transparent);
+    --button-top: #232325;
+    --button-bottom: #19191b;
+    --control-cap: #3a3a3d;
+    --surface-raised: #1c1c1e;
+    --surface-hover: #242426;
+    --border: #232325;
+    --border-strong: #333336;
+
+    --glass: #070504;
+    --glass-edge: #000;
+    --glass-tint: 5%;
+    --display: #ff9c2a;
+    --display-dim: color-mix(in srgb, var(--display) 60%, transparent);
+    --display-faint: color-mix(in srgb, var(--display) 16%, transparent);
+    --display-ghost: 11%;
+    --display-glow: 3px;
+    --font-display-label: 'Doto', var(--font-label);
+    --display-label-size: 11px;
+    --status-text: var(--display);
+
+    --text: #ecebe8;
+    --text-secondary: #bab8b4;
+    --text-muted: #7b7976;
+
+    --accent: #ff9c2a;
+    --warn: #ff5c2a;
+
+    --meter-low: #ff9c2a;
+    --meter-mid: #ff7a1f;
+    --meter-high: var(--led-red);
+
+    /* Monochrome display: bands are told apart by their numbers and amber shades. */
+    --band-1: #ffe08a;
+    --band-2: #ffc24d;
+    --band-3: #ffa64a;
+    --band-4: #ff8a3d;
+    --band-5: #ff6b4a;
+}

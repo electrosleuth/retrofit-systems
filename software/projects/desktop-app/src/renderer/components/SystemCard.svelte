@@ -76,8 +76,9 @@
     }
 
     .uptime > .label {
-        color: var(--vfd-dim);
-        font-size: 10px;
+        color: var(--display-dim);
+        font-family: var(--font-display-label);
+        font-size: var(--display-label-size);
     }
 
     .clock {
@@ -88,7 +89,8 @@
 
     .unit {
         margin-right: 6px;
-        color: var(--vfd-dim);
+        color: var(--display-dim);
+        font-family: var(--font-display-label);
     }
 
     dl {

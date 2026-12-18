@@ -4,11 +4,18 @@
     "noEmit": true,
     "module": "commonjs",
     "target": "es2022",
-    "lib": ["es2023"],
-    "types": ["node"],
+    "lib": [
+      "es2023"
+    ],
+    "types": [
+      "node"
+    ],
     "strict": false,
     "skipLibCheck": true,
-    "maxNodeModuleJsDepth": 0
+    "maxNodeModuleJsDepth": 0,
+    "resolveJsonModule": true
   },
-  "include": ["src/main/**/*.js"]
+  "include": [
+    "src/main/**/*.js"
+  ]
 }

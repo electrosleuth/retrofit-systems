@@ -150,9 +150,9 @@
             <svg bind:this={svg} {width} {height} role="group" aria-label="Equalizer response">
                 <defs>
                     <linearGradient id="eq-fill" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stop-color="var(--vfd)" stop-opacity="0.28" />
-                        <stop offset="50%" stop-color="var(--vfd)" stop-opacity="0.02" />
-                        <stop offset="100%" stop-color="var(--vfd)" stop-opacity="0.28" />
+                        <stop offset="0%" stop-color="var(--display)" stop-opacity="0.28" />
+                        <stop offset="50%" stop-color="var(--display)" stop-opacity="0.02" />
+                        <stop offset="100%" stop-color="var(--display)" stop-opacity="0.28" />
                     </linearGradient>
                 </defs>
 
@@ -265,22 +265,22 @@
 
     /* Scope graticule */
     .grid {
-        stroke: var(--vfd-faint);
+        stroke: var(--display-faint);
         stroke-width: 1;
         stroke-dasharray: 1 3;
     }
 
     .zero {
-        stroke: var(--vfd-dim);
+        stroke: var(--display-dim);
         stroke-width: 1;
         stroke-dasharray: 2 2;
         opacity: 0.6;
     }
 
     .axis {
-        fill: var(--vfd-dim);
-        font-family: var(--font-label);
-        font-size: 10px;
+        fill: var(--display-dim);
+        font-family: var(--font-display-label);
+        font-size: var(--display-label-size);
         letter-spacing: 0.05em;
     }
 
@@ -296,9 +296,9 @@
 
     .total {
         fill: none;
-        stroke: var(--vfd);
+        stroke: var(--display);
         stroke-width: 2.25;
-        filter: drop-shadow(0 0 4px var(--vfd));
+        filter: drop-shadow(0 0 4px var(--display));
     }
 
     .handle {
@@ -328,7 +328,7 @@
 
     /* Knob cap with a colored index ring */
     .cap {
-        fill: #2a2b31;
+        fill: var(--button-bottom);
         stroke: #08080a;
         stroke-width: 1;
     }
@@ -348,8 +348,8 @@
     }
 
     .handle .drag-label {
-        fill: var(--vfd);
-        font-family: var(--font-label);
+        fill: var(--display);
+        font-family: var(--font-display-label);
         font-size: 11px;
         font-weight: 600;
         letter-spacing: 0.05em;

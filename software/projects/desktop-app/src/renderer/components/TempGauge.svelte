@@ -41,7 +41,7 @@
         Math.min(SEGMENTS - MIN_RED_SEGMENTS, Math.ceil(((critical - min) / (max - min)) * SEGMENTS))
     );
     const tone = $derived(
-        celsius === null ? 'vfd' : celsius >= critical ? 'red' : celsius >= warn ? 'amber' : 'vfd'
+        celsius === null ? 'display' : celsius >= critical ? 'red' : celsius >= warn ? 'warn' : 'display'
     );
 </script>
 
@@ -59,14 +59,14 @@
 
 <style>
     .gauge {
-        --tone: var(--vfd);
+        --tone: var(--display);
         position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
     }
 
-    .amber { --tone: var(--amber); }
+    .warn { --tone: var(--warn); }
     .red { --tone: var(--led-red); }
 
     svg {

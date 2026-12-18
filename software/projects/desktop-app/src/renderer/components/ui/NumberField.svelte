@@ -60,7 +60,7 @@
     }
 
     .number:focus-within {
-        border-color: color-mix(in srgb, var(--amber) 60%, transparent);
+        border-color: color-mix(in srgb, var(--accent) 60%, transparent);
     }
 
     input {
@@ -69,11 +69,11 @@
         padding: 0 4px 0 8px;
         border: 0;
         background: none;
-        color: var(--vfd);
+        color: var(--display);
         font-family: var(--font-seg7);
         font-size: 12px;
         text-align: right;
-        text-shadow: 0 0 5px color-mix(in srgb, var(--vfd) 50%, transparent);
+        text-shadow: 0 0 5px color-mix(in srgb, var(--display) 50%, transparent);
         outline: none;
         user-select: text;
     }
@@ -84,9 +84,9 @@
 
     .unit {
         padding-right: 8px;
-        color: var(--vfd-dim);
-        font-family: var(--font-label);
-        font-size: 10px;
+        color: var(--display-dim);
+        font-family: var(--font-display-label);
+        font-size: var(--display-label-size);
         letter-spacing: 0.05em;
     }
 </style>

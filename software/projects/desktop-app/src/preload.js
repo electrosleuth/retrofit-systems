@@ -15,6 +15,9 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('rs1', {
+    get_preferences: () => ipcRenderer.invoke('preferences:get'),
+    set_preferences: changes => ipcRenderer.invoke('preferences:set', changes),
+
     get_state: () => ipcRenderer.invoke('state:get'),
     on_state_changed: callback => subscribe('state:changed', callback),
     on_diagnostics_finished: callback => subscribe('diagnostics:finished', callback),

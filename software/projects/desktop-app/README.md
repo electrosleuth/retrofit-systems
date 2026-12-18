@@ -25,7 +25,8 @@ for configuring and maintaining an installation.
 - A second BLE characteristic for binary firmware and core-dump transfers
 - [Svelte 5](https://svelte.dev/) + TypeScript for the renderer, built with [Vite](https://vite.dev/)
 - [Barlow](https://fonts.google.com/specimen/Barlow) and Barlow Semi Condensed (bundled via
-  `@fontsource`), [DSEG7](https://www.keshikan.net/fonts-e.html) for 7-segment readouts, and
+  `@fontsource`), [DSEG7](https://www.keshikan.net/fonts-e.html) for 7-segment readouts,
+  [Doto](https://fonts.google.com/specimen/Doto) for dot-matrix display lettering, and
   [Lucide](https://lucide.dev/) icons
 - `archiver` for diagnostic ZIP creation
 
@@ -45,7 +46,10 @@ src/main/services/            firmware update, diagnostics, settings/host/reset,
 src/shared/types.ts           App_State and window.rs1 types shared by main (JSDoc) and renderer
 src/preload.js                contextBridge API exposed to the renderer as window.rs1
 src/renderer/App.svelte       single-screen layout
-src/renderer/theme.css        color, font, and spacing tokens (brand colors live here)
+src/renderer/theme.css        shared styles and theme-independent tokens (brand colors live here)
+src/renderer/themes/          one CSS file per theme (skin); see themes/README.md
+src/shared/themes.json        theme registry (id, display name); first entry is the default
+src/main/preferences.js       app preferences (theme) persisted to userData/preferences.json
 src/renderer/components/      cards, meters, EQ, settings, utility dialogs, ui/ primitives
 src/renderer/lib/             state sync, setting edits, EQ/meter math, formatting
 scripts/dev.mjs               `npm run dev`: Vite dev server + Electron with hot reload
@@ -55,6 +59,11 @@ test/                         node:test unit tests, including a fake RS-1 for se
 The renderer runs sandboxed with context isolation and no Node access. It talks to the main
 process only through `window.rs1` (see `src/preload.js`); the main process owns all device state
 and pushes snapshots to the renderer, which renders them as a function of that state.
+
+The theme (skin) is chosen in the header and saved to `preferences.json` in Electron's
+`userData` folder. Themes change the display look and feel (readout color, display glass, EQ
+curve and bands, meters, panel material); brand colors and layout stay the same. To add one,
+follow `src/renderer/themes/README.md`.
 
 Settings are generated from the device's `settings.getAll` metadata, so new firmware settings
 appear without UI changes; add friendlier names and descriptions in

@@ -32,7 +32,7 @@
         border: 1px solid var(--panel-edge);
         border-radius: var(--radius);
         background:
-            repeating-linear-gradient(90deg, rgb(255 255 255 / 0.012) 0 1px, transparent 1px 3px),
+            var(--panel-texture),
             linear-gradient(180deg, var(--panel-top), var(--panel-bottom));
         box-shadow:
             inset 0 1px 0 var(--panel-highlight),
