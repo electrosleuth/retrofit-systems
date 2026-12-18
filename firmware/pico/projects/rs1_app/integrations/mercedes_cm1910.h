@@ -46,7 +46,7 @@ public:
             if (_state == State::run) {
 
                 if (_seg_idx == 0 && !sof) {
-                    rlogw("CM1910 segment 0 is not a SOF, re-syncing");
+                    elogw("CM1910 segment 0 is not a SOF, re-syncing");
                     _state = State::sync;
                     _seg_idx = -1;
                     continue;
@@ -62,7 +62,7 @@ public:
                 if (_seg_idx == 4) {
                     if (_frame_bitfield != _prev_frame_bitfield) {
 
-                        rlogd("CM1910 button frame changed: %016llx", _frame_bitfield);
+                        elogd("CM1910 button frame changed: {:016x}", _frame_bitfield);
 
                         uint32_t btn_bf = 0;
 
@@ -183,7 +183,7 @@ public:
             },
             // called from within the processFrame() method when a button change is detected
             .on_button_change = [this](uint32_t buttonBitfield) {
-                rlogd("CM1910 button bitfield changed: 0x%08x", buttonBitfield);
+                elogd("CM1910 button bitfield changed: 0x{:08x}", buttonBitfield);
                 place_button_frame(buttonBitfield);
             }
         };
@@ -258,21 +258,21 @@ private:
                             break;
                         }
                         if (len > 32) {
-                            rloge("I2C SNIFF: Message size (%d) too large to send, dropping\n", len);
+                            eloge("I2C SNIFF: Message size ({}) too large to send, dropping", len);
                             break;
                         }
 
-                        // rlogd_buf(data, len, "I2C Sniff Rx: ");
+                        // elogd_buf(data, len, "I2C Sniff Rx");
 
                         uint8_t reg_addr = data[0] & 0x7F;
                         if (reg_addr == TEA6880_REG_ADDR_SSEL) {
                             TEA6880_MSS source = (TEA6880_MSS)(data[1] & 0x07);
                             if (source == TEA6880_MSS::input_a) {
-                                rlogi("TEA6880 WB source selected");
+                                elogi("TEA6880 WB source selected");
                                 _state_vector.shsrc_selected = true;
                                 notify_state_update();
                             } else {
-                                rlogi("TEA6880 non-WB source selected: %d", (int)source);
+                                elogi("TEA6880 non-WB source selected: {}", (int)source);
                                 _state_vector.shsrc_selected = false;
                                 notify_state_update();
                             }
@@ -292,7 +292,7 @@ private:
 
     void notify_state_update()
     {
-        rlogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE: ");
+        elogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE");
         on_state_change((uint8_t*)&_state_vector, STATE_VECTOR_LEN);
     }
 

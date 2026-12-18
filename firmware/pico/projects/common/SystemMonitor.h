@@ -7,7 +7,7 @@
 #pragma once
 
 #include "electrosleuth/utility/Timer.h"
-#include "rlog.h"
+#include "elog.h"
 #include "crp_platform.h"
 
 #include "pico/stdlib.h"
@@ -95,11 +95,11 @@ public:
 
             // check for fatal errors in the PIO state machines
             if (pio0->fdebug) {
-                rloge("Fatal PIO0 FIFO error: {:08X}. Restarting...", pio0->fdebug);
+                eloge("Fatal PIO0 FIFO error: {:08X}. Restarting...", pio0->fdebug);
                 software_reset();
             }
             if (pio1->fdebug) {
-                rloge("Fatal PIO1 FIFO error: {:08X}. Restarting...", pio1->fdebug);
+                eloge("Fatal PIO1 FIFO error: {:08X}. Restarting...", pio1->fdebug);
                 software_reset();
             }
 

@@ -98,19 +98,19 @@ public:
         uint64_t now_ms = get_time_ms();
         if (len && _state != State::preamble && now_ms - _last_rx_time_ms > RX_MSG_TIMEOUT_MS) {
             // timeout waiting for rest of message, reset state
-            // rlogw("Framer Rx timeout");
+            // elogw("Framer Rx timeout");
             reset();
         }
         _last_rx_time_ms = now_ms;
 
         uint16_t consumed = 0;
         while (consumed < len) {
-            // rlogd("Framer state: %d, consumed: %d, len: %d", static_cast<int>(_state), consumed, len);
+            // elogd("Framer state: {}, consumed: {}, len: {}", static_cast<int>(_state), consumed, len);
             switch (_state) {
                 case State::preamble:
                     _preamble_scratch <<= 8;
                     _preamble_scratch |= data[consumed];
-                    // rlogd("Preamble scratch: 0x%04x", _preamble_scratch);
+                    // elogd("Preamble scratch: 0x{:04X}", _preamble_scratch);
                     consumed++;
                     if (_preamble_scratch == PREAMBLE) {
                         _state = State::header;
@@ -126,7 +126,7 @@ public:
                     _rx_idx_within_state++;
                     if (_rx_idx_within_state == sizeof(HeaderType)) {
                         _curr_header.from(_header_bytes);
-                        // rlogd("HDR Rx, payload_len: %d, crc_is_32bit: %d", _curr_header.payload_len, _curr_header.crc_is_32bit);
+                        // elogd("HDR Rx, payload_len: {}, crc_is_32bit: {}", _curr_header.payload_len, _curr_header.crc_is_32bit);
                         if (_curr_header.payload_len <= MAX_RX_PAYLOAD_LEN) {
                             _rx_idx_within_state = 0;
                             _state = State::payload;
@@ -167,7 +167,7 @@ public:
                         if (_crc_bytes == calc_crc) {
                             message_received(Framer_Error::none, _rx_buffer.data() + sizeof(HeaderType), _curr_header.payload_len);
                         } else {
-                            // rloge("Framer CRC32 mismatch: received 0x%08x, expected 0x%08x", _crc_bytes, calc_crc);
+                            // eloge("Framer CRC32 mismatch: received 0x{:08x}, expected 0x{:08x}", _crc_bytes, calc_crc);
                             message_received(Framer_Error::corrupt_message, nullptr, 0);
                         }
                         reset();

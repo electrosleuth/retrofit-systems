@@ -18,7 +18,7 @@
 
 #include "app_statics.h"
 #include "InterCoreQueueTypes.h"
-#include "rlog.h"
+#include "elog.h"
 #include "crp_platform.h"
 #include "integrations.h"
 
@@ -37,7 +37,7 @@ std::unique_ptr<Integration_App> _integration_app;
 // forward async RBCI received messages to the main task queue
 void rbci_async_rx_callback(es::Framer_Error error, uint8_t const* data, uint16_t len) {
     if (error != es::Framer_Error::none) {
-        rloge("Framer async RX error: %s", magic_enum::enum_name(error).data());
+        eloge("Framer async RX error: {}", magic_enum::enum_name(error));
         return;
     }
 
@@ -48,7 +48,7 @@ void rbci_async_rx_callback(es::Framer_Error error, uint8_t const* data, uint16_
     event.rbci_async_rx.size = len;
 
     if (len > BT_UART_MAX_ASYNC_RX_MSG_SIZE) {
-        rloge("Async RX message too large: %d", len);
+        eloge("Async RX message too large: {}", len);
         return;
     }
     memcpy(event.rbci_async_rx.payload, data, len);
@@ -62,16 +62,16 @@ void print_welcome()
     pico_get_unique_board_id(&boardId);
     uint64_t uniqueID = *(uint64_t*)boardId.id;
 
-    rlogi("=======================================================");
-    rlogi("|               Electrosleuth RS-1 App                |");
-    rlogi("=======================================================");
-    rlogi("         Board Id:    0x%llX", uniqueID);
-    rlogi("       FW Version:    %d.%d.%d",
+    elogi("=======================================================");
+    elogi("|               Electrosleuth RS-1 App                |");
+    elogi("=======================================================");
+    elogi("         Board Id:    0x{:X}", uniqueID);
+    elogi("       FW Version:    {}.{}.{}",
         PROJECT_VERSION_MAJOR,
         PROJECT_VERSION_MINOR,
         PROJECT_VERSION_PATCH
     );
-    rlogi("=======================================================");
+    elogi("=======================================================");
 }
 
 void configure_internal_temp_sensor()
@@ -94,7 +94,7 @@ void handle_rbci_media_event(rbci::Media_Method method, uint8_t const* payload, 
     switch (method) {
         case rbci::Media_Method::a2dp_state_change: {
             if (size < sizeof(rbci::media::A2DP_State_Change_Notification_Args) - 1) {
-                rloge("Invalid A2DP state change notification size: expected %d, got %d", sizeof(rbci::media::A2DP_State_Change_Notification_Args) - 1, size);
+                eloge("Invalid A2DP state change notification size: expected {}, got {}", sizeof(rbci::media::A2DP_State_Change_Notification_Args) - 1, size);
                 break;
             }
             auto const* args = reinterpret_cast<rbci::media::A2DP_State_Change_Notification_Args const*>(payload);
@@ -104,8 +104,8 @@ void handle_rbci_media_event(rbci::Media_Method method, uint8_t const* payload, 
             uint32_t strings_len =
                 args->artist_str_len + args->album_str_len + args->track_str_len;
             if (strings_len > size - strings_offset) {
-                rloge("Invalid A2DP metadata length: expected %lu string bytes, got %u",
-                    static_cast<unsigned long>(strings_len), size - strings_offset);
+                eloge("Invalid A2DP metadata length: expected {} string bytes, got {}",
+                    strings_len, size - strings_offset);
                 break;
             }
 
@@ -162,7 +162,7 @@ void perform_graceful_reboot() {
     // Tell the ESP32 to gracefully power down, stopping audio and disconnecting BT clients
     rbci::Error err = _ctx.bt.power_down();
     if (err != rbci::Error::none) {
-        rloge("ESP32 Power down error: %s", magic_enum::enum_name(err).data());
+        eloge("ESP32 Power down error: {}", magic_enum::enum_name(err));
     }
 
     // actually turn off the ESP32 by driving its enable pin low
@@ -172,7 +172,7 @@ void perform_graceful_reboot() {
     };
     crp_gpio_register_output(esp_en_conf);
 
-    rlogi("Rebooting...", _ctx.host_id.as_uint32(), _ctx.host_id.name());
+    elogi("Rebooting...");
 
     // pause briefly to take effect
     vTaskDelay(pdMS_TO_TICKS(200));
@@ -184,29 +184,29 @@ void perform_graceful_reboot() {
 void handle_rbci_system_event(rbci::System_Method method, uint8_t const* payload, uint8_t size) {
     switch (method) {
         case rbci::System_Method::btm_booted: {
-            rlogi("BTM boot complete");
+            elogi("BTM boot complete");
             if (_integration_app)
                 _integration_app->bluetooth_boot_complete();
 
             rbci::system::Checkin_Rsp_Args rsp;
             rbci::Error err = checkin(rsp);
             if (err != rbci::Error::none) {
-                rloge("Checkin failed: %s", magic_enum::enum_name(err).data());
+                eloge("Checkin failed: {}", magic_enum::enum_name(err));
             } else {
-                rlogd("Checkin successful, BTM version: %d.%d.%d", rsp.btm_version_major, rsp.btm_version_minor, rsp.btm_version_patch);
+                elogi("Checkin successful, BTM version: {}.{}.{}", rsp.btm_version_major, rsp.btm_version_minor, rsp.btm_version_patch);
 
                 _ctx.bt.report_supported_integrations(INTEGRATION_REGISTRATIONS);
             }
             break;
         }
         case rbci::System_Method::factory_reset: {
-            rlogi("Factory reset requested, erasing all NVS keys");
+            elogi("Factory reset requested, erasing all NVS keys");
             _ctx.nvs->erase_all();
             _ctx.nvs->commit();
             break;
         }
         case rbci::System_Method::reboot: {
-            rlogi("Reboot requested, performing graceful reboot...");
+            elogi("Reboot requested, performing graceful reboot...");
             perform_graceful_reboot();
             break;
         }
@@ -223,7 +223,7 @@ void handle_rbci_integration_event(rbci::Integration_Method method, uint8_t cons
 
             rhid::Id requested_host(args->host_id);
             if (find_integration_registration(requested_host) == nullptr) {
-                rlogw("Rejecting unsupported host ID: 0x%x", args->host_id);
+                elogw("Rejecting unsupported host ID: 0x{:X}", args->host_id);
                 break;
             }
 
@@ -232,13 +232,13 @@ void handle_rbci_integration_event(rbci::Integration_Method method, uint8_t cons
             _ctx.nvs->set_u32(NVS_KEY_HOST_ID, _ctx.host_id.as_uint32());
             _ctx.nvs->commit();
 
-            rlogi("Accepted new host ID: 0x%x (%s). Informing BTM and powering down...", _ctx.host_id.as_uint32(), _ctx.host_id.name());
+            elogi("Accepted new host ID: 0x{:X} ({}). Informing BTM and powering down...", _ctx.host_id.as_uint32(), _ctx.host_id.name());
 
             // checkin with BTM with new host ID and name so it can use the correct values on next boot
             rbci::system::Checkin_Rsp_Args rsp;
             rbci::Error err = checkin(rsp);
             if (err != rbci::Error::none) {
-                rloge("Host-change BTM checkin failed: %s", magic_enum::enum_name(err).data());
+                eloge("Host-change BTM checkin failed: {}", magic_enum::enum_name(err));
             }
 
             // pause briefly while UI shows that we will be rebooting soon
@@ -320,6 +320,7 @@ void handle_main_task_event(Main_Task_Event const& event) {
 }
 
 void main_task_run(void *arg) {
+    elog::set_task_color(MAIN_TASK_LOG_COLOR);
 
     crp_debug_uart_conf_t conf = {
         .tx_pin = PLATPIN_UART_DEBUG_TX,
@@ -336,7 +337,7 @@ void main_task_run(void *arg) {
     _ctx.nvs = NVSOnboard::getInstance(ERASE_NVS_ON_STARTUP);
     uint32_t numKeys = _ctx.nvs->numKeys();
     if (numKeys == 0) {
-        elogi("No keys found in NVS, possibly uninitialized NVS region. Erasing and reinitializing...");
+        elogi( "No keys found in NVS, possibly uninitialized NVS region. Erasing and reinitializing...");
         NVSOnboard::delInstance();
         _ctx.nvs = NVSOnboard::getInstance(true);
     }
@@ -357,10 +358,10 @@ void main_task_run(void *arg) {
         // elogi("### FORCING host ID to: 0x{:X} ({})", _ctx.host_id.as_uint32(), _ctx.host_id.name());
     }
 
-    elogd("This is a debug message");
-    elogi("This is an info message");
-    elogw("This is a warning message");
-    eloge("This is an error message");
+    // elogd("This is a debug message");
+    // elogi("This is an info message");
+    // elogw("This is a warning message");
+    // eloge("This is an error message");
 
     _ctx.bt.start();
 
@@ -369,7 +370,7 @@ void main_task_run(void *arg) {
     if (_integration_app) {
         elogi("Starting integration app for host: {}", _ctx.host_id.name());
         if (!_integration_app->start())
-            rloge("###### Failed to start integration app");
+            eloge("Failed to start integration app");
     } else if (find_integration_registration(_ctx.host_id) != nullptr) {
         // elogi("Host selected with no integration app: {}", _ctx.host_id.name());
     } else {
@@ -382,11 +383,11 @@ void main_task_run(void *arg) {
     _ctx.read_temps_timer.start();
 
     rbci::system::Checkin_Rsp_Args rsp;
-    rlogi("Sending checkin to BTM");
+    elogi("Sending checkin to BTM");
     rbci::Error err = checkin(rsp);
-    rlogi("Boot checkin %s", err == rbci::Error::none ? "ACKNOWLEDGED" : "no response");
+    elogi("Boot checkin {}", err == rbci::Error::none ? "ACKNOWLEDGED" : "no response");
     if (err == rbci::Error::none) {
-        rlogi("BTM Version: %u.%u.%u", _ctx.btm_version_major, _ctx.btm_version_minor, _ctx.btm_version_patch);
+        elogi("BTM Version: {}.{}.{}", _ctx.btm_version_major, _ctx.btm_version_minor, _ctx.btm_version_patch);
 
         _ctx.bt.report_supported_integrations(INTEGRATION_REGISTRATIONS);
     }

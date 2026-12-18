@@ -234,15 +234,15 @@ private:
         uint8_t button_bitfield = 0;
         // filter out Seek left and right that have very short KR2 high times (<2us realistically)
         if (frame.kr2_high_time_us > 25) {
-            // rlogd("CM2191: KR2 high time %u us", frame.kr2_high_time_us);
+            // elogd("CM2191: KR2 high time {} us", frame.kr2_high_time_us);
             if (frame.kr2_high_to_ks1_low_us < 150) {
                 // Number 4 - KR2 pulse is about as long as KS1 pulse, ~50us
                 button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_NUM_4;
-                // rlogd("CM2191: Number 4 button pressed");
+                // elogd("CM2191: Number 4 button pressed");
             } else {
                 // Minus - KS1 pulse is ~300us in total length, with KR2 high time to KS1 low time of ~250us
                 button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_MINUS;
-                // rlogd("CM2191: Minus button pressed");
+                // elogd("CM2191: Minus button pressed");
             }
         }
         // nothing to filter out specifically, but pulses are about 50us in length, ensure they're at least half that
@@ -250,22 +250,22 @@ private:
             if (frame.kr3_high_to_ks1_low_us < 150) {
                 // Number 3 - KR3 pulse is about as long as KS1 pulse, ~50us
                 button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_NUM_3;
-                // rlogd("CM2191: Number 3 button pressed");
+                // elogd("CM2191: Number 3 button pressed");
             } else {
                 // Plus - KS1 pulse is ~300us in total length, with KR3 high time to KS1 low time of ~250us
                 button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_PLUS;
-                // rlogd("CM2191: Plus button pressed");
+                // elogd("CM2191: Plus button pressed");
             }
         }
         if (frame.kr4_high_time_us > 25) {
             if (frame.kr4_high_to_ks1_low_us < 150) {
                 // Number 3 - KR3 pulse is about as long as KS1 pulse, ~50us
                 button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_NUM_2;
-                // rlogd("CM2191: Number 2 button pressed");
+                // elogd("CM2191: Number 2 button pressed");
             } else {
                 // Plus - KS1 pulse is ~300us in total length, with KR3 high time to KS1 low time of ~250us
                 button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_STAR;
-                // rlogd("CM2191: Star button pressed");
+                // elogd("CM2191: Star button pressed");
             }
         }
 
@@ -279,7 +279,7 @@ private:
 
     void notify_state_update()
     {
-        rlogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE: ");
+        elogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE");
         on_state_change((uint8_t*)&_state_vector, STATE_VECTOR_LEN);
     }
 

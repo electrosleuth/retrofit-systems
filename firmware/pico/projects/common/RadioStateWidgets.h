@@ -14,7 +14,7 @@
 #include "hardware/clocks.h"
 #include "hardware/adc.h"
 
-#include "rlog.h"
+#include "elog.h"
 #include "crp_platform.h"
 #include "electrosleuth/utility/Timer.h"
 
@@ -73,7 +73,7 @@ public:
 
         i2c_slave_init(mConfig.i2cInst, mConfig.i2cAddr, &sI2CHandler);
 
-        rlogi("I2C sniffer initialized");
+        elogi("I2C sniffer initialized");
     }
 
     static void sI2CHandler(i2c_inst_t *i2c, i2c_slave_event_t event)
@@ -460,7 +460,7 @@ public:
 
         if (frameBitfield != mPrevButtonBitfield) {
 
-            rlogd("C33 button frame: %08x. ST0=%d, ST1=%d, ST2=%d", frameBitfield, str0, str1, str2);
+            elogd("C33 button frame: {:08x}. ST0={}, ST1={}, ST2={}", frameBitfield, str0, str1, str2);
 
             // call the client callback if anything changed
             mConfig.onButtonChange(frameBitfield);
@@ -472,7 +472,7 @@ public:
                 bool prevVal = mPrevButtonBitfield & mask;
                 bool newVal = frameBitfield & mask;
                 if (newVal != prevVal) {
-                    rlogd("  Button %d %s", i, newVal ? "PRESSED" : "RELEASED");
+                    elogd("  Button {} {}", i, newVal ? "PRESSED" : "RELEASED");
                 }
             }
 
@@ -631,7 +631,7 @@ public:
                     // save the button state into our current button bitfield. An update will be triggered at the end of the frame
                     // if this is a new button press
                     mButtonBitfield_curr |= 1 << bitfieldIdx;
-                    // rlogd("Row %d col %d is pressed", row, col);
+                    // elogd("Row {} col {} is pressed", row, col);
                     rowFound = true;
 
                     break;
@@ -640,7 +640,7 @@ public:
             if (!rowFound) {
                 int64_t delta_z1 = (int64_t)timestamp - (int64_t)mRow1DriveTime_z1;
                 int64_t delta_z2 = (int64_t)timestamp - (int64_t)mRow1DriveTime_z2;
-                // rlogw("UKCOL: col=%d, ts=%llu r1_z1=%llu, r1_z2=%llu, sper=%llu, prper=%llu, dz1=%lld dz2=%lld", col, timestamp,
+                // elogw("UKCOL: col={}, ts={} r1_z1={}, r1_z2={}, sper={}, prper={}, dz1={} dz2={}", col, timestamp,
                 //     mRow1DriveTime_z1, mRow1DriveTime_z2, scanPeriod_us, perRowScanPeriod_us, delta_z1, delta_z2);
             }
         }

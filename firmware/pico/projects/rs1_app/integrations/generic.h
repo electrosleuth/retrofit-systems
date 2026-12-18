@@ -82,7 +82,7 @@ private:
 
     void notify_state_update()
     {
-        rlogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE: ");
+        elogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE");
         on_state_change((uint8_t*)&_state_vector, STATE_VECTOR_LEN);
     }
 

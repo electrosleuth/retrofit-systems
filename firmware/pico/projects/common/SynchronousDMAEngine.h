@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "rlog.h"
+#include "elog.h"
 #include "hardware/pio.h"
 #include "hardware/dma.h"
 
@@ -146,7 +146,7 @@ public:
             mChannelCtxMap[clientId].buffer.resize(mConfig.period_size_frames * mConfig.channels[i].words_per_frame, mChannelCtxMap[clientId].txPrefillCompliment);
             mChannelCtxMap[clientId].txPrefillWrapAddr = mChannelCtxMap[clientId].buffer.bufferPtrs[1] + mConfig.channels[i].words_per_frame * mConfig.period_size_frames;
             uint32_t volatile* writeAddr = mConfig.channels[i].is_tx ? &dma_hw->ch[mChannelCtxMap[clientId].channelNum].al3_read_addr_trig : &dma_hw->ch[mChannelCtxMap[clientId].channelNum].al2_write_addr_trig;
-            rlogt("DMA client %d: buffer[0] = %p, buffer[1] = %p", clientId, mChannelCtxMap[clientId].buffer.bufferPtrs[0], mChannelCtxMap[clientId].buffer.bufferPtrs[1]);
+            elogt("DMA client {}: buffer[0] = {}, buffer[1] = {}", clientId, static_cast<const void*>(mChannelCtxMap[clientId].buffer.bufferPtrs[0]), static_cast<const void*>(mChannelCtxMap[clientId].buffer.bufferPtrs[1]));
             addRearmRegisterAddressWrite(writeAddr, mChannelCtxMap[clientId].buffer.bufferPtrs[0], mChannelCtxMap[clientId].buffer.bufferPtrs[1]);
         }
 
@@ -283,7 +283,7 @@ private:
             rearmRegListLen <<= 1;
         }
 
-        rlogd("Num rearm registers to write: %d, list length: %d", actualEntryCount, rearmRegListLen);
+        elogd("Num rearm registers to write: {}, list length: {}", actualEntryCount, rearmRegListLen);
 
         // pad the list with dummy values
         int i = actualEntryCount;
@@ -299,7 +299,7 @@ private:
 
         // print the final list of hex values in reg pick addrs
         for (uint32_t i = 0; i < mWriteRegEntryCount; i++) {
-            rlogt("Regaddr %d: %X", i, mWriteRegAddrList[i]);
+            elogi("Regaddr {}: {:X}", i, mWriteRegAddrList[i]);
         }
 
         uint8_t regValFillCount = 0;
@@ -326,13 +326,13 @@ private:
         }
 
         for (uint32_t i = 0; i < mWriteRegEntryCount * 2; i++) {
-            rlogt("Regval %d: %X", i, mWriteRegValuesList[i]);
+            elogt("Regval {}: {:X}", i, mWriteRegValuesList[i]);
         }
         for (uint32_t i = 0; i < mWriteRegEntryCount; i++) {
-            rlogt("Regrestart %d: %X", i, mWriteRegRestartList[i]);
+            elogt("Regrestart {}: {:X}", i, mWriteRegRestartList[i]);
         }
 
-        rlogt("RegAddr start: %X, value start: %X", (uint32_t)mWriteRegAddrList.data(), (uint32_t)mWriteRegValuesList.data());
+        elogt("RegAddr start: {:X}, value start: {:X}", (uint32_t)mWriteRegAddrList.data(), (uint32_t)mWriteRegValuesList.data());
 
         // this is no longer needed
         mReloadValues.clear();

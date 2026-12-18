@@ -53,7 +53,7 @@ void MB_CM1910_Button_Sniffer::setup_start_pio()
     irq_set_enabled(irqNum, true);
 
     // start the state machine running
-    rlogi("Starting MB CM1910 Button Sniffer PIO on SM %d", _pio_sm);
+    elogi("Starting MB CM1910 Button Sniffer PIO on SM {}", _pio_sm);
     pio_sm_set_enabled(_config.pio, _pio_sm, true);
 }
 

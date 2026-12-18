@@ -52,7 +52,7 @@ public:
 protected:
 
     static void esp32_enable(bool enable) {
-        rlogi("Turning ESP32 %s", enable ? "on" : "off");
+        elogi("Turning ESP32 {}", enable ? "ON" : "OFF");
         if (enable) {
             crp_gpio_input_conf_t esp_en_input_conf = {
                 .pin = GPIO_ESP_EN,

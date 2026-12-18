@@ -8,6 +8,7 @@
 
 #include <stdint.h>
 #include "FreeRTOS.h"
+#include "elog.h"
 
 // ╔═══════════════════════════════════════════════════════════════════════════════════╗
 // ║                           PERIPHERAL RESOURCE ALLOCATION                          ║
@@ -38,6 +39,7 @@ constexpr uint32_t BT_UART_MAX_ASYNC_RX_MSG_SIZE = 256;
 // ╚═══════════════════════════════════════════════════════════════════════════════════╝
 
 inline constexpr char UART_TASK_NAME[] = "UART";
+inline constexpr const std::string_view& UART_TASK_LOG_COLOR = elog::ansi::cyan;
 
 // queue depth used to be 10 and fine, but increased to 20 due to DC UART Rx data coming in 1/2 bytes
 // at a time. Could change DC UART to use FIFO with simple notificaiton flag to main queue
@@ -46,11 +48,21 @@ constexpr uint16_t UART_TASK_STACK_SIZE_WORDS = 512;
 constexpr uint8_t UART_TASK_PRIORITY = configMAX_PRIORITIES - 5;
 
 inline constexpr char MAIN_TASK_NAME[] = "MAIN";
+inline constexpr const std::string_view& MAIN_TASK_LOG_COLOR = elog::ansi::green;
 constexpr uint8_t MAIN_TASK_QUEUE_DEPTH = 10;
 constexpr uint16_t MAIN_TASK_STACK_SIZE_WORDS = 512;
 constexpr uint8_t MAIN_TASK_PRIORITY = configMAX_PRIORITIES - 6;
 
 inline constexpr char READ_TEMPS_TIMER_NAME[] = "TEMPS";
+
+inline constexpr const std::string_view& INTEGRATION_TASK_LOG_COLOR = elog::ansi::blue;
+
+// ╔═══════════════════════════════════════════════════════════════════════════════════╗
+// ║                                  LOG TAGS                                         ║
+// ╚═══════════════════════════════════════════════════════════════════════════════════╝
+
+// custom elog labels shown in place of the task name (drawn with the color as background)
+inline constexpr elog::Tag RBCI_LOG_TAG{"rbci", elog::ansi::yellow};
 
 // ╔═══════════════════════════════════════════════════════════════════════════════════╗
 // ║                                  APP OPTIONS                                      ║

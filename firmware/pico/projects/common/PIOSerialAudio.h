@@ -151,7 +151,7 @@ public:
     {
         if (mConfig.masterMode) {
             // Set the state machine running
-            rlogi("Starting SAI BCLK and LRCLK generator SMs");
+            elogi("Starting SAI BCLK and LRCLK generator SMs");
             pio_enable_sm_mask_in_sync(mConfig.pio, (1 << mBCLKPIOSM) | (1 << mLRCLKPIOSM));
         }
     }

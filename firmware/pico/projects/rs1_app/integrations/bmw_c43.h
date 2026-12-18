@@ -50,7 +50,7 @@ public:
             },
             // called from within the processFrame() method when a button change is detected
             .onButtonChange = [this](uint32_t buttonBitfield) {
-                rlogd("C43 button bitfield changed: 0x%08x", buttonBitfield);
+                elogd("C43 button bitfield changed: 0x{:08x}", buttonBitfield);
                 place_button_frame(buttonBitfield);
             }
         };
@@ -111,11 +111,11 @@ private:
                             return;
                         }
                         if (len > 32) {
-                            rloge("I2C SNIFF: Message size (%d) too large to send, dropping\n", len);
+                            eloge("I2C SNIFF: Message size ({}) too large to send, dropping", len);
                             return;
                         }
 
-                        rlogd_buf(data, len, "I2C Sniff Rx: ");
+                        elogd_buf(data, len, "I2C Sniff Rx");
                         place_i2c_payload(data, len);
                         break;
                     }
@@ -150,7 +150,7 @@ private:
 
         if (size == aspRegMapLen + 1) {
             if (!_state_vector.asp_reg_map_synced) {
-                rlogd("TDA7342 reg map synced");
+                elogd("TDA7342 reg map synced");
             }
             _state_vector.asp_reg_map_synced = true;
         }
@@ -165,7 +165,7 @@ private:
 
     void notify_state_update()
     {
-        rlogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE: ");
+        elogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE");
         on_state_change((uint8_t*)&_state_vector, STATE_VECTOR_LEN);
     }
 

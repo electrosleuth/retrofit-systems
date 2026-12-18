@@ -106,7 +106,7 @@ void BMWC33StyleButtonSniffer::setupAndStartPIO()
     irq_set_enabled(irqNum, true);
 
     // start the state machine running
-    rlogi("Starting BMW C33 Style Button Sniffer PIO on SM %d", mPIOSM);
+    elogi("Starting BMW C33 Style Button Sniffer PIO on SM {}", mPIOSM);
     pio_sm_set_enabled(mConfig.pio, mPIOSM, true);
 }
 

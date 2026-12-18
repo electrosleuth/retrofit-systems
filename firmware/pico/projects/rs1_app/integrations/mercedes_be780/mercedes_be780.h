@@ -589,37 +589,13 @@ public:
         dormant
     };
 
-    App(App_Context* ctx)
-    {
+    App(App_Context* ctx) {
         _instance = this;
         _ctx = ctx;
-        _lcd_mutex.init();
-
-        // setup our OETAP_D7 GPIO to trigger on a change to know when we should enter/exit low-power mode
-        // based on when the 12V_SW actually turns on (which will turn on the 5V rail connected to AMDET
-        // that powers the OE MCU). Rising edge handling is done by a specific dormant-power-mode handler
-        crp_gpio_input_conf_t turn_on_det_conf = {
-            .pin = PLATPIN_AMDET,
-            .pull = crp_gpio_pull_t::none,
-            .edge = crp_gpio_trigger_edge_t::falling,
-            .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                Event evt;
-                evt.type = Event::Type::ignition_on_signal_turned_off;
-                xQueueSendFromISR(_queue(), &evt, nullptr);
-            }
-        };
-        crp_gpio_register_input(turn_on_det_conf);
-        _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
-
-        if (_ctx->nvs->contains(NVS_KEY_BE780_LAST_SOURCE)) {
-            uint8_t val = 0;
-            _ctx->nvs->get_u8(NVS_KEY_BE780_LAST_SOURCE, &val);
-            _source = static_cast<Audio_Source>(val);
-        }
-        rlogi("BE780 startup audio source: %s", magic_enum::enum_name(_source).data());
     }
 
     virtual bool start() override {
+        _lcd_mutex.init();
         _queue.init();
         _task.init();
         return true;
@@ -651,9 +627,9 @@ private:
         // inform the ESP32 to power down
         rbci::Error err = _ctx->bt.power_down();
         if (err != rbci::Error::none) {
-            rloge("ESP32 Power down error: %s", magic_enum::enum_name(err).data());
+            eloge("ESP32 Power down error: {}", magic_enum::enum_name(err));
         } else {
-            rlogi("ESP32 powered down successfully");
+            elogi("ESP32 powered down successfully");
         }
 
         // commit any pending NVS changes before powering down
@@ -664,7 +640,7 @@ private:
         // pause to allow the ESP32 to power down
         vTaskDelay(pdMS_TO_TICKS(500));
 
-        rlogi("Rebooting system after power down...");
+        elogi("Rebooting system after power down...");
 
         // allow final log to print
         vTaskDelay(pdMS_TO_TICKS(50));
@@ -675,41 +651,41 @@ private:
     }
 
     void handle_button_pressed(Flat_Key key) {
-        rlogd("Button pressed: %s", magic_enum::enum_name(key).data());
+        elogd("Button pressed: {}", magic_enum::enum_name(key));
         switch (key) {
             case Flat_Key::off:
                 perform_power_down_reboot();
                 break;
             case Flat_Key::star:
 
-                rlogi("Play/pause button pressed");
+                elogi("Play/pause button pressed");
                 if (_is_playing) {
                     rbci::Error err = _ctx->bt.pause();
                     if (err != rbci::Error::none) {
-                    	rloge("Pause error: %s", magic_enum::enum_name(err).data());
+                    	eloge("Pause error: {}", magic_enum::enum_name(err));
                     }
                 } else {
                     rbci::Error err = _ctx->bt.play();
                     if (err != rbci::Error::none) {
-                        rloge("Play error: %s", magic_enum::enum_name(err).data());
+                        eloge("Play error: {}", magic_enum::enum_name(err));
                     }
                 }
                 // _is_playing = !_is_playing;
                 // update_lcd_bt();
                 break;
             case Flat_Key::seek_up: {
-                rlogi("Seek up pressed");
+                elogi("Seek up pressed");
                 rbci::Error err = _ctx->bt.next_track();
                 if (err != rbci::Error::none) {
-                    rloge("Next track error: %s", magic_enum::enum_name(err).data());
+                    eloge("Next track error: {}", magic_enum::enum_name(err));
                 }
                 break;
             }
             case Flat_Key::seek_down: {
-                rlogi("Seek down pressed");
+                elogi("Seek down pressed");
                 rbci::Error err = _ctx->bt.previous_track();
                 if (err != rbci::Error::none) {
-                	rloge("Previous track error: %s", magic_enum::enum_name(err).data());
+                	eloge("Previous track error: {}", magic_enum::enum_name(err));
                 }
                 break;
             }
@@ -741,7 +717,7 @@ private:
     void update_lcd_bt() {
         SMutex_Lock lock(_lcd_mutex);
         if (!lock.acquired()) {
-            rloge("Failed to lock LCD state");
+            eloge("Failed to lock LCD state");
             return;
         }
         lcd_write(_lcd_live_text, LCD_Char_Type::glyph,
@@ -788,7 +764,7 @@ private:
         {
             SMutex_Lock lock(_lcd_mutex);
             if (!lock.acquired()) {
-                rloge("Failed to lock LCD scroll state");
+                eloge("Failed to lock LCD scroll state");
                 return;
             }
 
@@ -811,7 +787,7 @@ private:
     void handle_regmap_event(RegMap_Event evt) {
         switch (evt.type) {
             case RegMap_Event::Type::mod_oe_fw_version_indicated:
-                rlogd("Radio powered ON. Mod OE FW Version v%d.%d", evt.mod_fw_version.major, evt.mod_fw_version.minor);
+                elogd("Radio powered ON. Mod OE FW Version v{}.{}", evt.mod_fw_version.major, evt.mod_fw_version.minor);
                 _power_on_det_delay_timer.stop();
                 vTaskDelay(pdMS_TO_TICKS(500));
                 esp32_enable(true);
@@ -819,24 +795,24 @@ private:
             case RegMap_Event::Type::bt_source_selected:
                 _reg_map.set_audio_source(Audio_Source::bt);
                 update_lcd_bt();
-                rlogd("BT source SELECTED");
+                elogd("BT source SELECTED");
                 _ctx->nvs->set_u8(NVS_KEY_BE780_LAST_SOURCE, static_cast<uint8_t>(Audio_Source::bt));
                 break;
             case RegMap_Event::Type::bt_source_deselected:
-                rlogd("BT source DESELECTED");
+                elogd("BT source DESELECTED");
                 _ctx->nvs->set_u8(NVS_KEY_BE780_LAST_SOURCE, static_cast<uint8_t>(Audio_Source::radio));
                 break;
             case RegMap_Event::Type::button_pressed:
                 handle_button_pressed(evt.button_event.key);
                 break;
             case RegMap_Event::Type::i2c_trace_rx:
-                rlogd("I2C RX: %02X", evt.i2c_trace.value);
+                elogd("I2C RX: {:02X}", evt.i2c_trace.value);
                 break;
             case RegMap_Event::Type::i2c_trace_tx:
-                rlogd("I2C TX: %02X", evt.i2c_trace.value);
+                elogd("I2C TX: {:02X}", evt.i2c_trace.value);
                 break;
             case RegMap_Event::Type::i2c_trace_end:
-                rlogd("I2C FINISH");
+                elogd("I2C FINISH");
                 break;
             case RegMap_Event::Type::lcd_buffer_updated:
                 handle_lcd_buffer_updated();
@@ -845,7 +821,7 @@ private:
 
                 if (_power_on_det_delay_timer.is_active()) {
                     _power_on_det_delay_timer.stop();
-                    rlogd("Status request received, radio appears to be powered ON");
+                    elogd("Status request received, radio appears to be powered ON");
                     esp32_enable(true);
                 }
                 break;
@@ -853,7 +829,7 @@ private:
     }
 
     void print_tda7300_sniff(uint8_t const* data, uint8_t size) {
-        // rlogd_buf(data, size, "Sniff TDA7300");
+        // elogd_buf(data, size, "Sniff TDA7300");
         printf("TDA7300: ");
         for (uint8_t i = 0; i < size; ++i) {
             uint8_t val = data[i];
@@ -935,12 +911,37 @@ private:
     }
 
     void power_on_det_delay_timer_fired() {
-        rlogd("Power on detect delay timer fired, radio appears to be powered off");
+        elogd("Power on detect delay timer fired, radio appears to be powered off");
         esp32_enable(false);
     }
 
     void task_run()
     {
+        elog::set_task_color(INTEGRATION_TASK_LOG_COLOR);
+
+        // setup our OETAP_D7 GPIO to trigger on a change to know when we should enter/exit low-power mode
+        // based on when the 12V_SW actually turns on (which will turn on the 5V rail connected to AMDET
+        // that powers the OE MCU). Rising edge handling is done by a specific dormant-power-mode handler
+        crp_gpio_input_conf_t turn_on_det_conf = {
+            .pin = PLATPIN_AMDET,
+            .pull = crp_gpio_pull_t::none,
+            .edge = crp_gpio_trigger_edge_t::falling,
+            .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
+                Event evt;
+                evt.type = Event::Type::ignition_on_signal_turned_off;
+                xQueueSendFromISR(_queue(), &evt, nullptr);
+            }
+        };
+        crp_gpio_register_input(turn_on_det_conf);
+        _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
+
+        if (_ctx->nvs->contains(NVS_KEY_BE780_LAST_SOURCE)) {
+            uint8_t val = 0;
+            _ctx->nvs->get_u8(NVS_KEY_BE780_LAST_SOURCE, &val);
+            _source = static_cast<Audio_Source>(val);
+        }
+        elogi("BE780 startup audio source: {}", magic_enum::enum_name(_source));
+
 #if SNIFF_AUSIOSP
         I2CSlaveSniffer::Config i2c_conf = {
             .i2cInst = i2c1,
@@ -960,12 +961,12 @@ private:
         // if the 5V ignition signal is not on, enter dormant mode immediately
         _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
 
-        rlogi("Initial ignition signal state: %d", _prev_ign_on_signal);
+        elogi("Initial ignition signal state: {}", _prev_ign_on_signal);
         if (!_prev_ign_on_signal) {
             esp32_enable(false);
             crp_enter_dormant_until_gpio_level(PLATPIN_AMDET, true);
             _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
-            rlogi("Woke from dormant power mode");
+            elogi("Woke from dormant power mode");
         }
 
         _power_on_det_delay_timer.init();
@@ -978,14 +979,14 @@ private:
             if (lock.acquired()) {
                 strcpy(_lcd_live_text, "  BT");
             } else {
-                rloge("Failed to initialize LCD state");
+                eloge("Failed to initialize LCD state");
             }
         }
         update_lcd_bt();
         _reg_map.start();
 #endif
 
-        rlogd("BE780 task entering event loop");
+        elogd("BE780 task entering event loop");
         Event evt;
         for (;;) {
             if (pdTRUE == xQueueReceive(_queue(), &evt, portMAX_DELAY)) {
@@ -994,7 +995,7 @@ private:
                         bool new_val = crp_gpio_get(PLATPIN_AMDET);
                         if (!new_val && _prev_ign_on_signal) {
                             _prev_ign_on_signal = new_val;
-                            rlogi("Ignition turned OFF");
+                            elogi("Ignition turned OFF");
                             perform_power_down_reboot();
                         }
                         break;
@@ -1014,12 +1015,12 @@ private:
     }
 
     virtual void a2dp_state_changed(Integration_App::A2DP_State const& state) override {
-        rlogi("A2DP state changed: connected=%d, transport=%s", state.connected, magic_enum::enum_name(state.transport_state).data());
-        rlogi("     artist='%s', album='%s', title='%s'", state.artist.c_str(), state.album.c_str(), state.title.c_str());
+        elogi("A2DP state changed: connected={}, transport={}", state.connected, magic_enum::enum_name(state.transport_state));
+        elogi("     artist='{}', album='{}', title='{}'", state.artist, state.album, state.title);
         {
             SMutex_Lock lock(_lcd_mutex);
             if (!lock.acquired()) {
-                rloge("Failed to lock LCD metadata state");
+                eloge("Failed to lock LCD metadata state");
                 return;
             }
             _is_playing = state.transport_state == rbci::media::Transport_State::playing;

@@ -16,7 +16,7 @@
 #include "hardware/clocks.h"
 #include "hardware/adc.h"
 
-#include "rlog.h"
+#include "elog.h"
 #include "twac/twac_vendor_types.h"
 #include "electrosleuth/utility/Timer.h"
 
@@ -84,7 +84,7 @@ RadioStateSniffer::RadioStateSniffer(Config const& conf)
             xQueueSendFromISR(mQueue, &evt, nullptr);
         },
         .onMessageRx = [this](PIOI2CSniffer::Message const& msg) {
-            rlogd_buf(msg.payload, msg.len, "PIO sniffed I2C message to addr=0x%02X. ", msg.destAddr);
+            elogd_buf(msg.payload, msg.len, "PIO sniffed I2C message to addr=0x{:02X}", msg.destAddr);
             placeI2CRxIntoState(msg.payload, msg.len);
         }
     };
@@ -180,7 +180,7 @@ RadioStateSniffer::RadioStateSniffer(Config const& conf)
         },
         // called from within the processFrame() method when a button change is detected
         .onButtonChange = [this](uint32_t buttonBitfield) {
-            rlogd("C33 button bitfield changed: 0x%08x", buttonBitfield);
+            elogd("C33 button bitfield changed: 0x{:08x}", buttonBitfield);
             updateButtonBitfieldInStateVector(buttonBitfield);
         }
     };
@@ -201,7 +201,7 @@ RadioStateSniffer::RadioStateSniffer(Config const& conf)
             xQueueSendFromISR(mQueue, &evt, nullptr);
         },
         .onButtonChange = [this](uint32_t buttonBitfield) {
-            rlogd("TS Button Matrix button bitfield changed: 0x%08x", buttonBitfield);
+            elogd("TS Button Matrix button bitfield changed: 0x{:08x}", buttonBitfield);
             updateButtonBitfieldInStateVector(buttonBitfield);
         }
     };
@@ -230,7 +230,7 @@ void RadioStateSniffer::runTask()
                     bool amDetected = crp_gpio_get(PLATPIN_AMDET);
                     if (amDetected != mAMSelected) {
                         mAMSelected = amDetected;
-                        rlogd("AMDET changed state: %d", amDetected);
+                        elogd("AMDET changed state: {}", amDetected);
                         RSD_CRSV_TYPE* crsv = (RSD_CRSV_TYPE*)mRadioStateBlob;
                         crsv->shsrc_selected = amDetected;
                         sendStateUpdate();
@@ -249,11 +249,11 @@ void RadioStateSniffer::runTask()
                         return;
                     }
                     if (len > 32) {
-                        rloge("I2C SNIFF: Message size (%d) too large to send, dropping\n", len);
+                        eloge("I2C SNIFF: Message size ({}) too large to send, dropping", len);
                         return;
                     }
 
-                    rlogd_buf(data, len, "I2C Sniff Rx: ");
+                    elogd_buf(data, len, "I2C Sniff Rx");
                     placeI2CRxIntoState(data, len);
                     break;
                 }
@@ -279,11 +279,11 @@ void RadioStateSniffer::processI2CSniffRx(uint8_t* data, uint8_t len)
         return;
     }
     if (len > 32) {
-        rloge("I2C SNIFF: Message size (%d) too large to send, dropping\n", len);
+        eloge("I2C SNIFF: Message size ({}) too large to send, dropping", len);
         return;
     }
 
-    rlogd_buf(data, len, "I2C Sniff Rx: ");
+    elogd_buf(data, len, "I2C Sniff Rx");
     placeI2CRxIntoState(data, len);
 }
 #endif
@@ -310,7 +310,7 @@ void RadioStateSniffer::processShiftRegSniffRx(uint32_t word)
     // place into our raw state blob, leaving the first byte open for AM detection
     mRadioStateBlob[addr + 1] = data;
 
-    rlogd("ShiftReg SNIFF: Addr=%X Data=%X Code=%X\n", addr, data, code);
+    elogd("ShiftReg SNIFF: Addr={:X} Data={:X} Code={:X}", addr, data, code);
 
     // send after the last address is written
     if (addr == 4) {
@@ -340,7 +340,7 @@ void RadioStateSniffer::sendStateUpdate()
         return;
     }
 
-    rlogd_buf(mRadioStateBlob, mRadioStateBlobSize, "RS UPDATE: ");
+    elogd_buf(mRadioStateBlob, mRadioStateBlobSize, "RS UPDATE");
 
     mConfig.onStateChange(mRadioStateBlob, mRadioStateBlobSize);
 }
@@ -376,7 +376,7 @@ void RadioStateSniffer::placeI2CRxIntoState(uint8_t const* data, uint8_t size)
     if (size == aspRegMapLen + 1) {
 #if IRB_RADIO_ID == CR_RADIO_ID_BMW_C43
         if ( !((crsv_bmw_c43_t*)mRadioStateBlob)->asp_reg_map_synced ) {
-            rlogd("TDA7342 reg map synced");
+            elogd("TDA7342 reg map synced");
         }
         ((crsv_bmw_c43_t*)mRadioStateBlob)->asp_reg_map_synced = true;
 #endif
@@ -424,7 +424,7 @@ void RadioStateSniffer::placeI2CRxIntoState(uint8_t const* data, uint8_t size)
     if (size == aspRegMapLen) {
 #if IRB_RADIO_ID == CR_RADIO_ID_BMW_C33
         ((crsv_bmw_c33_t*)mRadioStateBlob)->asp_reg_map_synced = true;
-        rlogd("TDA731X reg map synced");
+        elogd("TDA731X reg map synced");
 #endif
     }
 #endif
@@ -447,7 +447,7 @@ twac_error_t RadioStateSniffer::processVendorControl(twac::ControlMessage const&
     switch (ctlMsg.opcode) {
         case TWAC_CTLD_VENDOR_CR_OPCODE_CHECKIN:
         {
-            rlogi(">>> HOST CHECKING IN");
+            elogi(">>> HOST CHECKING IN");
             mHostHasCheckedIn = true;
 
             twac_ctld_vendor_cr_checkin_rsp_t rsp = {

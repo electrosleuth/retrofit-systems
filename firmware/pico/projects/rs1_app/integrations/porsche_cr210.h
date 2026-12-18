@@ -488,7 +488,7 @@ private:
 
     void runTask()
     {
-        rlogd("Porsche CR210 interface task starting");
+        elogd("Porsche CR210 interface task starting");
 
         // porsche_cr210::i2c_redirector_enable(true);
 
@@ -526,7 +526,7 @@ private:
                         handle_i2c_slave_rx(evt.i2c_slave_rx.payload, evt.i2c_slave_rx.size);
                         break;
                     case Event::Type::i2c_slave_tx:
-                        rlogd("I2C Slave TX requested");
+                        elogd("I2C Slave TX requested");
                         break;
                     case Event::Type::key_interrupt:
                     {
@@ -539,7 +539,7 @@ private:
                             porsche_cr210::i2c_redirector_enable(true);
                         }
                         gpio_set_irq_enabled(PLATPIN_OETAP_D2, GPIO_IRQ_EDGE_FALL, true);
-                        rlogd("Button bitfield: 0x%08x", button_bitfield);
+                        elogd("Button bitfield: 0x{:08x}", button_bitfield);
                         break;
                     }
                 }
@@ -551,18 +551,18 @@ private:
 
     void handle_i2c_slave_rx(uint8_t* data, uint8_t len)
     {
-        // rlogd_buf(data, len, "I2C Slave RX: ");
+        // elogd_buf(data, len, "I2C Slave RX");
 
         // I2C write would be to a start address of 0, then 20 bytes of payload
         if (data[0] == 0 && len == PAYLOAD_LEN_LCD + 1) {
-            // rlogd_buf(data + 1, len - 1, "LCD Frame Buffer: ");
+            // elogd_buf(data + 1, len - 1, "LCD Frame Buffer");
 
             // copy the payload into our last LCD frame buffer
             memcpy(_last_oe_lcd_frame_buffer.data(), data + 1, PAYLOAD_LEN_LCD);
 
             _lcd_bufs_recvd++;
             if (_lcd_bufs_recvd == 5) {
-                rlogd("Enabled LCD SW passthrough");
+                elogd("Enabled LCD SW passthrough");
                 _lcd_sw_passthrough_enabled = true;
             }
 
@@ -572,13 +572,13 @@ private:
                     porsche_cr210::i2c_redirector_enable(false);
                     _lcd_driver.set_all_segments_on();
                     porsche_cr210::i2c_redirector_enable(_should_redirect);
-                    rlogd("Showing all segments on LCD");
+                    elogd("Showing all segments on LCD");
                 } else {
                     // memcpy(_lcd_write_frame_buffer.data(), data + 1, PAYLOAD_LEN_LCD);
                     // write_lcd_frame_buffer();
                     // set_all_lcd_segments_on();
                     // display_next_segment();
-                    rlogd("Showing important message");
+                    elogd("Showing important message");
                     porsche_cr210::i2c_redirector_enable(false);
                     _lcd_driver.display_text("COMING");
                     porsche_cr210::i2c_redirector_enable(_should_redirect);
@@ -601,7 +601,7 @@ private:
 
         porsche_cr210::i2c_redirector_enable(_should_redirect);
 
-        rlogd("Displaying segment %d", _segment_bit_index);
+        elogd("Displaying segment {}", _segment_bit_index);
 
         _segment_bit_index++;
     }
@@ -751,7 +751,7 @@ private:
 
     void notify_state_update()
     {
-        // rlogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE: ");
+        // elogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE");
         on_state_change((uint8_t*)&_state_vector, STATE_VECTOR_LEN);
     }
 

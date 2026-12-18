@@ -1,0 +1,262 @@
+//
+// rplog.h
+//
+//  Created by Jay Coggin on 9/26/24.
+//  SPDX-FileCopyrightText: 2024 Jay Coggin <jay@electrosleuth.com>
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
+#pragma once
+
+#include "InterCoreQueueTypes.h"
+#if LIB_FREERTOS_KERNEL
+#include "FreeRTOS.h"
+#include "task.h"
+#endif
+#include "pico/stdlib.h"
+#include "pico/util/queue.h"
+#include <algorithm>
+#include <array>
+#include <cstdarg>
+#include <span>
+#include <string>
+#include <string_view>
+#include "emio/emio.hpp"
+
+#define ELOG_LEVEL_NONE    0
+#define ELOG_LEVEL_ERROR   1
+#define ELOG_LEVEL_WARN    2
+#define ELOG_LEVEL_INFO    3
+#define ELOG_LEVEL_DEBUG   4
+#define ELOG_LEVEL_TRACE   5
+
+// set the maximum log level to compile in if not set elsewhere
+#ifndef ELOG_MAX_COMPILE_LVL
+#define ELOG_MAX_COMPILE_LVL   ELOG_LEVEL_DEBUG
+#endif
+
+// stack cache used per elog call; lines longer than this are still printed, just in chunks
+#ifndef ELOG_LINE_BUFFER_SIZE
+#define ELOG_LINE_BUFFER_SIZE  128
+#endif
+
+namespace elog {
+
+namespace ansi {
+// styles
+inline constexpr std::string_view reset     = "\x1b[0m";
+inline constexpr std::string_view bold      = "\x1b[1m";
+inline constexpr std::string_view dim       = "\x1b[2m";
+inline constexpr std::string_view italic    = "\x1b[3m";
+inline constexpr std::string_view underline = "\x1b[4m";
+inline constexpr std::string_view inverse   = "\x1b[7m";
+
+// standard foreground colors (rendered using the terminal theme's palette)
+inline constexpr std::string_view black   = "\x1b[30m";
+inline constexpr std::string_view red     = "\x1b[31m";
+inline constexpr std::string_view green   = "\x1b[32m";
+inline constexpr std::string_view yellow  = "\x1b[33m";
+inline constexpr std::string_view blue    = "\x1b[34m";
+inline constexpr std::string_view magenta = "\x1b[35m";
+inline constexpr std::string_view cyan    = "\x1b[36m";
+inline constexpr std::string_view white   = "\x1b[37m";
+
+// bright foreground colors
+inline constexpr std::string_view bright_black   = "\x1b[90m";
+inline constexpr std::string_view bright_red     = "\x1b[91m";
+inline constexpr std::string_view bright_green   = "\x1b[92m";
+inline constexpr std::string_view bright_yellow  = "\x1b[93m";
+inline constexpr std::string_view bright_blue    = "\x1b[94m";
+inline constexpr std::string_view bright_magenta = "\x1b[95m";
+inline constexpr std::string_view bright_cyan    = "\x1b[96m";
+inline constexpr std::string_view bright_white   = "\x1b[97m";
+
+// combined styles, e.g. for errors
+inline constexpr std::string_view bold_red    = "\x1b[1;31m";
+inline constexpr std::string_view bold_yellow = "\x1b[1;33m";
+}  // namespace ansi
+
+// A custom log label used in place of the task name. Define one as a constexpr object; that
+// object is the handle (no runtime registration or lookup), e.g.
+//   inline constexpr elog::Tag nvs_tag{"NVS", elog::ansi::magenta};
+//   elogi_tag(nvs_tag, "loaded {} keys", n);
+// Tags are drawn inverted (color as background) to distinguish them from task names.
+struct Tag {
+    std::string_view name;
+    std::string_view color;
+};
+
+#if LIB_FREERTOS_KERNEL
+// FreeRTOS thread-local storage slot holding each task's label color.
+#ifndef ELOG_TLS_INDEX
+#define ELOG_TLS_INDEX 0
+#endif
+static_assert(configNUM_THREAD_LOCAL_STORAGE_POINTERS > ELOG_TLS_INDEX,
+              "elog task colors need configNUM_THREAD_LOCAL_STORAGE_POINTERS > ELOG_TLS_INDEX");
+
+// Sets the color used for a task's name in log lines (defaults to the calling task). Only the
+// address of `color` is stored, so it must be a long-lived constant such as elog::ansi::cyan.
+inline void set_task_color(const std::string_view& color, TaskHandle_t task = nullptr) noexcept
+{
+    vTaskSetThreadLocalStoragePointer(task, ELOG_TLS_INDEX, const_cast<std::string_view*>(&color));
+}
+// Rejects temporaries like set_task_color("\x1b[36m"), which would leave a dangling pointer.
+void set_task_color(const std::string_view&& color, TaskHandle_t task = nullptr) = delete;
+#endif
+
+namespace detail {
+
+// emio buffer that formats into a small stack cache and hands it straight to Pico stdio (same
+// path as the SDK printf, bypassing newlib's FILE layer and its heap-allocated stdout buffer).
+// Lines that fit in the cache go out in one stdio write, so they won't interleave with other
+// tasks' output; longer lines are written in chunks instead of being truncated or failing.
+class Stdio_Buffer final : public emio::buffer {
+public:
+    Stdio_Buffer() noexcept { set_write_area(cache_); }
+
+    void flush() noexcept
+    {
+        if (const size_t used = get_used_count(); used > 0) {
+            stdio_put_string(cache_.data(), static_cast<int>(used), false, true);
+        }
+        set_write_area(cache_);
+    }
+
+protected:
+    emio::result<std::span<char>> request_write_area(const size_t /*used*/, const size_t size) noexcept override
+    {
+        flush();
+        return std::span<char>{cache_}.subspan(0, std::min(size, cache_.size()));
+    }
+
+private:
+    std::array<char, ELOG_LINE_BUFFER_SIZE> cache_;
+};
+
+// Writes " len=N: [ XX XX ... ]" without a format call per byte.
+inline void write_hex(emio::buffer& buf, std::span<const uint8_t> data) noexcept
+{
+    static constexpr char hex_digits[] = "0123456789ABCDEF";
+    (void)emio::format_to(buf, " len={}: [ ", data.size());
+    for (const uint8_t byte : data) {
+        auto area = buf.get_write_area_of(3);
+        if (!area) {
+            return;
+        }
+        area.assume_value()[0] = hex_digits[byte >> 4];
+        area.assume_value()[1] = hex_digits[byte & 0x0F];
+        area.assume_value()[2] = ' ';
+    }
+    (void)emio::format_to(buf, "]");
+}
+
+// Writes the right-aligned task/tag label column. Alignment padding stays outside the color;
+// inverted tags get one space of padding inside the highlight on each side when it fits.
+inline void write_label(emio::buffer& buf, std::string_view name, std::string_view color, bool inverted) noexcept
+{
+    static constexpr size_t label_width = 8;
+    static constexpr std::string_view spaces = "         ";
+    const bool highlighted = inverted && !color.empty();
+    const std::string_view inner_pad = (highlighted && name.size() + 2 <= label_width) ? " " : "";
+    const size_t visible = name.size() + 2 * inner_pad.size();
+    const size_t pad = visible < label_width ? label_width - visible : 0;
+    (void)emio::format_to(buf, "{}", spaces.substr(0, pad + 1));
+    if (color.empty()) {
+        (void)emio::format_to(buf, "{}", name);
+    } else {
+        (void)emio::format_to(buf, "{}{}{}{}{}{}", color, highlighted ? ansi::inverse : std::string_view{},
+                              inner_pad, name, inner_pad, ansi::reset);
+    }
+}
+
+// Single out-of-line formatting path shared by every elog call site, so the formatting
+// machinery's stack lives here (only while logging) instead of in each caller's frame.
+[[gnu::noinline]] inline void vlog(char prefix, std::string_view color, const Tag* tag, const emio::format_args& args,
+                                   const uint8_t* data = nullptr, size_t data_len = 0) noexcept
+{
+    const uint32_t now_ms = to_ms_since_boot(get_absolute_time());
+    Stdio_Buffer buf;
+    (void)emio::format_to(buf, "{}{}{}", color, prefix, ansi::reset);
+    if (tag != nullptr) {
+        write_label(buf, tag->name, tag->color, true);
+    }
+#if LIB_FREERTOS_KERNEL
+    else if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) {
+        auto* task_color = static_cast<const std::string_view*>(pvTaskGetThreadLocalStoragePointer(nullptr, ELOG_TLS_INDEX));
+        write_label(buf, pcTaskGetName(nullptr), task_color ? *task_color : std::string_view{}, false);
+    } else {
+        write_label(buf, "[BARE]", {}, false);
+    }
+#endif
+    (void)emio::format_to(buf, " {}{:>4}.{:03}{}  ", ansi::bold, now_ms / 1000, now_ms % 1000, ansi::reset);
+    (void)emio::vformat_to(buf, args);
+    if (data != nullptr) {
+        write_hex(buf, std::span<const uint8_t>{data, data_len});
+    }
+    (void)emio::format_to(buf, "\n");
+    buf.flush();
+}
+
+}  // namespace detail
+
+// Only builds the type-erased argument list (a few words per arg) in the caller's frame.
+// `tag` is null for normal logs, which are labeled with the current task's name instead.
+template <typename... Args>
+inline void log(char prefix, std::string_view color, const Tag* tag, const emio::valid_format_string<Args...>& format_str, const Args&... args) noexcept
+{
+    detail::vlog(prefix, color, tag, emio::make_format_args(format_str, args...));
+}
+
+// Logs the formatted message followed by the contents of `data` in hex.
+template <typename... Args>
+inline void log_buf(char prefix, std::string_view color, const Tag* tag, const uint8_t* data, size_t data_len,
+                    const emio::valid_format_string<Args...>& format_str, const Args&... args) noexcept
+{
+    detail::vlog(prefix, color, tag, emio::make_format_args(format_str, args...), data, data_len);
+}
+
+}  // namespace elog
+
+#if ELOG_MAX_COMPILE_LVL >= ELOG_LEVEL_TRACE
+#define elogt( ... )                                    elog::log('T', elog::ansi::black, nullptr, __VA_ARGS__ )
+#define elogt_tag( TAG, ... )                           elog::log('T', elog::ansi::black, &(TAG), __VA_ARGS__ )
+#else
+#define elogt( ... )                                    ((void)0)
+#define elogt_tag( TAG, ... )                           ((void)0)
+#endif
+
+#if ELOG_MAX_COMPILE_LVL >= ELOG_LEVEL_DEBUG
+#define elogd( ... )                                    elog::log('D', elog::ansi::blue, nullptr, __VA_ARGS__ )
+#define elogd_tag( TAG, ... )                           elog::log('D', elog::ansi::blue, &(TAG), __VA_ARGS__ )
+#define elogd_buf( BUF, LEN, ... )                      elog::log_buf('D', elog::ansi::blue, nullptr, BUF, LEN, __VA_ARGS__ )
+#define elogd_buf_tag( TAG, BUF, LEN, ... )             elog::log_buf('D', elog::ansi::blue, &(TAG), BUF, LEN, __VA_ARGS__ )
+#else
+#define elogd( ... )                                    ((void)0)
+#define elogd_tag( TAG, ... )                           ((void)0)
+#define elogd_buf( BUF, LEN, ... )                      ((void)0)
+#define elogd_buf_tag( TAG, BUF, LEN, ... )             ((void)0)
+#endif
+
+#if ELOG_MAX_COMPILE_LVL >= ELOG_LEVEL_INFO
+#define elogi( ... )                                    elog::log('I', elog::ansi::green, nullptr, __VA_ARGS__ )
+#define elogi_tag( TAG, ... )                           elog::log('I', elog::ansi::green, &(TAG), __VA_ARGS__ )
+#else
+#define elogi( ... )                                    ((void)0)
+#define elogi_tag( TAG, ... )                           ((void)0)
+#endif
+
+#if ELOG_MAX_COMPILE_LVL >= ELOG_LEVEL_WARN
+#define elogw( ... )                                    elog::log('W', elog::ansi::yellow, nullptr, __VA_ARGS__ )
+#define elogw_tag( TAG, ... )                           elog::log('W', elog::ansi::yellow, &(TAG), __VA_ARGS__ )
+#else
+#define elogw( ... )                                    ((void)0)
+#define elogw_tag( TAG, ... )                           ((void)0)
+#endif
+
+#if ELOG_MAX_COMPILE_LVL >= ELOG_LEVEL_ERROR
+#define eloge( ... )                                    elog::log('E', elog::ansi::red, nullptr, __VA_ARGS__ )
+#define eloge_tag( TAG, ... )                           elog::log('E', elog::ansi::red, &(TAG), __VA_ARGS__ )
+#else
+#define eloge( ... )                                    ((void)0)
+#define eloge_tag( TAG, ... )                           ((void)0)
+#endif

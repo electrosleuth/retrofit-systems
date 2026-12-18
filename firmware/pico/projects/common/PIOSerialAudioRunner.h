@@ -139,7 +139,7 @@ private:
     void setupMCLKGenOut(uint gpio_num)
     {
         uint32_t pwm_freq = mclkFrequenyToHz(mConfig.pioSAIConfig.mclkFrequency);
-        rlogi("Setting up PWM MCLK output on GPIO %d at frequency %u Hz", gpio_num, pwm_freq);
+        elogi("Setting up PWM MCLK output on GPIO {} at frequency {} Hz", gpio_num, pwm_freq);
 
         // Set the specified GPIO as a PWM output
         gpio_set_function(gpio_num, GPIO_FUNC_PWM);

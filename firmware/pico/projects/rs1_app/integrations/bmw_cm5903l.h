@@ -56,7 +56,7 @@ public:
                 xQueueSendFromISR(_queue, &evt, nullptr);
             },
             .onButtonChange = [this](uint32_t buttonBitfield) {
-                rlogd("TS Button Matrix button bitfield changed: 0x%08x", buttonBitfield);
+                elogd("TS Button Matrix button bitfield changed: 0x{:08x}", buttonBitfield);
                 _state_vector.btn_bitfield = buttonBitfield;
                 notify_state_update();
             }
@@ -121,7 +121,7 @@ private:
 
     void notify_state_update()
     {
-        // rlogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE: ");
+        // elogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE");
         on_state_change((uint8_t*)&_state_vector, STATE_VECTOR_LEN);
     }
 

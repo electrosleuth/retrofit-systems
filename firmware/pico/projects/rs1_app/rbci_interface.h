@@ -7,7 +7,7 @@
 #pragma once
 
 #include "crp_platform.h"
-#include "rlog.h"
+#include "elog.h"
 #include "electrosleuth/platform/static_rtos.h"
 
 #include <hardware/uart.h>
@@ -276,7 +276,7 @@ private:
         // wait on a semaphore for a response with a timeout
         bool success = _semaphore.take(timeout_ms);
         if (!success) {
-            rlogw("Framer receive timed out after %d ms", timeout_ms);
+            elogw("Framer receive timed out after {} ms", timeout_ms);
 
             // Stop a late reply from being handed to the next request.
             _rbci_wait_seq = 0;
@@ -314,7 +314,7 @@ private:
                 _rbci_expected_rsp_opcode = _framer.get_tx_payload_buffer()[0] | 0x01;
                 _framer.reset();
 
-                // rlogd("Sending RBCI payload of len %d", event.rbci_send_recv.payload_len);
+                elogd("Sending RBCI payload of len {}", event.rbci_send_recv.payload_len);
                 _framer.send_payload(event.rbci_send_recv.payload_len);
                 break;
             case Task_Event::Type::rbci_cancel:
@@ -394,10 +394,10 @@ private:
         bool is_response = data[0] & 0x1;
 
         if (is_response && _state != State::rbci_send_recv_active) {
-            rlogw("Late reply opcode 0x%02x dropped", data[0]);
+            elogw("Late reply opcode 0x{:02X} dropped", data[0]);
         } else if (is_response) {
             if (data[0] != _rbci_expected_rsp_opcode) {
-                rlogw("Reply opcode 0x%02x, expected 0x%02x, dropped", data[0], _rbci_expected_rsp_opcode);
+                elogw("Reply opcode 0x{:02X}, expected 0x{:02X}, dropped", data[0], _rbci_expected_rsp_opcode);
                 return;
             }
 
@@ -430,6 +430,7 @@ private:
     }
 
     static void _uart_task_run(void *arg) {
+        elog::set_task_color(UART_TASK_LOG_COLOR);
         _instance->uart_task_run(arg);
     }
 
