@@ -14,7 +14,8 @@ default, and its CSS also applies to plain `:root`. Brand colors, LEDs, and layo
 | `--glass`, `--glass-edge`, `--glass-tint` | Recessed display windows |
 | `--display`, `--display-dim`, `--display-faint` | Readout color: digits, EQ curve, display labels, graticule |
 | `--display-ghost`, `--display-glow` | Unlit-segment strength and readout glow radius |
-| `--font-display-label`, `--display-label-size`, `--status-text` | Lettering inside display windows |
+| `--font-display-label`, `--display-label-size` | Static legends inside display windows (units, scales, "Uptime") |
+| `--font-display-text`, `--status-text` | Changing text inside display windows (connection status, EQ drag readout). Numbers always use the 7-segment font |
 | `--text`, `--text-secondary`, `--text-muted` | Silkscreen text on panels |
 | `--accent`, `--warn` | Selected/focus highlights; warnings (keep distinct from `--display`) |
 | `--meter-low`, `--meter-mid`, `--meter-high` | Level meter segments, low to high |

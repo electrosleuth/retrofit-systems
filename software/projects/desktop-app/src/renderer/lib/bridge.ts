@@ -16,3 +16,8 @@ export function error_message(error: unknown): string {
         .replace(/^Error invoking remote method '[^']+': /, '')
         .replace(/^\w*Error: /, '');
 }
+
+/** True when an IPC call failed only because the BLE link dropped (see Disconnected_Error). */
+export function is_disconnect_error(error: unknown): boolean {
+    return error instanceof Error && error.message.includes('Disconnected_Error');
+}

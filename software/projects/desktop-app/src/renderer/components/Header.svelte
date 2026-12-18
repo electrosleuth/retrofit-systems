@@ -156,7 +156,7 @@
         background: var(--glass);
         box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.75), 0 1px 0 rgb(255 255 255 / 0.05);
         color: var(--status-text);
-        font-family: var(--font-display-label);
+        font-family: var(--font-display-text);
         font-size: 12px;
         font-weight: 600;
         letter-spacing: 0.1em;

@@ -29,6 +29,7 @@
     --display-ghost: 7%;
     --display-glow: 5px;
     --font-display-label: var(--font-label);
+    --font-display-text: var(--font-label);
     --display-label-size: 10px;
     --status-text: var(--text-secondary);
 

@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Rpc_Client, Rpc_Error } = require('../src/main/ble/rpc-client');
+const { Disconnected_Error } = require('../src/main/errors');
 const { Fake_Transport, NO_REPLY } = require('./helpers/fake-device');
 
 test('returns the result of a successful call and sends an id', async () => {
@@ -60,5 +61,5 @@ test('fails the pending call on disconnect', async () => {
     const pending = rpc.call('slow');
     await new Promise(resolve => setImmediate(resolve));
     await transport.disconnect();
-    await assert.rejects(pending, /disconnected/);
+    await assert.rejects(pending, error => error instanceof Disconnected_Error);
 });
