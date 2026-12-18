@@ -3,8 +3,8 @@
 Goal: put the model side (main process, BLE, protocol, state) on a clean, canonical Electron
 footing before the UI redesign. Each phase should leave the app working end to end.
 
-Status: Phases 1–3 and redesign prep complete and hardware-tested. Phase 4 (UI redesign) is next,
-pending design discussion.
+Status: Phases 1–3 and redesign prep complete and hardware-tested. Phase 4 (UI redesign) is
+built and in review; see its checklist.
 
 Behavior is preserved except where an item below is explicitly called out as a bug fix.
 
@@ -35,7 +35,7 @@ src/main/
   ipc.js                ipcMain.handle(...) -> services
   protocol.js           UUIDs, JSON-RPC method names, binary domain IDs (mirror firmware)
   ble/transport.js      noble scan/connect/discover, GATT queue, writes with timeout
-  ble/rpc-client.js     call(method, params) -> result, throws RpcError
+  ble/rpc-client.js     call(method, params) -> result, throws Rpc_Error
   ble/binary-frames.js  OTA frame encoding, core-dump frame decoding (pure)
   rsbin.js              .rsbin header parsing, bin slicing, validation (pure)
   device-session.js     startup exchange, reconnect, OTA commit after reboot
@@ -46,7 +46,7 @@ src/renderer/           html, ui-controller, vu-meter, styles, assets
 ```
 
 - [x] Extract `protocol.js`, `transport.js`, `rpc-client.js`, and `binary-frames.js`.
-- [x] Make the RPC client return `result` or throw `RpcError`, and use it everywhere.
+- [x] Make the RPC client return `result` or throw `Rpc_Error`, and use it everywhere.
       Fixes calls that never checked for errors and the `error.msg` / `error.message` mismatch.
 - [x] Add a connect timeout and handle the adapter turning off.
 - [x] Extract `rsbin.js` with validation: missing header terminator, bin bounds, CRC check,
@@ -75,7 +75,7 @@ src/renderer/           html, ui-controller, vu-meter, styles, assets
 - [x] Update stored settings after a successful `settings.set`.
 - [x] Stop slider controls from writing every setting on creation; send float settings without
       truncation.
-- [x] Live slider updates while dragging via `SettingsWriter`: per-key latest-value-wins,
+- [x] Live slider updates while dragging via `Settings_Writer`: per-key latest-value-wins,
       at most one write in flight per key, writes start ≥150 ms apart, final value always sent.
 - [x] Remove dead code: `generate_uuid`, `_cr_version_string`, `ble_supported` WebBluetooth path,
       the undefined `statusTableBody` reference.
@@ -119,21 +119,88 @@ Open, low priority:
 - [ ] Verify packaged macOS (`npm run dist:mac`) and Windows (`npm run dist:win`) builds.
 - [ ] Packaging polish: app icon (currently Electron's default) and `desktopName` for Linux.
 
-## Phase 4 — UI redesign
+## Phase 4 — UI redesign (built; in review)
 
-Not started. Design direction to be discussed first.
+### Design brief (from Jay's notes)
 
-Build the new UI against the preload API (`window.rs1`) from Phase 1 and the state store from
-Phase 3. Decisions to make with the design:
+- Start from scratch; the current layout wastes space (big buttons, big tables, tabs).
+- One screen if it isn't cluttered. Device info always visible.
+- Monitoring as widgets, not a raw table: small meters/indicators for temperatures (firmware
+  reports centi-°C; convert to °C) and uptime, plus improved audio level meters.
+- EQ lives next to the audio meters. Meters and EQ widgets should be programmatic, flexible,
+  and look/feel better.
+- Status polling runs constantly, but pauses during bandwidth-heavy work (firmware update,
+  diagnostics).
+- Utilities compacted, with pop-over descriptions instead of long text.
+- Clear, modern, pleasant; a little tech-nerdy fun. Techy audience (open-source hardware that
+  may be commercialized).
+- Dark theme: dark-dark gray, not black. Inspiration: Omarchy's Tokyo Night theme.
+- Brand: "Electrosleuth" wordmark in Barlow Bold with space reserved for a future logo; Barlow
+  throughout. Work-in-progress palette, configurable and shared: primary `#00CC66`, secondary
+  `#51A7B8`, light neutral `#EDE7E3`.
+- Simple stack unless a library clearly makes it cleaner or more maintainable.
 
-- Renderer stack. Leading option: Svelte 5 + Vite, with TypeScript in the renderer. Adopting it
-  replaces the hand-written DOM updates in `ui-controller.js`, so it belongs with the redesign
-  rather than before it.
-- Regroup the flat app state into per-feature sections to match the new UI.
+### Decisions
+
+- Layout: single screen, no tabs, default window 1200×760, scales down to about 1000×660.
+  - Header: logo slot, wordmark, connection status pill.
+  - Left rail: device card (model, serial, host, BTM/RCU versions); system card with RCU and
+    PCB temperature gauges and live uptime; utilities as compact icon buttons with hover
+    descriptions, each opening a focused dialog.
+  - Main: audio meters (stereo in/out, peak hold, dB scale) next to the 5-band EQ with a live
+    response curve and draggable band handles; compact settings list generated from device
+    metadata (toggles, selects, sliders, info popovers) so other hosts' settings appear
+    automatically.
+- EQ curve uses the firmware's real filters: band 0 low shelf, bands 1–3 peaking, band 4 high
+  shelf, Q 0.707, 44.1 kHz, esp-dsp/RBJ formulas.
+- Firmware fix: `Biquad.cpp` parametric used `omega = π·f/fs` (bands 1–3 peaked at half their
+  set frequency); corrected to `2π·f/fs`.
+- Diagnostics always available (logs and status help even without crashes); show crash count.
+- Factory reset requires confirmation.
+- Stack: Svelte 5 + Vite + TypeScript renderer; Barlow bundled via `@fontsource/barlow` so it
+  works offline. Main process and preload stay CommonJS. `npm start` builds and runs;
+  `npm run dev` adds hot reload.
+- Theme tokens in CSS variables (brand colors plus Tokyo Night-inspired surfaces/accents).
+- App state regrouped into per-feature sections, with types shared by main (JSDoc) and the
+  renderer (TypeScript).
+
+### Build-out
+
+- [x] Firmware: fix parametric EQ center frequency (`Biquad.cpp`).
+- [x] Regroup app state per feature (`src/shared/types.ts`); update store, services, tests.
+- [x] Polling policy: poll while connected and a window is open; pause during firmware update
+      and diagnostics; remove the tab-selection IPC.
+- [x] Svelte 5 + Vite + TypeScript build: config, dev script with hot reload, main loads the
+      built renderer (or dev server), packaging includes the build output.
+- [x] Renderer core: typed bridge, reactive app state, theme tokens, fonts, layout shell, header.
+- [x] Widgets: device card, temperature gauges, uptime, stereo meters, EQ curve + band
+      controls, settings rows with popovers.
+- [x] Utility dialogs: firmware update, host change, diagnostics (with customer info form),
+      factory reset confirmation.
+- [x] Remove the old renderer (`ui-controller.js`, `vu-meter.js`, noUiSlider, old CSS/assets).
+- [x] Tests (EQ math, meter ballistics, formatting, polling policy), lint, typecheck, live
+      check on RS-1 (drag-to-device EQ, dialogs, tooltips), `npm run dev`, packaged AppImage;
+      README updated.
+
+### Notes for review
+
+- Temperature gauge scale is 0–100 °C with warning at 70 °C and critical at 85 °C
+  (`TempGauge.svelte` props); tune to real limits.
+- The EQ handle number badges, band colors, and meter thresholds are all theme-driven
+  (`theme.css`).
+- The RS-1 must run firmware with the `Biquad.cpp` fix for bands 1–3 to peak where the curve
+  shows; older firmware peaks at half the shown frequency.
+
+### Next (after review)
+
+- [ ] Hardware-test the full utility flows in the new UI (firmware update, host change,
+      diagnostics with a save, factory reset).
+- [ ] Iterate on look and feel with Jay.
 
 ## Verification for each phase
 
 - `npm test`, `npm run lint`, and `npm run typecheck` pass.
-- App launches, connects to RS-1, loads Settings / Monitor / Utilities.
-- Change a setting, watch Monitor polling, change host, collect diagnostics.
+- App launches, connects to RS-1, and fills in the dashboard.
+- Change a setting and EQ band, watch live meters and temperatures, change host, collect
+  diagnostics.
 - Firmware update with a valid `.rsbin`, and rejection of an invalid or mismatched one.

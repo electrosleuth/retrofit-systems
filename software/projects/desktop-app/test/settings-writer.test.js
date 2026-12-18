@@ -1,15 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { RpcClient } = require('../src/main/ble/rpc-client');
-const { SettingsWriter } = require('../src/main/services/settings-writer');
-const { FakeTransport, wait_for } = require('./helpers/fake-device');
+const { Rpc_Client } = require('../src/main/ble/rpc-client');
+const { Settings_Writer } = require('../src/main/services/settings-writer');
+const { Fake_Transport, wait_for } = require('./helpers/fake-device');
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Fake device whose settings.set takes `latency_ms` and records concurrency. */
 function setup({ latency_ms = 0, min_interval_ms = 30, fail = () => false } = {}) {
     const stats = { writes: [], in_flight: 0, max_in_flight: 0 };
-    const transport = new FakeTransport({
+    const transport = new Fake_Transport({
         'settings.set': async params => {
             stats.in_flight++;
             stats.max_in_flight = Math.max(stats.max_in_flight, stats.in_flight);
@@ -22,8 +22,8 @@ function setup({ latency_ms = 0, min_interval_ms = 30, fail = () => false } = {}
         },
     });
     const written = [];
-    const writer = new SettingsWriter({
-        rpc: new RpcClient(transport, { response_timeout_ms: 5000 }),
+    const writer = new Settings_Writer({
+        rpc: new Rpc_Client(transport, { response_timeout_ms: 5000 }),
         transport,
         min_interval_ms,
         on_written: (key, value) => written.push([key, value]),

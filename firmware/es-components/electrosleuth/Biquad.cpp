@@ -36,7 +36,8 @@ void Biquad::designFilter(Spec spec, float* outCoeffs)
             break;
         case Type::parametric:
         {
-            float omega = M_PI * fcNormal;
+            // RBJ peaking EQ: w0 = 2*pi*f/fs.
+            float omega = 2.0 * M_PI * fcNormal;
             float cosOmega = cos(omega);
             float alpha = sin(omega) / (2.0 * spec.q);
             float a = powf(10.f, spec.gain / 40.0);

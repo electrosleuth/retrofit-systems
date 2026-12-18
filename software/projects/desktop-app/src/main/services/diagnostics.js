@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { ZipArchive } = require('archiver');
 const { METHOD } = require('../protocol');
-const { CancelledError, UserError } = require('../errors');
+const { Cancelled_Error, User_Error } = require('../errors');
 const { compact_timestamp, readable_timestamp } = require('../time-format');
 
 const PCT_AFTER_SUMMARY = 5;
@@ -18,7 +18,7 @@ const CRASH_INFO_PROGRESS_SHARE = 0.2;
 const COMPLETE_DISPLAY_MS = 1500;
 
 /**
- * @typedef {object} CustomerInfo
+ * @typedef {object} Customer_Info
  * @property {string} name
  * @property {string} email
  * @property {string} notes
@@ -30,10 +30,10 @@ const COMPLETE_DISPLAY_MS = 1500;
  * Events:
  *   'finished' collection ended (saved, cancelled, or failed)
  */
-class DiagnosticsCollector extends EventEmitter {
+class Diagnostics_Collector extends EventEmitter {
     /**
      * @param {object} deps
-     * @param {import('../device-session').DeviceSession} deps.session
+     * @param {import('../device-session').Device_Session} deps.session
      * @param {(default_path: string) => Promise<string | null>} deps.choose_save_path
      *        returns the chosen path, or null if the user cancelled
      */
@@ -43,7 +43,7 @@ class DiagnosticsCollector extends EventEmitter {
         this._choose_save_path = choose_save_path;
         this._running = false;
         this._cancelled = false;
-        /** @type {((info: CustomerInfo | null) => void) | null} */
+        /** @type {((info: Customer_Info | null) => void) | null} */
         this._customer_info_resolve = null;
     }
 
@@ -58,7 +58,7 @@ class DiagnosticsCollector extends EventEmitter {
             try {
                 await this._collect_into(work_dir);
             } catch (error) {
-                if (!(error instanceof CancelledError)) {
+                if (!(error instanceof Cancelled_Error)) {
                     throw error;
                 }
                 console.log('Diagnostics collection cancelled');
@@ -66,10 +66,10 @@ class DiagnosticsCollector extends EventEmitter {
                 this._running = false;
                 this._customer_info_resolve = null;
                 await fs.promises.rm(work_dir, { recursive: true, force: true });
-                this._session.store.update({ diag_state: 'idle', diag_state_desc: '', diag_pct_complete: 0 });
+                this._session.store.reset('diagnostics');
                 this.emit('finished');
             }
-        });
+        }, { pause_polling: true });
     }
 
     cancel() {
@@ -77,14 +77,14 @@ class DiagnosticsCollector extends EventEmitter {
             return;
         }
         this._cancelled = true;
-        this._session.core_dump.abort(new CancelledError());
+        this._session.core_dump.abort(new Cancelled_Error());
         this._customer_info_resolve?.(null);
     }
 
     /** @param {any} info */
     submit_customer_info(info) {
         if (!this._customer_info_resolve) {
-            throw new UserError('Diagnostics are not waiting for customer information.');
+            throw new User_Error('Diagnostics are not waiting for customer information.');
         }
         const as_string = (/** @type {any} */ v) => (typeof v === 'string' ? v : '');
         this._customer_info_resolve({
@@ -96,61 +96,61 @@ class DiagnosticsCollector extends EventEmitter {
 
     _throw_if_cancelled() {
         if (this._cancelled) {
-            throw new CancelledError();
+            throw new Cancelled_Error();
         }
     }
 
-    /** @param {Partial<import('../state-store').AppState>} changes */
+    /** @param {Partial<import('../../shared/types').Diagnostics_Section>} changes */
     _update(changes) {
-        this._session.store.update(changes);
+        this._session.store.update('diagnostics', changes);
     }
 
     /** @param {string} work_dir */
     async _collect_into(work_dir) {
         const { rpc, store } = this._session;
 
-        this._update({ diag_state: 'summary', diag_pct_complete: 0 });
+        this._update({ stage: 'summary', progress: 0 });
         const summary = await rpc.call(METHOD.DIAG_SUMMARY);
         this._throw_if_cancelled();
         const crash_ids = Array.isArray(summary?.ids) ? summary.ids : [];
 
-        const report_name = `rsdiag-${store.state.device_info.serial}-${compact_timestamp()}`;
+        const report_name = `rsdiag-${store.state.device.info?.serial}-${compact_timestamp()}`;
         const report_dir = path.join(work_dir, report_name);
         await fs.promises.mkdir(report_dir);
 
         this._update({
-            diag_state: 'collecting',
-            diag_pct_complete: PCT_AFTER_SUMMARY,
-            diag_state_desc: 'Collecting current status...',
+            stage: 'collecting',
+            progress: PCT_AFTER_SUMMARY,
+            description: 'Collecting current status...',
         });
         await this._save_rpc_result(report_dir, 'status.json', METHOD.DIAG_GET_STATUS,
             result => JSON.stringify(result.status, null, 2));
         this._throw_if_cancelled();
 
-        this._update({ diag_pct_complete: PCT_AFTER_STATUS, diag_state_desc: 'Collecting current logs...' });
+        this._update({ progress: PCT_AFTER_STATUS, description: 'Collecting current logs...' });
         await this._save_rpc_result(report_dir, 'log.txt', METHOD.DIAG_GET_LOG, result => result.log);
         this._throw_if_cancelled();
-        this._update({ diag_pct_complete: PCT_AFTER_LOGS });
+        this._update({ progress: PCT_AFTER_LOGS });
 
         const per_crash_pct = crash_ids.length > 0 ? (PCT_DONE - PCT_AFTER_LOGS) / crash_ids.length : 0;
         for (let i = 0; i < crash_ids.length; i++) {
             const crash_start_pct = PCT_AFTER_LOGS + i * per_crash_pct;
             this._update({
-                diag_pct_complete: crash_start_pct,
-                diag_state_desc: `Collecting crash ${i + 1} of ${crash_ids.length}`,
+                progress: crash_start_pct,
+                description: `Collecting crash ${i + 1} of ${crash_ids.length}`,
             });
             await this._collect_crash(report_dir, crash_ids[i], crash_start_pct, per_crash_pct);
         }
-        this._update({ diag_pct_complete: PCT_DONE });
+        this._update({ progress: PCT_DONE });
 
-        this._update({ diag_state: 'customerInfo' });
+        this._update({ stage: 'customerInfo' });
         const customer_info = await new Promise(resolve => {
             this._customer_info_resolve = resolve;
         });
         this._customer_info_resolve = null;
         this._throw_if_cancelled();
         if (!customer_info) {
-            throw new CancelledError();
+            throw new Cancelled_Error();
         }
         await fs.promises.writeFile(
             path.join(report_dir, 'info.json'),
@@ -158,12 +158,12 @@ class DiagnosticsCollector extends EventEmitter {
             'utf8'
         );
 
-        this._update({ diag_state: 'compressing' });
+        this._update({ stage: 'compressing' });
         const zip_path = path.join(work_dir, `${report_name}.zip`);
         await zip_directory(report_dir, zip_path);
         console.log(`Wrote ${zip_path} (${(await fs.promises.stat(zip_path)).size} bytes)`);
 
-        this._update({ diag_state: 'saving' });
+        this._update({ stage: 'saving' });
         const chosen_path = await this._choose_save_path(`${report_name}.zip`);
         if (!chosen_path) {
             console.log('Diagnostics save cancelled');
@@ -173,7 +173,7 @@ class DiagnosticsCollector extends EventEmitter {
         await fs.promises.copyFile(zip_path, destination);
         console.log(`Saved diagnostics to ${destination}`);
 
-        this._update({ diag_state: 'complete' });
+        this._update({ stage: 'complete' });
         await new Promise(resolve => setTimeout(resolve, COMPLETE_DISPLAY_MS));
     }
 
@@ -213,11 +213,11 @@ class DiagnosticsCollector extends EventEmitter {
 
         const core_start_pct = start_pct + CRASH_INFO_PROGRESS_SHARE * pct_span;
         const core_pct_span = (1 - CRASH_INFO_PROGRESS_SHARE) * pct_span;
-        this._update({ diag_pct_complete: core_start_pct });
+        this._update({ progress: core_start_pct });
 
         const dump_promise = core_dump.begin((received, expected) => {
             if (expected) {
-                this._update({ diag_pct_complete: core_start_pct + core_pct_span * received / expected });
+                this._update({ progress: core_start_pct + core_pct_span * received / expected });
             }
         });
         try {
@@ -230,7 +230,7 @@ class DiagnosticsCollector extends EventEmitter {
         } catch (error) {
             core_dump.abort(/** @type {Error} */ (error));
             dump_promise.catch(() => {});
-            if (error instanceof CancelledError) {
+            if (error instanceof Cancelled_Error) {
                 throw error;
             }
             const message = /** @type {Error} */ (error).message;
@@ -259,4 +259,4 @@ function zip_directory(source_dir, zip_path) {
     });
 }
 
-module.exports = { DiagnosticsCollector };
+module.exports = { Diagnostics_Collector };

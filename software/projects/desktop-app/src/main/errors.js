@@ -1,20 +1,20 @@
 // @ts-check
 
 /** Thrown for problems the user can act on; the message is shown to the user as-is. */
-class UserError extends Error {
+class User_Error extends Error {
     /** @param {string} message */
     constructor(message) {
         super(message);
-        this.name = 'UserError';
+        this.name = 'User_Error';
     }
 }
 
 /** Thrown when the user cancels an in-progress operation. */
-class CancelledError extends Error {
+class Cancelled_Error extends Error {
     constructor() {
         super('Cancelled');
-        this.name = 'CancelledError';
+        this.name = 'Cancelled_Error';
     }
 }
 
-module.exports = { UserError, CancelledError };
+module.exports = { User_Error, Cancelled_Error };

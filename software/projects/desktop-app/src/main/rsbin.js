@@ -12,7 +12,7 @@ const zlib = require('zlib');
 const MAX_HEADER_BYTES = 64 * 1024;
 
 /**
- * @typedef {object} RsbinImage
+ * @typedef {object} Rsbin_Image
  * @property {'rcu' | 'esp'} target
  * @property {Uint8Array} data
  * @property {number | null} crc CRC32 from the header, null for legacy packages
@@ -23,14 +23,14 @@ const MAX_HEADER_BYTES = 64 * 1024;
  * @typedef {object} Rsbin
  * @property {string} compat
  * @property {string | undefined} version
- * @property {RsbinImage[]} images in install order: RCU first, then ESP32
+ * @property {Rsbin_Image[]} images in install order: RCU first, then ESP32
  */
 
-class RsbinError extends Error {
+class Rsbin_Error extends Error {
     /** @param {string} message */
     constructor(message) {
         super(message);
-        this.name = 'RsbinError';
+        this.name = 'Rsbin_Error';
     }
 }
 
@@ -42,24 +42,24 @@ function parse_rsbin(file_bytes) {
     const search_end = Math.min(file_bytes.length, MAX_HEADER_BYTES);
     const header_end = file_bytes.subarray(0, search_end).indexOf(0);
     if (header_end < 0) {
-        throw new RsbinError('Not an .rsbin file: missing header terminator');
+        throw new Rsbin_Error('Not an .rsbin file: missing header terminator');
     }
 
     let header;
     try {
         header = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(file_bytes.subarray(0, header_end)));
     } catch {
-        throw new RsbinError('Not an .rsbin file: header is not valid JSON');
+        throw new Rsbin_Error('Not an .rsbin file: header is not valid JSON');
     }
     if (header === null || typeof header !== 'object' || typeof header.compat !== 'string') {
-        throw new RsbinError('Not an .rsbin file: header is missing "compat"');
+        throw new Rsbin_Error('Not an .rsbin file: header is missing "compat"');
     }
 
     const binary_section = file_bytes.subarray(header_end + 1);
 
     if (!('bins' in header)) {
         if (binary_section.length === 0) {
-            throw new RsbinError('Firmware package contains no firmware image');
+            throw new Rsbin_Error('Firmware package contains no firmware image');
         }
         return {
             compat: header.compat,
@@ -69,10 +69,10 @@ function parse_rsbin(file_bytes) {
     }
 
     if (header.bins === null || typeof header.bins !== 'object') {
-        throw new RsbinError('Firmware package has an invalid "bins" section');
+        throw new Rsbin_Error('Firmware package has an invalid "bins" section');
     }
 
-    /** @type {RsbinImage[]} */
+    /** @type {Rsbin_Image[]} */
     const images = [];
     for (const target of /** @type {const} */ (['rcu', 'esp'])) {
         const entry = header.bins[target];
@@ -92,7 +92,7 @@ function parse_rsbin(file_bytes) {
         }
     }
     if (images.length === 0) {
-        throw new RsbinError('Firmware package contains no firmware images');
+        throw new Rsbin_Error('Firmware package contains no firmware images');
     }
 
     return { compat: header.compat, version: header.version, images };
@@ -106,23 +106,23 @@ function parse_rsbin(file_bytes) {
 function slice_image(binary_section, name, entry) {
     const { offset, len, crc } = entry ?? {};
     if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(len) || len <= 0) {
-        throw new RsbinError(`Firmware image "${name}" has an invalid offset or length`);
+        throw new Rsbin_Error(`Firmware image "${name}" has an invalid offset or length`);
     }
     if (offset + len > binary_section.length) {
-        throw new RsbinError(`Firmware image "${name}" extends past the end of the file`);
+        throw new Rsbin_Error(`Firmware image "${name}" extends past the end of the file`);
     }
     if (!Number.isInteger(crc)) {
-        throw new RsbinError(`Firmware image "${name}" is missing its CRC`);
+        throw new Rsbin_Error(`Firmware image "${name}" is missing its CRC`);
     }
 
     const data = binary_section.subarray(offset, offset + len);
     const actual_crc = zlib.crc32(data);
     if (actual_crc !== crc) {
-        throw new RsbinError(
+        throw new Rsbin_Error(
             `Firmware image "${name}" is corrupt (CRC 0x${actual_crc.toString(16)}, expected 0x${crc.toString(16)})`
         );
     }
     return data;
 }
 
-module.exports = { parse_rsbin, RsbinError };
+module.exports = { parse_rsbin, Rsbin_Error };

@@ -1,0 +1,176 @@
+/*
+ * Theme tokens. Brand colors are work in progress; change them here only.
+ * Surfaces and accents are adapted from the Tokyo Night palette.
+ */
+:root {
+    /* Brand */
+    --brand-primary: #00cc66;
+    --brand-secondary: #51a7b8;
+    --brand-neutral: #ede7e3;
+
+    /* Surfaces, darkest to lightest */
+    --bg: #16161e;
+    --surface: #1a1b26;
+    --surface-raised: #1f2335;
+    --surface-hover: #292e42;
+    --border: #2a2f45;
+    --border-strong: #3b4261;
+
+    /* Text */
+    --text: var(--brand-neutral);
+    --text-secondary: #a9b1d6;
+    --text-muted: #6b7394;
+
+    /* Accents */
+    --accent-blue: #7aa2f7;
+    --accent-cyan: #0db9d7;
+    --accent-purple: #bb9af7;
+    --accent-orange: #ff9e64;
+    --accent-yellow: #e0af68;
+    --accent-red: #f7768e;
+
+    /* Semantic */
+    --ok: var(--brand-primary);
+    --warn: var(--accent-yellow);
+    --danger: var(--accent-red);
+    --focus-ring: color-mix(in srgb, var(--brand-secondary) 70%, transparent);
+
+    /* Meters: low -> high level */
+    --meter-low: var(--brand-primary);
+    --meter-mid: var(--accent-yellow);
+    --meter-high: var(--accent-red);
+
+    --font: 'Barlow', system-ui, sans-serif;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --gap: 12px;
+
+    color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+}
+
+#app {
+    height: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+/* Numbers that update live should not jitter in width. */
+.num {
+    font-variant-numeric: tabular-nums;
+}
+
+.label {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* Shared form controls */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface-raised);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 120ms, border-color 120ms;
+}
+
+.btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+}
+
+.btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.btn.primary {
+    border-color: transparent;
+    background: var(--brand-primary);
+    color: #0b1a12;
+}
+
+.btn.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--brand-primary) 85%, white);
+}
+
+.btn.danger {
+    border-color: transparent;
+    background: var(--danger);
+    color: #1a0b0f;
+}
+
+.btn.ghost {
+    border-color: transparent;
+    background: transparent;
+}
+
+.field {
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    user-select: text;
+}
+
+textarea.field {
+    height: auto;
+    padding: 8px 10px;
+    resize: vertical;
+}
+
+.field:focus {
+    border-color: var(--brand-secondary);
+    outline: none;
+}
+
+.progress {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--bg);
+    overflow: hidden;
+}
+
+.progress > div {
+    height: 100%;
+    background: linear-gradient(90deg, var(--brand-secondary), var(--brand-primary));
+    transition: width 150ms linear;
+}

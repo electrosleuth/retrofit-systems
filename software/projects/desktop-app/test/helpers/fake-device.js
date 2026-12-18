@@ -5,11 +5,11 @@ const { EventEmitter } = require('events');
 const NO_REPLY = Symbol('no reply');
 
 /**
- * Stands in for BleTransport. JSON requests are answered by `handlers[method](params)`;
+ * Stands in for Ble_Transport. JSON requests are answered by `handlers[method](params)`;
  * a handler may return a result, throw an Error (with optional `code`) to produce an error
  * reply, or return NO_REPLY to stay silent.
  */
-class FakeTransport extends EventEmitter {
+class Fake_Transport extends EventEmitter {
     constructor(handlers = {}) {
         super();
         this.handlers = handlers;
@@ -115,4 +115,4 @@ async function wait_for(predicate, timeout_ms = 2000) {
     }
 }
 
-module.exports = { FakeTransport, NO_REPLY, default_device_handlers, wait_for };
+module.exports = { Fake_Transport, NO_REPLY, default_device_handlers, wait_for };

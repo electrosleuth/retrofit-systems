@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { encode_ota_frame, decode_inbound_frame } = require('../src/main/ble/binary-frames');
-const { CoreDumpReceiver } = require('../src/main/ble/core-dump-receiver');
+const { Core_Dump_Receiver } = require('../src/main/ble/core-dump-receiver');
 
 test('encodes OTA frames with domain and 16-byte offset units', () => {
     const frame = encode_ota_frame(2, 0x123450, Uint8Array.from([9, 8]));
@@ -21,7 +21,7 @@ test('decodes inbound frames with a 32-bit byte offset', () => {
 });
 
 test('core dump receiver assembles out-of-order chunks once the size is known', async () => {
-    const receiver = new CoreDumpReceiver();
+    const receiver = new Core_Dump_Receiver();
     const progress = [];
     const done = receiver.begin((received, expected) => progress.push([received, expected]));
 
@@ -37,7 +37,7 @@ test('core dump receiver assembles out-of-order chunks once the size is known', 
 });
 
 test('core dump receiver rejects chunks past the expected size', async () => {
-    const receiver = new CoreDumpReceiver();
+    const receiver = new Core_Dump_Receiver();
     const done = receiver.begin();
     receiver.set_expected_size(2);
     receiver.handle_chunk(0, Uint8Array.from([1, 2, 3]));
@@ -45,6 +45,6 @@ test('core dump receiver rejects chunks past the expected size', async () => {
 });
 
 test('core dump receiver times out', async () => {
-    const receiver = new CoreDumpReceiver({ timeout_ms: 5 });
+    const receiver = new Core_Dump_Receiver({ timeout_ms: 5 });
     await assert.rejects(receiver.begin(), /Timed out/);
 });

@@ -23,7 +23,9 @@ for configuring and maintaining an installation.
 - [`@stoprocent/noble`](https://www.npmjs.com/package/@stoprocent/noble) for BLE communication
 - JSON-RPC over a BLE characteristic for commands and status
 - A second BLE characteristic for binary firmware and core-dump transfers
-- Plain HTML, CSS, and JavaScript for the renderer
+- [Svelte 5](https://svelte.dev/) + TypeScript for the renderer, built with [Vite](https://vite.dev/)
+- [Barlow](https://fonts.google.com/specimen/Barlow) (bundled via `@fontsource/barlow`) and
+  [Lucide](https://lucide.dev/) icons
 - `archiver` for diagnostic ZIP creation
 
 ## Layout
@@ -33,19 +35,30 @@ src/main/main.js              Electron lifecycle and window
 src/main/ipc.js               ipcMain.handle API used by the renderer
 src/main/protocol.js          UUIDs, JSON-RPC methods, binary domains (mirror firmware)
 src/main/ble/transport.js     noble scan/connect, serialized GATT operations
-src/main/ble/rpc-client.js    JSON-RPC calls; returns result or throws RpcError
+src/main/ble/rpc-client.js    JSON-RPC calls; returns result or throws Rpc_Error
 src/main/ble/*.js             binary frame encoding, core-dump reassembly
 src/main/rsbin.js             .rsbin parsing and validation
 src/main/device-session.js    startup exchange, reconnect, one-operation-at-a-time lock
 src/main/state-store.js       app state; changes are pushed to the renderer
 src/main/services/            firmware update, diagnostics, settings/host/reset, status polling
+src/shared/types.ts           App_State and window.rs1 types shared by main (JSDoc) and renderer
 src/preload.js                contextBridge API exposed to the renderer as window.rs1
-src/renderer/                 HTML, ui-controller.js, VU meter, styles, assets
+src/renderer/App.svelte       single-screen layout
+src/renderer/theme.css        color, font, and spacing tokens (brand colors live here)
+src/renderer/components/      cards, meters, EQ, settings, utility dialogs, ui/ primitives
+src/renderer/lib/             state sync, setting edits, EQ/meter math, formatting
+scripts/dev.mjs               `npm run dev`: Vite dev server + Electron with hot reload
 test/                         node:test unit tests, including a fake RS-1 for session flows
 ```
 
 The renderer runs sandboxed with context isolation and no Node access. It talks to the main
-process only through `window.rs1` (see `src/preload.js`); the main process owns all device state.
+process only through `window.rs1` (see `src/preload.js`); the main process owns all device state
+and pushes snapshots to the renderer, which renders them as a function of that state.
+
+Settings are generated from the device's `settings.getAll` metadata, so new firmware settings
+appear without UI changes; add friendlier names and descriptions in
+`src/renderer/lib/setting-text.ts`. The EQ curve models the firmware's filters
+(`src/renderer/lib/eq.ts`); keep it in sync with `RSBTOutputPlugin.h` and `Biquad.cpp`.
 
 ## Requirements
 
@@ -66,9 +79,11 @@ npm ci
 npm start
 ```
 
-Power on RS-1 and wait for the header status to change from searching/connecting to connected.
-The Settings, Monitor, and Utilities tabs populate from the device after the startup exchange
-completes.
+`npm start` builds the renderer and launches the app. Power on RS-1 and wait for the header
+status to change to Connected; the dashboard fills in after the startup exchange completes.
+
+For UI work, `npm run dev` serves the renderer from Vite with hot reload. Main-process changes
+still need a restart.
 
 On Linux, if discovery fails, first verify that the Bluetooth service is running and that the
 adapter is powered:
@@ -84,8 +99,8 @@ after updating or pulling dependencies.
 
 ```bash
 npm test           # unit tests (no hardware required)
-npm run lint       # ESLint
-npm run typecheck  # TypeScript checking of JSDoc-annotated main-process code
+npm run lint       # ESLint (main process, preload, tests, tooling)
+npm run typecheck  # tsc for main-process JSDoc types + svelte-check for the renderer
 ```
 
 ## Packaging
@@ -108,13 +123,18 @@ is expected. A scoped `minimatch` override clears an advisory in `archiver`'s gl
 
 ## Style guide
 
-For first-party JavaScript:
+For first-party JavaScript, TypeScript, and Svelte:
 
+- Use `Capital_Snake_Case` for classes, enum classes, interfaces, type aliases, and JSDoc
+  typedefs, for example `Factory_Reset_Section`, `Rpc_Client`, and `User_Error`. Single-word
+  names stay as-is (`Setting`, `Toast`).
 - Use `snake_case` for functions, methods, variables, and parameters.
 - Prefix module globals and class members with `_`, for example `_main_window` and
   `_status_polling`.
 - Use `ALL_CAPS_SNAKE_CASE` for constants.
 - Use kebab-case for DOM IDs, `id="audio-settings-table"`.
+- Svelte component files and their imports use `PascalCase` (`EqPanel.svelte`), per Svelte
+  convention.
 - Keep Electron, Node, Noble, DOM, CSS, and other third-party API names exactly as their libraries
   define them.
 - Keep BLE/JSON-RPC wire names compatible with the firmware. Rename protocol fields on both

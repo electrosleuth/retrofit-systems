@@ -10,54 +10,35 @@ const path = require('path');
 /**
  * @param {object} deps
  * @param {() => Electron.BrowserWindow | null} deps.get_window
- * @param {import('./state-store').StateStore} deps.store
- * @param {import('./device-session').DeviceSession} deps.session
- * @param {import('./services/device-control').DeviceControl} deps.device_control
- * @param {import('./services/firmware-updater').FirmwareUpdater} deps.firmware_updater
- * @param {import('./services/diagnostics').DiagnosticsCollector} deps.diagnostics
+ * @param {(url: string) => boolean} deps.is_trusted_url whether a sender frame URL is our renderer
+ * @param {import('./state-store').State_Store} deps.store
+ * @param {import('./device-session').Device_Session} deps.session
+ * @param {import('./services/device-control').Device_Control} deps.device_control
+ * @param {import('./services/firmware-updater').Firmware_Updater} deps.firmware_updater
+ * @param {import('./services/diagnostics').Diagnostics_Collector} deps.diagnostics
  */
-function register_ipc_handlers({ get_window, store, session, device_control, firmware_updater, diagnostics }) {
+function register_ipc_handlers({ get_window, is_trusted_url, store, session, device_control, firmware_updater, diagnostics }) {
     /**
      * Register a handler that only accepts calls from our own page. Errors reject the
-     * renderer's promise; with `report`, they are also shown to the user.
+     * renderer's promise; the renderer decides how to present them.
      * @param {string} channel
      * @param {(...args: any[]) => any} handler
-     * @param {{report?: string}} [options] dialog title for failures
      */
-    function handle(channel, handler, options = {}) {
+    function handle(channel, handler) {
         ipcMain.handle(channel, async (event, ...args) => {
-            if (!event.senderFrame || !event.senderFrame.url.startsWith('file://')) {
+            if (!event.senderFrame || !is_trusted_url(event.senderFrame.url)) {
                 throw new Error(`Rejected ${channel} from unexpected sender`);
             }
             try {
                 return await handler(...args);
             } catch (error) {
                 console.error(`${channel} failed:`, error);
-                if (options.report) {
-                    await show_error(options.report, /** @type {Error} */ (error));
-                }
                 throw error;
             }
         });
     }
 
-    /**
-     * @param {string} title
-     * @param {Error} error
-     */
-    async function show_error(title, error) {
-        const window = get_window();
-        const options = { type: /** @type {const} */ ('error'), title, message: title, detail: error.message };
-        if (window) {
-            await dialog.showMessageBox(window, options);
-        } else {
-            await dialog.showMessageBox(options);
-        }
-    }
-
     handle('state:get', () => store.snapshot());
-
-    handle('ui:tab-selected', (/** @type {string} */ tab_id) => session.set_active_tab(String(tab_id)));
 
     handle('settings:set', (/** @type {string} */ key, /** @type {boolean | number} */ value) => {
         if (typeof key !== 'string' || (typeof value !== 'boolean' && typeof value !== 'number')) {
@@ -72,9 +53,9 @@ function register_ipc_handlers({ get_window, store, session, device_control, fir
             throw new Error('Invalid host index');
         }
         return device_control.set_host(host_index);
-    }, { report: 'Host change failed' });
+    });
 
-    handle('device:factory-reset', () => device_control.factory_reset(), { report: 'Factory reset failed' });
+    handle('device:factory-reset', () => device_control.factory_reset());
 
     handle('firmware:install', async () => {
         session.require_ready();
@@ -90,9 +71,9 @@ function register_ipc_handlers({ get_window, store, session, device_control, fir
             return;
         }
         await firmware_updater.install(result.filePaths[0]);
-    }, { report: 'Firmware update failed' });
+    });
 
-    handle('diagnostics:collect', () => diagnostics.collect(), { report: 'Diagnostics collection failed' });
+    handle('diagnostics:collect', () => diagnostics.collect());
     handle('diagnostics:submit-customer-info', (/** @type {any} */ info) => diagnostics.submit_customer_info(info));
     handle('diagnostics:cancel', () => diagnostics.cancel());
 }
