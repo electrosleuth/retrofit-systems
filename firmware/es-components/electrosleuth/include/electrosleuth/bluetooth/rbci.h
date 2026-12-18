@@ -37,7 +37,9 @@ enum class System_Method : uint8_t {
     btm_booted,
     checkin,
     power_down,
-    report_telemetry
+    report_telemetry,
+    factory_reset,
+    reboot
 };
 
 enum class Integration_Method : uint8_t {
