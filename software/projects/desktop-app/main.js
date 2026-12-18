@@ -3,21 +3,22 @@
 //  Copyright © 2023 Jay Coggin. All rights reserved.
 //
 
-const electron = require('electron');
-const { dialog } = require('electron');
-const ipcMain = require('electron').ipcMain;
-var fs = require('fs');
-const app = electron.app;
-var archiver = require('archiver');
-const BrowserWindow = electron.BrowserWindow;
-const path = require('path');
-const url = require('url');
-const noblePackage = require('@stoprocent/noble');
-const noble = process.platform === 'linux'
-    ? noblePackage.withBindings('dbus')
-    : noblePackage;
-var mainWindow = null;
-const date = require('date-and-time');
+const _electron = require('electron');
+const { dialog: _dialog } = require('electron');
+const _ipc_main = require('electron').ipcMain;
+var _fs = require('fs');
+const _app = _electron.app;
+var _archiver = require('archiver');
+const _browser_window = _electron.BrowserWindow;
+const _path = require('path');
+const _url = require('url');
+const _noble_package = require('@stoprocent/noble');
+const _noble = process.platform === 'linux'
+    ? _noble_package.withBindings('dbus')
+    : _noble_package;
+var _main_window = null;
+const _date = require('date-and-time');
+let _ble = null;
 
 const SHOW_DEV_TOOLS = false;
 const SHOW_DEVICE_ATTRIBUTES = true;
@@ -26,8 +27,8 @@ const JSON_RESPONSE_TIMEOUT_MS = 5000;
 const CORE_DUMP_TIMEOUT_MS = 60000;
 const STATUS_POLL_DELAY_MS = 100;
 
-app.on('ready',function(){
-	mainWindow = new BrowserWindow({
+_app.on('ready',function(){
+	_main_window = new _browser_window({
         width: SHOW_DEV_TOOLS ? 1150 : 750,
         height: 800,
         webPreferences: {
@@ -36,42 +37,42 @@ app.on('ready',function(){
         }
     });
 
-	mainWindow.loadURL(url.format({
-		pathname: path.join(__dirname, 'ui-main.html'),
+	_main_window.loadURL(_url.format({
+		pathname: _path.join(__dirname, 'ui-main.html'),
 		protocol: 'file:',
 		slashes: true
 	}));
 
-    mainWindow.webContents.on('did-finish-load', () => {
+    _main_window.webContents.on('did-finish-load', () => {
 
         // create our app data directory if it doesn't exist
-        const appDataDir = app.getPath("appData") + "/electrosleuth";
-        if (!fs.existsSync(appDataDir)){
-            fs.mkdirSync(appDataDir);
+        const app_data_dir = _app.getPath("appData") + "/electrosleuth";
+        if (!_fs.existsSync(app_data_dir)){
+            _fs.mkdirSync(app_data_dir);
         }
 
-        ble = new BLECentral('a9c5887f-6dfb-4821-8a44-7c76efe3b97a',
+        _ble = new BLECentral('a9c5887f-6dfb-4821-8a44-7c76efe3b97a',
                         'c30e58af-5e53-4050-a8b1-ccd3a13e01f0',
                         '03d0b68a-45c0-4eb6-8b12-f80e525860da',
-                        appDataDir
+                        app_data_dir
                         );
 
         if (SHOW_DEV_TOOLS) {
-            mainWindow.webContents.openDevTools();
+            _main_window.webContents.openDevTools();
         }
     })
 });
 
-ipcMain.on('update-firmware', (event, data) => {
+_ipc_main.on('update-firmware', (event, data) => {
     console.log("Update FW triggered");
 
-    dialog.showOpenDialog({
+    _dialog.showOpenDialog({
         filters: [{ name: 'rsbin files', extensions: ['rsbin'] }],
         properties: ['openFile']
     }).then(result => {
         if (!result.canceled && result.filePaths.length > 0) {
-            const rsBinFile = fs.readFileSync(result.filePaths[0]);
-            ble.handleRSBinFileLoaded(rsBinFile)
+            const rs_bin_file = _fs.readFileSync(result.filePaths[0]);
+            _ble.handle_rs_bin_file_loaded(rs_bin_file)
             .catch(error => console.error("Failed to install firmware: ", error));
         }
     }).catch(err => {
@@ -79,30 +80,30 @@ ipcMain.on('update-firmware', (event, data) => {
     });
 });
 
-ipcMain.on('update-host', (event, hostIdListIndex) => {
-    ble.setHostId(hostIdListIndex)
+_ipc_main.on('update-host', (event, host_id_list_index) => {
+    _ble.set_host_id(host_id_list_index)
     .catch(error => console.error("Failed to update host: ", error));
 });
 
-ipcMain.on('collect-diagnostics', (event, data) => {
+_ipc_main.on('collect-diagnostics', (event, data) => {
     console.log("Collect diagnostics triggered!");
-    ble.collectDiagnostics()
+    _ble.collect_diagnostics()
     .catch(error => console.error("Failed to collect diagnostics: ", error));
 });
 
-ipcMain.on('customer-info-finished', (event, data) => {
+_ipc_main.on('customer-info-finished', (event, data) => {
     console.log("Customer info input complete");
-    ble.customerInfoInputFinished(data);
+    _ble.customer_info_input_finished(data);
 });
 
-ipcMain.on('customer-info-cancelled', (event, data) => {
+_ipc_main.on('customer-info-cancelled', (event, data) => {
     console.log("Customer info input cancelled");
-    ble.customerInfoInputCancelled();
+    _ble.customer_info_input_cancelled();
 });
 
-ipcMain.on('setting-change', (event, key, value) => {
+_ipc_main.on('setting-change', (event, key, value) => {
     console.log(`Settings key ${key} changed to value ${value}`);
-    ble.setSetting(key, value)
+    _ble.set_setting(key, value)
     .then(rsp => {
         if (rsp && rsp.error) {
             console.log(`Set setting error: ${rsp.error.message}`)
@@ -111,163 +112,163 @@ ipcMain.on('setting-change', (event, key, value) => {
     .catch(error => console.error("Failed to update setting: ", error));
 });
 
-ipcMain.on('tab-selected', (event, tabId) => {
-    ble.tabIdSelected(tabId);
+_ipc_main.on('tab-selected', (event, tab_id) => {
+    _ble.tab_id_selected(tab_id);
 });
 
-ipcMain.on('factory-reset', (event, data) => {
+_ipc_main.on('factory-reset', (event, data) => {
     console.log("Triggering factory reset...");
-    ble.factoryReset()
+    _ble.factory_reset()
     .catch(error => console.error("Failed to reset device: ", error));
 });
 
 class BLECentral
 {
-    constructor(serviceUUID, jsonUUID, binCharUUID, appDataPath) {
-        this.serviceUUID = serviceUUID;
-        this.jsonrpcCharUUID = jsonUUID;
-        this.binaryCharUUID = binCharUUID;
-        this.appDataPath = appDataPath;
-        this.discChars = [this.jsonrpcCharUUID, this.binaryCharUUID];
-        this.statusPollTimer = null;
-        this.statusPolling = false;
-        this.statusPollInProgress = false;
-        this.gattOperationQueue = Promise.resolve();
-        this.pendingJSONRequest = null;
-        this.fragmentedJSONStr = null;
+    constructor(service_uuid, json_uuid, bin_char_uuid, app_data_path) {
+        this._service_uuid = service_uuid;
+        this._jsonrpc_char_uuid = json_uuid;
+        this._binary_char_uuid = bin_char_uuid;
+        this._app_data_path = app_data_path;
+        this._disc_chars = [this._jsonrpc_char_uuid, this._binary_char_uuid];
+        this._status_poll_timer = null;
+        this._status_polling = false;
+        this._status_poll_in_progress = false;
+        this._gatt_operation_queue = Promise.resolve();
+        this._pending_json_request = null;
+        this._fragmented_json_str = null;
 
-        this.diagnosticsTempFolder = `${this.appDataPath}/diagnostics-temp`;
-        if (!fs.existsSync(this.diagnosticsTempFolder)){
-            fs.mkdirSync(this.diagnosticsTempFolder);
+        this._diagnostics_temp_folder = `${this._app_data_path}/diagnostics-temp`;
+        if (!_fs.existsSync(this._diagnostics_temp_folder)){
+            _fs.mkdirSync(this._diagnostics_temp_folder);
         }
 
-        this.resetState();
+        this.reset_state();
 
-        this.updateUI();
+        this.update_ui();
 
-        noble.on('stateChange', async (state) => {
+        _noble.on('stateChange', async (state) => {
             if (state === 'poweredOn') {
                 console.log("Starting scan...");
-                await noble.startScanningAsync([this.serviceUUID], false);
+                await _noble.startScanningAsync([this._service_uuid], false);
             }
         });
 
-        noble.on('discover', (peripheral) => {
+        _noble.on('discover', (peripheral) => {
             console.log(`Found device : ${peripheral.advertisement.localName}`);
 
-            if (this.state.connectionState != "scanning") {
-                console.log(`Already ${this.state.connectionState}, ignoring device...`);
+            if (this._state.connection_state != "scanning") {
+                console.log(`Already ${this._state.connection_state}, ignoring device...`);
                 return;
             }
 
-            this.state.connectionState = "connecting";
-            this.peripheral = peripheral;
-            this.updateUI();
+            this._state.connection_state = "connecting";
+            this._peripheral = peripheral;
+            this.update_ui();
 
             peripheral.once('disconnect', () => {
                 console.log(`Device disconnected, restarting scan...`);
-                this.recoverFromDisconnect(peripheral);
+                this.recover_from_disconnect(peripheral);
             });
 
-            noble.stopScanningAsync()
+            _noble.stopScanningAsync()
             .then(() => peripheral.connectAsync())
             .then(() => {
-                return peripheral.discoverSomeServicesAndCharacteristicsAsync([this.serviceUUID], this.discChars);
-            }).then(async svcAndChars => {
-                const characteristics = svcAndChars.characteristics;
+                return peripheral.discoverSomeServicesAndCharacteristicsAsync([this._service_uuid], this._disc_chars);
+            }).then(async svc_and_chars => {
+                const characteristics = svc_and_chars.characteristics;
 
-                if (characteristics.length != this.discChars.length) {
-                    throw new Error(`Failed to discover all characteristics! Wanted ${this.discChars.length} but only found ${characteristics.length}`);
+                if (characteristics.length != this._disc_chars.length) {
+                    throw new Error(`Failed to discover all characteristics! Wanted ${this._disc_chars.length} but only found ${characteristics.length}`);
                 }
 
-                const normalizeUUID = uuid => uuid.toLowerCase().replaceAll("-", "");
-                this.jsonChar = characteristics.find(characteristic =>
-                    normalizeUUID(characteristic.uuid) == normalizeUUID(this.jsonrpcCharUUID)
+                const normalize_uuid = uuid => uuid.toLowerCase().replaceAll("-", "");
+                this._json_char = characteristics.find(characteristic =>
+                    normalize_uuid(characteristic.uuid) == normalize_uuid(this._jsonrpc_char_uuid)
                 );
-                this.binaryChar = characteristics.find(characteristic =>
-                    normalizeUUID(characteristic.uuid) == normalizeUUID(this.binaryCharUUID)
+                this._binary_char = characteristics.find(characteristic =>
+                    normalize_uuid(characteristic.uuid) == normalize_uuid(this._binary_char_uuid)
                 );
 
-                if (!this.jsonChar || !this.binaryChar) {
+                if (!this._json_char || !this._binary_char) {
                     throw new Error("Failed to find the expected JSONRPC and binary characteristics");
                 }
 
-                this.state.connectionState = "initializing";
-                this.updateUI();
+                this._state.connection_state = "initializing";
+                this.update_ui();
 
-                this.jsonChar.on('data', data => this.handleJSONData(data));
-                await this.jsonChar.subscribeAsync();
+                this._json_char.on('data', data => this.handle_json_data(data));
+                await this._json_char.subscribeAsync();
 
-                this.binaryChar.on('data', data => this.handleBinaryData(data));
-                await this.binaryChar.subscribeAsync();
+                this._binary_char.on('data', data => this.handle_binary_data(data));
+                await this._binary_char.subscribeAsync();
 
                 const req = {
                     method: "device.getInfo"
                 };
 
-                return this.sendJSONAndWaitForReply(req);
+                return this.send_json_and_wait_for_reply(req);
             }).then( rsp => {
-                this.state.deviceInfo = rsp.result;
+                this._state.device_info = rsp.result;
 
-                const settingsReq = {
+                const settings_req = {
                     method: "settings.getAll"
                 };
-                return this.sendJSONAndWaitForReply(settingsReq);
-            }).then( settingsRsp => {
-                this.state.settings = settingsRsp.result["settings"];
+                return this.send_json_and_wait_for_reply(settings_req);
+            }).then( settings_rsp => {
+                this._state.settings = settings_rsp.result["settings"];
 
-                this.state.connectionState = "connected";
-                if (this.state.otaState == "rebooting") {
+                this._state.connection_state = "connected";
+                if (this._state.ota_state == "rebooting") {
                     console.log("Committing OTA update...");
-                    const commitReq = {
+                    const commit_req = {
                         method: "ota.commit"
                     };
-                    return this.sendJSONAndWaitForReply(commitReq);
+                    return this.send_json_and_wait_for_reply(commit_req);
                 }
                 return null;
             }).then( rsp => {
                 if (rsp) {
-                    this.state.otaState = "complete";
+                    this._state.ota_state = "complete";
                     console.log("OTA update complete!");
                 }
-                this.updateUI();
+                this.update_ui();
 
-                const attKeysReq = {
+                const att_keys_req = {
                     method: "status.getAttributes"
                 };
-                return this.sendJSONAndWaitForReply(attKeysReq);
-            }).then( attKeysRsp => {
-                this.state.statusAttrKeys = attKeysRsp.result["attributes"];
+                return this.send_json_and_wait_for_reply(att_keys_req);
+            }).then( att_keys_rsp => {
+                this._state.status_attr_keys = att_keys_rsp.result["attributes"];
 
-                const attValsReq = {
+                const att_vals_req = {
                     method: "status.getAll"
                 };
-                return this.sendJSONAndWaitForReply(attValsReq);
+                return this.send_json_and_wait_for_reply(att_vals_req);
 
-            }).then( attValsRsp => {
-                this.state.statusAttrValues = attValsRsp.result["status"];
+            }).then( att_vals_rsp => {
+                this._state.status_attr_values = att_vals_rsp.result["status"];
 
-                const supportedHostsReq = {
+                const supported_hosts_req = {
                     method: "rs1.getSupHosts"
                 };
-                return this.sendJSONAndWaitForReply(supportedHostsReq);
+                return this.send_json_and_wait_for_reply(supported_hosts_req);
             })
-            .then(supportedHostsRsp => {
-                if (supportedHostsRsp && supportedHostsRsp.error) {
-                    throw new Error(`Failed to get supported hosts: ${supportedHostsRsp.error.message}`);
+            .then(supported_hosts_rsp => {
+                if (supported_hosts_rsp && supported_hosts_rsp.error) {
+                    throw new Error(`Failed to get supported hosts: ${supported_hosts_rsp.error.message}`);
                 }
 
-                if (!supportedHostsRsp ||
-                    !supportedHostsRsp.result ||
-                    !Array.isArray(supportedHostsRsp.result.ids)) {
+                if (!supported_hosts_rsp ||
+                    !supported_hosts_rsp.result ||
+                    !Array.isArray(supported_hosts_rsp.result.ids)) {
                     throw new Error("Supported hosts response did not contain an ID list");
                 }
-                this.state.supportedHosts = supportedHostsRsp.result.ids;
-                this.state.startup_exchange_complete = true;
-                this.updateUI();
+                this._state.supported_hosts = supported_hosts_rsp.result.ids;
+                this._state.startup_exchange_complete = true;
+                this.update_ui();
 
-                if (this.tabId == "tabContentMonitor") {
-                    this.startStatusPolling();
+                if (this._tab_id == "tab-content-monitor") {
+                    this.start_status_polling();
                 }
             })
             .catch(async err => {
@@ -276,91 +277,91 @@ class BLECentral
                 if (peripheral.state == "connected") {
                     try {
                         await peripheral.disconnectAsync();
-                    } catch (disconnectError) {
-                        console.error(`Exception thrown while disconnecting failed connection: ${disconnectError}`);
+                    } catch (disconnect_error) {
+                        console.error(`Exception thrown while disconnecting failed connection: ${disconnect_error}`);
                     }
                 }
 
-                this.recoverFromDisconnect(peripheral);
+                this.recover_from_disconnect(peripheral);
             });
 
         });
 
     }
 
-    recoverFromDisconnect(peripheral)
+    recover_from_disconnect(peripheral)
     {
-        if (this.peripheral !== peripheral) {
+        if (this._peripheral !== peripheral) {
             return;
         }
 
-        this.stopStatusPolling();
-        this.rejectPendingJSONRequest(new Error("BLE device disconnected"));
-        this.abortCoreDumpTransfer(new Error("BLE device disconnected"));
-        this.fragmentedJSONStr = null;
+        this.stop_status_polling();
+        this.reject_pending_json_request(new Error("BLE device disconnected"));
+        this.abort_core_dump_transfer(new Error("BLE device disconnected"));
+        this._fragmented_json_str = null;
 
-        const isOTARebootDisconnect = this.state.otaState == "rebooting";
-        const preResetProgress = this.state.otaPctComplete;
+        const is_ota_reboot_disconnect = this._state.ota_state == "rebooting";
+        const pre_reset_progress = this._state.ota_pct_complete;
 
-        this.peripheral = null;
-        this.jsonChar = null;
-        this.binaryChar = null;
-        this.resetState();
+        this._peripheral = null;
+        this._json_char = null;
+        this._binary_char = null;
+        this.reset_state();
 
-        if (isOTARebootDisconnect) {
-            this.state.otaState = "rebooting";
-            this.state.otaPctComplete = preResetProgress;
+        if (is_ota_reboot_disconnect) {
+            this._state.ota_state = "rebooting";
+            this._state.ota_pct_complete = pre_reset_progress;
         }
 
-        this.updateUI();
-        noble.startScanningAsync([this.serviceUUID], false)
+        this.update_ui();
+        _noble.startScanningAsync([this._service_uuid], false)
             .catch(error => console.error(`Failed to restart scan: ${error}`));
     }
 
-    resetState()
+    reset_state()
     {
-        this.state = {
-            bleSupported: true,
-            connectionState: "scanning",
-            deviceInfo: null,
-            supportedHosts: null,
-            otaState: "idle",
-            rcuOtaState: "idle",
-            hostChangeState: "idle",
-            otaPctComplete: 0.0,
-            diagState: "idle",
-            diagStateDesc: "",
-            diagPctComplete: 0.0,
-            factoryResetState: "idle",
+        this._state = {
+            ble_supported: true,
+            connection_state: "scanning",
+            device_info: null,
+            supported_hosts: null,
+            ota_state: "idle",
+            rcu_ota_state: "idle",
+            host_change_state: "idle",
+            ota_pct_complete: 0.0,
+            diag_state: "idle",
+            diag_state_desc: "",
+            diag_pct_complete: 0.0,
+            factory_reset_state: "idle",
             settings: null,
             error: null,
-            displayAttributes: SHOW_DEVICE_ATTRIBUTES,
+            display_attributes: SHOW_DEVICE_ATTRIBUTES,
         };
     }
 
-    updateUI()
+    update_ui()
     {
-        mainWindow.webContents.send('update-ui', {state: this.state});
+        _main_window.webContents.send('update-ui', {state: this._state});
     }
 
-    sendJSONAndWaitForReply(req) {
-        const characteristic = this.jsonChar;
-        return this.enqueueGattOperation(
-            () => this.sendJSONRequest(req, characteristic),
+    send_json_and_wait_for_reply(req) {
+        const characteristic = this._json_char;
+        return this.enqueue_gatt_operation(
+            () => this.send_json_request(req, characteristic),
             characteristic
         );
     }
 
-    beginCoreDumpTransfer(progressPerByte) {
-        if (this.coreDumpTransfer) {
-            this.abortCoreDumpTransfer(new Error("Another core dump transfer is already in progress"));
+    begin_core_dump_transfer(progress_per_byte) {
+        if (this._core_dump_transfer) {
+            this.abort_core_dump_transfer(new Error("Another core dump transfer is already in progress"));
         }
 
         const transfer = {
             chunks: [],
-            receivedBytes: 0,
-            expectedSize: null,
-            progressPerByte,
+            received_bytes: 0,
+            expected_size: null,
+            progress_per_byte,
             resolve: null,
             reject: null,
             timeout: null
@@ -370,46 +371,46 @@ class BLECentral
             transfer.reject = reject;
         });
         transfer.timeout = setTimeout(() => {
-            this.abortCoreDumpTransfer(new Error("Timed out waiting for core dump data"));
+            this.abort_core_dump_transfer(new Error("Timed out waiting for core dump data"));
         }, CORE_DUMP_TIMEOUT_MS);
-        this.coreDumpTransfer = transfer;
+        this._core_dump_transfer = transfer;
         return promise;
     }
 
-    setCoreDumpExpectedSize(expectedSize) {
-        const transfer = this.coreDumpTransfer;
+    set_core_dump_expected_size(expected_size) {
+        const transfer = this._core_dump_transfer;
         if (!transfer) {
             throw new Error("No core dump transfer is in progress");
         }
-        if (!Number.isInteger(expectedSize) || expectedSize < 0) {
-            throw new Error(`Invalid core dump size: ${expectedSize}`);
+        if (!Number.isInteger(expected_size) || expected_size < 0) {
+            throw new Error(`Invalid core dump size: ${expected_size}`);
         }
 
-        transfer.expectedSize = expectedSize;
-        this.completeCoreDumpTransferIfReady();
+        transfer.expected_size = expected_size;
+        this.complete_core_dump_transfer_if_ready();
     }
 
-    handleBinaryData(data) {
-        const transfer = this.coreDumpTransfer;
+    handle_binary_data(data) {
+        const transfer = this._core_dump_transfer;
         if (!transfer) {
             const offset = data.length >= 5
                 ? (data[1] | (data[2] << 8) |
                     (data[3] << 16) | (data[4] << 24)) >>> 0
                 : null;
             const signature = `${data[0]}:${offset}:${data.length}`;
-            if (this.unexpectedBinarySignature != signature) {
+            if (this._unexpected_binary_signature != signature) {
                 console.warn("Received unexpected binary data", {
                     domain: data[0],
                     offset,
-                    packetLength: data.length,
-                    payloadLength: Math.max(0, data.length - 5),
-                    hexPrefix: Buffer.from(data.subarray(0, Math.min(data.length, 13))).toString('hex')
+                    packet_length: data.length,
+                    payload_length: Math.max(0, data.length - 5),
+                    hex_prefix: Buffer.from(data.subarray(0, Math.min(data.length, 13))).toString('hex')
                 });
-                this.unexpectedBinarySignature = signature;
+                this._unexpected_binary_signature = signature;
             }
             return;
         }
-        this.unexpectedBinarySignature = null;
+        this._unexpected_binary_signature = null;
         if (data.length < 5 || data[0] != 3) {
             console.warn(`Received unexpected binary data domain: ${data[0]}`);
             return;
@@ -418,83 +419,83 @@ class BLECentral
         const offset = (data[1] | (data[2] << 8) |
             (data[3] << 16) | (data[4] << 24)) >>> 0;
         const payload = new Uint8Array(data.subarray(5));
-        const duplicateOffset = transfer.chunks.some(chunk => chunk.offset == offset);
-        if (duplicateOffset) {
+        const duplicate_offset = transfer.chunks.some(chunk => chunk.offset == offset);
+        if (duplicate_offset) {
             console.warn(`Ignoring duplicate core dump chunk at offset ${offset}`);
             return;
         }
-        if (transfer.expectedSize !== null &&
-            offset + payload.length > transfer.expectedSize) {
-            this.abortCoreDumpTransfer(
-                new Error(`Core dump chunk at offset ${offset} exceeds expected size ${transfer.expectedSize}`)
+        if (transfer.expected_size !== null &&
+            offset + payload.length > transfer.expected_size) {
+            this.abort_core_dump_transfer(
+                new Error(`Core dump chunk at offset ${offset} exceeds expected size ${transfer.expected_size}`)
             );
             return;
         }
 
         transfer.chunks.push({ offset, data: payload });
         transfer.chunks.sort((a, b) => a.offset - b.offset);
-        transfer.receivedBytes += payload.length;
-        this.state.diagPctComplete += transfer.progressPerByte * payload.length;
-        this.updateUI();
+        transfer.received_bytes += payload.length;
+        this._state.diag_pct_complete += transfer.progress_per_byte * payload.length;
+        this.update_ui();
 
-        console.log("Received domain: " + data[0] + " offset: " + offset + " bin data bytes: " + data.byteLength + " total bytes received: " + transfer.receivedBytes);
-        this.completeCoreDumpTransferIfReady();
+        console.log("Received domain: " + data[0] + " offset: " + offset + " bin data bytes: " + data.byteLength + " total bytes received: " + transfer.received_bytes);
+        this.complete_core_dump_transfer_if_ready();
     }
 
-    completeCoreDumpTransferIfReady() {
-        const transfer = this.coreDumpTransfer;
-        if (!transfer || transfer.expectedSize === null ||
-            transfer.receivedBytes < transfer.expectedSize) {
+    complete_core_dump_transfer_if_ready() {
+        const transfer = this._core_dump_transfer;
+        if (!transfer || transfer.expected_size === null ||
+            transfer.received_bytes < transfer.expected_size) {
             return;
         }
-        if (transfer.receivedBytes > transfer.expectedSize) {
-            this.abortCoreDumpTransfer(
-                new Error(`Received ${transfer.receivedBytes} bytes for a ${transfer.expectedSize}-byte core dump`)
+        if (transfer.received_bytes > transfer.expected_size) {
+            this.abort_core_dump_transfer(
+                new Error(`Received ${transfer.received_bytes} bytes for a ${transfer.expected_size}-byte core dump`)
             );
             return;
         }
 
-        const assembledData = new Uint8Array(transfer.expectedSize);
-        let expectedOffset = 0;
+        const assembled_data = new Uint8Array(transfer.expected_size);
+        let expected_offset = 0;
         for (const chunk of transfer.chunks) {
-            if (chunk.offset != expectedOffset) {
+            if (chunk.offset != expected_offset) {
                 return;
             }
-            assembledData.set(chunk.data, chunk.offset);
-            expectedOffset += chunk.data.length;
+            assembled_data.set(chunk.data, chunk.offset);
+            expected_offset += chunk.data.length;
         }
-        if (expectedOffset != transfer.expectedSize) {
+        if (expected_offset != transfer.expected_size) {
             return;
         }
 
         clearTimeout(transfer.timeout);
-        this.coreDumpTransfer = null;
-        transfer.resolve(assembledData);
+        this._core_dump_transfer = null;
+        transfer.resolve(assembled_data);
     }
 
-    abortCoreDumpTransfer(error) {
-        const transfer = this.coreDumpTransfer;
+    abort_core_dump_transfer(error) {
+        const transfer = this._core_dump_transfer;
         if (!transfer) {
             return;
         }
         clearTimeout(transfer.timeout);
-        this.coreDumpTransfer = null;
+        this._core_dump_transfer = null;
         transfer.reject(error);
     }
 
-    enqueueGattOperation(operation, characteristic) {
-        const queuedOperation = this.gattOperationQueue.then(async () => {
+    enqueue_gatt_operation(operation, characteristic) {
+        const queued_operation = this._gatt_operation_queue.then(async () => {
             if (!characteristic ||
-                (characteristic !== this.jsonChar && characteristic !== this.binaryChar)) {
+                (characteristic !== this._json_char && characteristic !== this._binary_char)) {
                 throw new Error("BLE connection changed before the operation could be sent");
             }
             return operation();
         });
-        this.gattOperationQueue = queuedOperation.catch(() => {});
-        return queuedOperation;
+        this._gatt_operation_queue = queued_operation.catch(() => {});
+        return queued_operation;
     }
 
-    writeCharacteristic(characteristic, data, description) {
+    write_characteristic(characteristic, data, description) {
         return new Promise((resolve, reject) => {
             const timeout = setTimeout(
                 () => reject(new Error(`Timed out sending ${description}`)),
@@ -512,135 +513,135 @@ class BLECentral
         });
     }
 
-    handleJSONData(data) {
-        if (!this.pendingJSONRequest) {
+    handle_json_data(data) {
+        if (!this._pending_json_request) {
             console.warn("Received an unexpected JSON response");
             return;
         }
 
         const str = new TextDecoder().decode(data);
-        const jsonStr = this.fragmentedJSONStr ? this.fragmentedJSONStr + str : str;
+        const json_str = this._fragmented_json_str ? this._fragmented_json_str + str : str;
 
         try {
-            const response = JSON.parse(jsonStr);
-            this.fragmentedJSONStr = null;
-            this.pendingJSONRequest.resolve(response);
+            const response = JSON.parse(json_str);
+            this._fragmented_json_str = null;
+            this._pending_json_request.resolve(response);
         } catch {
-            this.fragmentedJSONStr = jsonStr;
+            this._fragmented_json_str = json_str;
         }
     }
 
-    rejectPendingJSONRequest(error) {
-        if (this.pendingJSONRequest) {
-            this.pendingJSONRequest.reject(error);
+    reject_pending_json_request(error) {
+        if (this._pending_json_request) {
+            this._pending_json_request.reject(error);
         }
     }
 
-    async sendJSONRequest(req, characteristic) {
-        if (this.pendingJSONRequest) {
+    async send_json_request(req, characteristic) {
+        if (this._pending_json_request) {
             throw new Error("Another JSON request is already in progress");
         }
 
-        const pendingRequest = {};
-        const responsePromise = new Promise((resolve, reject) => {
-            pendingRequest.resolve = resolve;
-            pendingRequest.reject = reject;
+        const pending_request = {};
+        const response_promise = new Promise((resolve, reject) => {
+            pending_request.resolve = resolve;
+            pending_request.reject = reject;
         });
-        this.pendingJSONRequest = pendingRequest;
-        this.fragmentedJSONStr = null;
+        this._pending_json_request = pending_request;
+        this._fragmented_json_str = null;
 
-        const responseTimeout = setTimeout(() => {
-            pendingRequest.reject(new Error(`Timed out waiting for response to ${req.method}`));
+        const response_timeout = setTimeout(() => {
+            pending_request.reject(new Error(`Timed out waiting for response to ${req.method}`));
         }, JSON_RESPONSE_TIMEOUT_MS);
 
         try {
-            const writePromise = this.writeCharacteristic(
+            const write_promise = this.write_characteristic(
                 characteristic,
                 new TextEncoder().encode(JSON.stringify(req)),
                 `JSON request ${req.method}`
             );
-            const [, response] = await Promise.all([writePromise, responsePromise]);
+            const [, response] = await Promise.all([write_promise, response_promise]);
             return response;
         } finally {
-            clearTimeout(responseTimeout);
-            if (this.pendingJSONRequest === pendingRequest) {
-                this.pendingJSONRequest = null;
-                this.fragmentedJSONStr = null;
+            clearTimeout(response_timeout);
+            if (this._pending_json_request === pending_request) {
+                this._pending_json_request = null;
+                this._fragmented_json_str = null;
             }
         }
     }
 
-    sendBinaryData(data) {
-        const characteristic = this.binaryChar;
-        return this.enqueueGattOperation(
-            () => this.writeCharacteristic(characteristic, data, "binary data"),
+    send_binary_data(data) {
+        const characteristic = this._binary_char;
+        return this.enqueue_gatt_operation(
+            () => this.write_characteristic(characteristic, data, "binary data"),
             characteristic
         );
     }
 
-    async handleRSBinFileLoaded(fileByteArray)
+    async handle_rs_bin_file_loaded(file_byte_array)
     {
         try {
             // rsbin files begin with a JSON header string followed by the raw
             // encrypted binary bytes. Interpret the raw file as a string, then
             // find the newline character at the end of the string header section
             // and chop the string, then parse as JSON
-            var rawStr = new TextDecoder().decode(fileByteArray);
-            let strLen = rawStr.indexOf('\0');
-            let jsonHdr = JSON.parse(rawStr.slice(0, strLen));
-            console.log(jsonHdr);
+            var raw_str = new TextDecoder().decode(file_byte_array);
+            let str_len = raw_str.indexOf('\0');
+            let json_hdr = JSON.parse(raw_str.slice(0, str_len));
+            console.log(json_hdr);
 
             // ensure the compatibility labels match between this file and what the device reported
-            if (jsonHdr["compat"] != this.state.deviceInfo["compat"]) {
-                dialog.showErrorBox('Error', 'This firmware file is not compatible with this device');
+            if (json_hdr["compat"] != this._state.device_info["compat"]) {
+                _dialog.showErrorBox('Error', 'This firmware file is not compatible with this device');
                 return;
             }
 
-            this.crVersionString = jsonHdr["version"];
+            this._cr_version_string = json_hdr["version"];
 
             // if the header doesn't contain a "bins" field, this is an older .rsbin format. We assume
             // the singular binary is for the main ESP32
-            if (!("bins" in jsonHdr)) {
+            if (!("bins" in json_hdr)) {
                 // extract the binary after the header section and start the update
-                this.doOTA(fileByteArray.subarray(strLen + 1), true);
+                this.do_ota(file_byte_array.subarray(str_len + 1), true);
             } else {
                 // otherwise, this is a newer format that supports multiple named binaries, each with an
                 // offset, length, and crc. Offsets are relative to the start of the binary section, not the file
 
                 // If the bins section contains an "rcu" field, this is firmware for the RP2040 RCU.
-                if ("rcu" in jsonHdr["bins"]) {
-                    const rcuBin = jsonHdr["bins"]["rcu"];
-                    const rcuBinOffset = rcuBin["offset"];
-                    const rcuBinLength = rcuBin["len"];
-                    const rcuBinData = fileByteArray.subarray(strLen + 1 + rcuBinOffset, strLen + 1 + rcuBinOffset + rcuBinLength);
-                    const rcuBinCRC = rcuBin["crc"];
+                if ("rcu" in json_hdr["bins"]) {
+                    const rcu_bin = json_hdr["bins"]["rcu"];
+                    const rcu_bin_offset = rcu_bin["offset"];
+                    const rcu_bin_length = rcu_bin["len"];
+                    const rcu_bin_data = file_byte_array.subarray(str_len + 1 + rcu_bin_offset, str_len + 1 + rcu_bin_offset + rcu_bin_length);
+                    const rcu_bin_crc = rcu_bin["crc"];
 
-                    await this.doRcuOTA(rcuBinData, rcuBinCRC);
+                    await this.do_rcu_ota(rcu_bin_data, rcu_bin_crc);
                     console.log("RCU firmware update complete");
                 }
-                if ("esp" in jsonHdr["bins"]) {
+                if ("esp" in json_hdr["bins"]) {
 
                     console.log("Starting ESP firmware update...");
-                    const espBin = jsonHdr["bins"]["esp"];
-                    const espBinOffset = espBin["offset"];
-                    const espBinLength = espBin["len"];
-                    const espBinData = fileByteArray.subarray(strLen + 1 + espBinOffset, strLen + 1 + espBinOffset + espBinLength);
-                    const espBinCRC = espBin["crc"];
-                    await this.doOTA(espBinData, false);
+                    const esp_bin = json_hdr["bins"]["esp"];
+                    const esp_bin_offset = esp_bin["offset"];
+                    const esp_bin_length = esp_bin["len"];
+                    const esp_bin_data = file_byte_array.subarray(str_len + 1 + esp_bin_offset, str_len + 1 + esp_bin_offset + esp_bin_length);
+                    const esp_bin_crc = esp_bin["crc"];
+                    await this.do_ota(esp_bin_data, false);
                 }
             }
 
         } catch (e) {
             // this.state.error = "Invalid .rsbin file";
-            dialog.showErrorBox('Error', 'Invalid .rsbin file');
-            this.updateUI();
+            _dialog.showErrorBox('Error', 'Invalid .rsbin file');
+            this.update_ui();
         }
     }
 
-    async doOTA(binArrayBuffer, encrypted) {
+    async do_ota(bin_array_buffer, encrypted) {
 
-        this.state.otaState = "preparing";
-        this.updateUI();
+        this._state.ota_state = "preparing";
+        this.update_ui();
 
         // console.log(" ###### MARK ######    Waiting for traffic to stop...");
 
@@ -649,139 +650,139 @@ class BLECentral
 
         console.log("Sending OTA start request...");
 
-        const binLen = binArrayBuffer.byteLength;
-        const startReq = {
+        const bin_len = bin_array_buffer.byteLength;
+        const start_req = {
             method: "ota.start",
             params: {
-                size: binLen
+                size: bin_len
             }
         };
-        const rsp = await this.sendJSONAndWaitForReply(startReq);
+        const rsp = await this.send_json_and_wait_for_reply(start_req);
         if ("error" in rsp) {
-            this.state.error = "ERROR: " + rsp["error"]["msg"] + " (" + rsp["error"]["code"] + ")";
-            this.updateUI();
+            this._state.error = "ERROR: " + rsp["error"]["msg"] + " (" + rsp["error"]["code"] + ")";
+            this.update_ui();
             return;
         }
 
         console.log("Start OTA response: " + JSON.stringify(rsp));
 
-        const maxChunkSize = rsp["result"]["chunkSize"];
-        console.log("Starting OTA for binary of size " + binLen + " with chunk size " + maxChunkSize + " bytes");
+        const max_chunk_size = rsp["result"]["chunkSize"];
+        console.log("Starting OTA for binary of size " + bin_len + " with chunk size " + max_chunk_size + " bytes");
 
-        this.state.otaState = "updating";
-        this.updateUI();
+        this._state.ota_state = "updating";
+        this.update_ui();
 
         let offset = 0;
-        while (offset < binLen) {
+        while (offset < bin_len) {
 
-            const chunkSize = offset + maxChunkSize < binLen ? maxChunkSize : binLen - offset;
-            const binFragment = binArrayBuffer.subarray(offset, offset + chunkSize);
+            const chunk_size = offset + max_chunk_size < bin_len ? max_chunk_size : bin_len - offset;
+            const bin_fragment = bin_array_buffer.subarray(offset, offset + chunk_size);
 
-            const binMsg = new Uint8Array(chunkSize + 4);
-            let offset16Byte = offset / 16;
-            binMsg[0] = encrypted ? 1 : 0;  // first byte is "domain": 0 for unencrypted, 1 for encrypted
-            binMsg[1] = offset16Byte & 0xFF;
-            binMsg[2] = (offset16Byte >> 8) & 0xFF;
-            binMsg[3] = (offset16Byte >> 16) & 0xFF;
-            binMsg.set(binFragment, 4);
+            const bin_msg = new Uint8Array(chunk_size + 4);
+            let offset16_byte = offset / 16;
+            bin_msg[0] = encrypted ? 1 : 0;  // first byte is "domain": 0 for unencrypted, 1 for encrypted
+            bin_msg[1] = offset16_byte & 0xFF;
+            bin_msg[2] = (offset16_byte >> 8) & 0xFF;
+            bin_msg[3] = (offset16_byte >> 16) & 0xFF;
+            bin_msg.set(bin_fragment, 4);
 
-            await this.sendBinaryData(binMsg);
+            await this.send_binary_data(bin_msg);
 
-            offset = offset + chunkSize;
+            offset = offset + chunk_size;
 
-            this.state.otaPctComplete = 100 * offset / binLen;
-            this.updateUI();
+            this._state.ota_pct_complete = 100 * offset / bin_len;
+            this.update_ui();
         }
 
-        const finishReq = {
+        const finish_req = {
             method: "ota.finish"
         };
-        const finishResult = await this.sendJSONAndWaitForReply(finishReq);
-        if ("error" in finishResult) {
-            this.state.error = "Firmware validation failed. Corrupt firmware file?";
-            this.updateUI();
+        const finish_result = await this.send_json_and_wait_for_reply(finish_req);
+        if ("error" in finish_result) {
+            this._state.error = "Firmware validation failed. Corrupt firmware file?";
+            this.update_ui();
             return;
         }
 
-        this.state.otaState = "rebooting";
-        this.updateUI();
+        this._state.ota_state = "rebooting";
+        this.update_ui();
 
-        const rebootReq = {
+        const reboot_req = {
             method: "ota.reboot"
         };
-        await this.sendJSONAndWaitForReply(rebootReq);
+        await this.send_json_and_wait_for_reply(reboot_req);
 
         // device will reboot soon, where we'll get a disconnection callback and trigger scanning again to connect and finalize update
     }
 
-    async doRcuOTA(binArrayBuffer, binCRC) {
+    async do_rcu_ota(bin_array_buffer, bin_crc) {
 
-        this.state.rcuOtaState = "preparing";
-        this.updateUI();
+        this._state.rcu_ota_state = "preparing";
+        this.update_ui();
 
-        const binLen = binArrayBuffer.byteLength;
-        const startReq = {
+        const bin_len = bin_array_buffer.byteLength;
+        const start_req = {
             method: "ota.startrcufwdl",
             params: {
-                size: binLen,
-                crc: binCRC
+                size: bin_len,
+                crc: bin_crc
             }
         };
-        const rsp = await this.sendJSONAndWaitForReply(startReq);
+        const rsp = await this.send_json_and_wait_for_reply(start_req);
         if ("error" in rsp) {
-            this.state.error = "ERROR: " + rsp["error"]["msg"] + " (" + rsp["error"]["code"] + ")";
-            this.updateUI();
+            this._state.error = "ERROR: " + rsp["error"]["msg"] + " (" + rsp["error"]["code"] + ")";
+            this.update_ui();
             return;
         }
 
-        const maxChunkSize = rsp["result"]["chunkSize"];
-        console.log("Starting RCU OTA for binary of size " + binLen + " with chunk size " + maxChunkSize + " bytes");
+        const max_chunk_size = rsp["result"]["chunkSize"];
+        console.log("Starting RCU OTA for binary of size " + bin_len + " with chunk size " + max_chunk_size + " bytes");
 
-        this.state.rcuOtaState = "download";
-        this.updateUI();
+        this._state.rcu_ota_state = "download";
+        this.update_ui();
 
         let offset = 0;
-        while (offset < binLen) {
+        while (offset < bin_len) {
 
-            const chunkSize = offset + maxChunkSize < binLen ? maxChunkSize : binLen - offset;
-            const binFragment = binArrayBuffer.subarray(offset, offset + chunkSize);
+            const chunk_size = offset + max_chunk_size < bin_len ? max_chunk_size : bin_len - offset;
+            const bin_fragment = bin_array_buffer.subarray(offset, offset + chunk_size);
 
-            const binMsg = new Uint8Array(chunkSize + 4);
-            let offset16Byte = offset / 16;
-            binMsg[0] = 2;  // Domain ID 2 is the RCU firmware update.
-            binMsg[1] = offset16Byte & 0xFF;
-            binMsg[2] = (offset16Byte >> 8) & 0xFF;
-            binMsg[3] = (offset16Byte >> 16) & 0xFF;
-            binMsg.set(binFragment, 4);
+            const bin_msg = new Uint8Array(chunk_size + 4);
+            let offset16_byte = offset / 16;
+            bin_msg[0] = 2;  // Domain ID 2 is the RCU firmware update.
+            bin_msg[1] = offset16_byte & 0xFF;
+            bin_msg[2] = (offset16_byte >> 8) & 0xFF;
+            bin_msg[3] = (offset16_byte >> 16) & 0xFF;
+            bin_msg.set(bin_fragment, 4);
 
-            await this.sendBinaryData(binMsg);
+            await this.send_binary_data(bin_msg);
 
-            offset = offset + chunkSize;
+            offset = offset + chunk_size;
 
-            this.state.otaPctComplete = 100 * offset / binLen;
-            this.updateUI();
+            this._state.ota_pct_complete = 100 * offset / bin_len;
+            this.update_ui();
         }
 
-        const finishReq = {
+        const finish_req = {
             method: "ota.startrcufwinstall"
         };
-        const finishResult = await this.sendJSONAndWaitForReply(finishReq);
-        if ("error" in finishResult) {
-            this.state.error = "Firmware validation failed. Potentially corrupt firmware file.";
-            this.updateUI();
+        const finish_result = await this.send_json_and_wait_for_reply(finish_req);
+        if ("error" in finish_result) {
+            this._state.error = "Firmware validation failed. Potentially corrupt firmware file.";
+            this.update_ui();
             return;
         }
 
         // Wait for the installation to complete
-        await this.awaitRcuInstallCompletion(binLen);
+        await this.await_rcu_install_completion(bin_len);
     }
 
-    async awaitRcuInstallCompletion(binLen) {
-        this.state.rcuOtaState = "installStart";
-        this.state.otaPctComplete = 0;
-        this.updateUI();
+    async await_rcu_install_completion(bin_len) {
+        this._state.rcu_ota_state = "installStart";
+        this._state.ota_pct_complete = 0;
+        this.update_ui();
 
-        const installStatusReq = {
+        const install_status_req = {
             method: "ota.rcuinstprog"
         };
 
@@ -789,34 +790,34 @@ class BLECentral
             await new Promise(resolve => setTimeout(resolve, 250));
             console.log("Requesting RCU install status...");
 
-            const installStatus = await this.sendJSONAndWaitForReply(installStatusReq);
-            if ("error" in installStatus) {
-                this.state.error = "Error installing firmware: " + installStatus["error"]["message"];
-                this.updateUI();
-                throw new Error(this.state.error);
+            const install_status = await this.send_json_and_wait_for_reply(install_status_req);
+            if ("error" in install_status) {
+                this._state.error = "Error installing firmware: " + install_status["error"]["message"];
+                this.update_ui();
+                throw new Error(this._state.error);
             }
 
-            const bytesWritten = installStatus["result"]["bytesWritten"];
-            this.state.otaPctComplete = 100 * bytesWritten / binLen;
-            const phase = installStatus["result"]["phase"];
+            const bytes_written = install_status["result"]["bytesWritten"];
+            this._state.ota_pct_complete = 100 * bytes_written / bin_len;
+            const phase = install_status["result"]["phase"];
 
             if (phase === "startingBootloader") {
-                this.state.rcuOtaState = "bootloader";
+                this._state.rcu_ota_state = "bootloader";
             } else if (phase === "writing") {
-                this.state.rcuOtaState = "installWriting";
+                this._state.rcu_ota_state = "installWriting";
             } else if (phase === "finalizing") {
-                this.state.rcuOtaState = "finalizing";
+                this._state.rcu_ota_state = "finalizing";
             } else if (phase === "done") {
                 console.log("RCU OTA reported done");
-                this.state.rcuOtaState = "done";
-                this.updateUI();
+                this._state.rcu_ota_state = "done";
+                this.update_ui();
                 return;
             }
-            this.updateUI();
+            this.update_ui();
         }
     }
 
-    generateUUID()
+    generate_uuid()
     {
         let uuid = '';
         for (let i = 0; i < 4; i++) {
@@ -825,285 +826,285 @@ class BLECentral
         return uuid;
     }
 
-    getDateTimeString()
+    get_date_time_string()
     {
-        const currentDate = new Date();
-        const year = currentDate.getFullYear();
-        const month = String(currentDate.getMonth() + 1).padStart(2, '0');
-        const day = String(currentDate.getDate()).padStart(2, '0');
-        const hours = String(currentDate.getHours()).padStart(2, '0');
-        const minutes = String(currentDate.getMinutes()).padStart(2, '0');
-        const seconds = String(currentDate.getSeconds()).padStart(2, '0');
+        const current_date = new Date();
+        const year = current_date.getFullYear();
+        const month = String(current_date.getMonth() + 1).padStart(2, '0');
+        const day = String(current_date.getDate()).padStart(2, '0');
+        const hours = String(current_date.getHours()).padStart(2, '0');
+        const minutes = String(current_date.getMinutes()).padStart(2, '0');
+        const seconds = String(current_date.getSeconds()).padStart(2, '0');
 
         return `${year}${month}${day}${hours}${minutes}${seconds}`;
     }
 
-    async collectDiagnostics()
+    async collect_diagnostics()
     {
-        const pctCompleteAfterSummary = 5;
-        const pctCompleteAfterCurrentBootStatus = 20;
-        const pctCompleteAfterCurrentBootLogs = 40;
-        const pctCompleteAfterCollection = 100;
+        const pct_complete_after_summary = 5;
+        const pct_complete_after_current_boot_status = 20;
+        const pct_complete_after_current_boot_logs = 40;
+        const pct_complete_after_collection = 100;
 
-        this.state.diagState = "summary";
-        this.state.diagPctComplete = 0.0;
-        this.updateUI();
+        this._state.diag_state = "summary";
+        this._state.diag_pct_complete = 0.0;
+        this.update_ui();
 
         // first get the crash summary to get the chronologically ordered (newest to oldest) valid crash report indices
-        const crashSummaryReq = {
+        const crash_summary_req = {
             method: "diag.summary"
         };
-        let rsp = await this.sendJSONAndWaitForReply(crashSummaryReq);
+        let rsp = await this.send_json_and_wait_for_reply(crash_summary_req);
         if ("error" in rsp) {
             console.error("Get crash data summary error: " + rsp["error"]["message"]);
             return;
         }
-        this.state.diagPctComplete = pctCompleteAfterSummary;
-        this.updateUI();
+        this._state.diag_pct_complete = pct_complete_after_summary;
+        this.update_ui();
 
-        const crashSummary = rsp["result"];
-        const crashIndicesList = crashSummary["ids"];
-        const deviceSerial = this.state.deviceInfo.serial;
-        const totalCrashes = crashSummary["crashTot"];
-        const deviceLifetimeCrashes = crashSummary["lifetc"];
+        const crash_summary = rsp["result"];
+        const crash_indices_list = Array.isArray(crash_summary["ids"])
+            ? crash_summary["ids"]
+            : [];
+        const device_serial = this._state.device_info.serial;
 
         // create a root tmp working dir we'll create our crash directory tree inside
-        const rootCrashFolderName = `rsdiag-${deviceSerial}-${this.getDateTimeString()}`;
-        const rootCrashFolderPath = `${this.diagnosticsTempFolder}/${rootCrashFolderName}`;
+        const root_crash_folder_name = `rsdiag-${device_serial}-${this.get_date_time_string()}`;
+        const root_crash_folder_path = `${this._diagnostics_temp_folder}/${root_crash_folder_name}`;
 
-        if (fs.existsSync(rootCrashFolderPath)){
-            fs.rmSync(rootCrashFolderPath, { recursive: true, force: true });
+        if (_fs.existsSync(root_crash_folder_path)){
+            _fs.rmSync(root_crash_folder_path, { recursive: true, force: true });
         }
-        fs.mkdirSync(rootCrashFolderPath);
+        _fs.mkdirSync(root_crash_folder_path);
 
-        this.state.diagState = "collecting";
+        this._state.diag_state = "collecting";
 
-        this.state.diagStateDesc = `Collecting current status...`;
-        this.updateUI();
+        this._state.diag_state_desc = `Collecting current status...`;
+        this.update_ui();
 
         // request the current status JSON of read-only system attributes
-        const getStatsReq = {
+        const get_stats_req = {
             method: "diag.getStatus"
         };
-        rsp = await this.sendJSONAndWaitForReply(getStatsReq);
+        rsp = await this.send_json_and_wait_for_reply(get_stats_req);
         if ("error" in rsp) {
             console.error("Get status error: " + rsp["error"]["message"]);
         } else {
-            const statusJSON = rsp["result"]["status"];
-            fs.writeFileSync(rootCrashFolderPath + '/status.json', JSON.stringify(statusJSON, null, 2), 'utf8');
+            const status_json = rsp["result"]["status"];
+            _fs.writeFileSync(root_crash_folder_path + '/status.json', JSON.stringify(status_json, null, 2), 'utf8');
         }
-        this.state.diagPctComplete = pctCompleteAfterCurrentBootStatus;
-        this.state.diagStateDesc = `Collecting current logs...`;
-        this.updateUI();
+        this._state.diag_pct_complete = pct_complete_after_current_boot_status;
+        this._state.diag_state_desc = `Collecting current logs...`;
+        this.update_ui();
 
         // request the current logs
-        const getLogReq = {
+        const get_log_req = {
             method: "diag.getLog"
         };
-        rsp = await this.sendJSONAndWaitForReply(getLogReq);
+        rsp = await this.send_json_and_wait_for_reply(get_log_req);
         if ("error" in rsp) {
             console.error("Get log error: " + rsp["error"]["message"]);
         } else {
-            const logString = rsp["result"]["log"];
-            fs.writeFileSync(rootCrashFolderPath + '/log.txt', logString, 'utf8');
+            const log_string = rsp["result"]["log"];
+            _fs.writeFileSync(root_crash_folder_path + '/log.txt', log_string, 'utf8');
         }
 
-        this.state.diagPctComplete = pctCompleteAfterCurrentBootLogs;
+        this._state.diag_pct_complete = pct_complete_after_current_boot_logs;
 
-        if (totalCrashes) {
+        if (crash_indices_list.length > 0) {
 
-            this.state.diagPctComplete = pctCompleteAfterCurrentBootLogs;
+            this._state.diag_pct_complete = pct_complete_after_current_boot_logs;
 
-            const perCrashPct = (pctCompleteAfterCollection - pctCompleteAfterCurrentBootLogs) / crashIndicesList.length;
+            const per_crash_pct = (pct_complete_after_collection - pct_complete_after_current_boot_logs) / crash_indices_list.length;
 
             // loop over all the valid crash indices getthing the crash info and core dump for each
-            for (let i = 0; i < crashIndicesList.length; i++) {
-                const crashStartProgress = this.state.diagPctComplete;
+            for (let i = 0; i < crash_indices_list.length; i++) {
+                const crash_start_progress = this._state.diag_pct_complete;
 
-                this.state.diagStateDesc = `Collecting crash ${i+1} of ${crashIndicesList.length}`;
-                this.updateUI();
+                this._state.diag_state_desc = `Collecting crash ${i+1} of ${crash_indices_list.length}`;
+                this.update_ui();
 
                 // create the subfolder for this report
-                const crashFolderPath = `${rootCrashFolderPath}/crash-${crashIndicesList[i]}`;
-                fs.mkdirSync(crashFolderPath);
+                const crash_folder_path = `${root_crash_folder_path}/crash-${crash_indices_list[i]}`;
+                _fs.mkdirSync(crash_folder_path);
 
                 // request the crash info JSON file
-                const getCrashDataReq = {
+                const get_crash_data_req = {
                     method: "diag.getCrashData",
                     params: {
-                        id: crashIndicesList[i]
+                        id: crash_indices_list[i]
                     }
                 };
                 try {
-                    rsp = await this.sendJSONAndWaitForReply(getCrashDataReq);
+                    rsp = await this.send_json_and_wait_for_reply(get_crash_data_req);
                 } catch (error) {
                     console.error("Get crash data error: " + error.message);
-                    fs.writeFileSync(crashFolderPath + '/crash-info.err.txt', error.message, 'utf8');
+                    _fs.writeFileSync(crash_folder_path + '/crash-info.err.txt', error.message, 'utf8');
                     rsp = {error: {message: error.message}};
                 }
                 if ("error" in rsp) {
-                    if (!fs.existsSync(crashFolderPath + '/crash-info.err.txt')) {
+                    if (!_fs.existsSync(crash_folder_path + '/crash-info.err.txt')) {
                         console.error("Get crash data error: " + rsp["error"]["message"]);
-                        fs.writeFileSync(crashFolderPath + '/crash-info.err.txt', rsp["error"]["message"], 'utf8');
+                        _fs.writeFileSync(crash_folder_path + '/crash-info.err.txt', rsp["error"]["message"], 'utf8');
                     }
                 } else {
-                    const crashInfo = rsp["result"]["info"];
-                    fs.writeFileSync(crashFolderPath + '/crash-info.json', JSON.stringify(crashInfo), 'utf8');
+                    const crash_info = rsp["result"]["info"];
+                    _fs.writeFileSync(crash_folder_path + '/crash-info.json', JSON.stringify(crash_info), 'utf8');
                 }
 
-                const crashInfoProgressShare = 0.2;
+                const crash_info_progress_share = 0.2;
 
                 // crash JSON accounts for ~20% of each crashes progress
-                this.state.diagPctComplete += crashInfoProgressShare * perCrashPct;
+                this._state.diag_pct_complete += crash_info_progress_share * per_crash_pct;
 
                 // request the core dump
-                const getCoreDumpReq = {
+                const get_core_dump_req = {
                     method: "diag.getCrashCore",
                     params: {
-                        id: crashIndicesList[i]
+                        id: crash_indices_list[i]
                     }
                 };
-                const coreProgressShare = 1 - crashInfoProgressShare;
-                const coreDumpPromise = this.beginCoreDumpTransfer(0);
+                const core_progress_share = 1 - crash_info_progress_share;
+                const core_dump_promise = this.begin_core_dump_transfer(0);
                 try {
-                    rsp = await this.sendJSONAndWaitForReply(getCoreDumpReq);
+                    rsp = await this.send_json_and_wait_for_reply(get_core_dump_req);
                     if ("error" in rsp) {
                         throw new Error(rsp["error"]["message"]);
                     }
 
-                    const expectedSize = rsp["result"]["size"];
-                    this.coreDumpTransfer.progressPerByte = expectedSize > 0
-                        ? coreProgressShare * perCrashPct / expectedSize
+                    const expected_size = rsp["result"]["size"];
+                    this._core_dump_transfer.progress_per_byte = expected_size > 0
+                        ? core_progress_share * per_crash_pct / expected_size
                         : 0;
-                    this.state.diagPctComplete += this.coreDumpTransfer.progressPerByte *
-                        this.coreDumpTransfer.receivedBytes;
-                    console.log("Receiving core dump of size " + expectedSize);
-                    this.setCoreDumpExpectedSize(expectedSize);
+                    this._state.diag_pct_complete += this._core_dump_transfer.progress_per_byte *
+                        this._core_dump_transfer.received_bytes;
+                    console.log("Receiving core dump of size " + expected_size);
+                    this.set_core_dump_expected_size(expected_size);
 
-                    const coreDumpData = await coreDumpPromise;
-                    console.log(`Finished receiving crash ${crashIndicesList[i]}`);
-                    fs.writeFileSync(crashFolderPath + '/dump.core', coreDumpData, 'binary');
+                    const core_dump_data = await core_dump_promise;
+                    console.log(`Finished receiving crash ${crash_indices_list[i]}`);
+                    _fs.writeFileSync(crash_folder_path + '/dump.core', core_dump_data, 'binary');
                 } catch (error) {
-                    this.abortCoreDumpTransfer(error);
-                    coreDumpPromise.catch(() => {});
+                    this.abort_core_dump_transfer(error);
+                    core_dump_promise.catch(() => {});
                     console.error("Get core dump error: " + error.message);
-                    fs.writeFileSync(crashFolderPath + '/dump.core.err.txt', error.message, 'utf8');
+                    _fs.writeFileSync(crash_folder_path + '/dump.core.err.txt', error.message, 'utf8');
                 }
 
-                this.state.diagPctComplete = crashStartProgress + perCrashPct;
-                this.updateUI();
+                this._state.diag_pct_complete = crash_start_progress + per_crash_pct;
+                this.update_ui();
             }
         }
         // no crashes to collect, just current logs and info
         else {
-            this.state.diagPctComplete = 100;
-            this.updateUI();
+            this._state.diag_pct_complete = 100;
+            this.update_ui();
         }
 
-        this.state.diagState = "customerInfo";
-        this.updateUI();
+        this._state.diag_state = "customerInfo";
+        this.update_ui();
 
-        const customerData = await new Promise((resolve, reject) => {
-                this.customerInfoResolve = resolve;
-                this.customerInfoReject = reject;
+        const customer_data = await new Promise((resolve, reject) => {
+                this._customer_info_resolve = resolve;
+                this._customer_info_reject = reject;
             })
             .catch((error) => {
             });
 
-        if (!customerData) {
+        if (!customer_data) {
             console.log("No customer info, returning");
-            fs.rmSync(rootCrashFolderPath, { recursive: true, force: true });
-            this.state.diagState = "idle";
-            this.updateUI();
+            _fs.rmSync(root_crash_folder_path, { recursive: true, force: true });
+            this._state.diag_state = "idle";
+            this.update_ui();
             return;
         }
 
         // add any additional fields to customer data JSON then save at top level
         const now  =  new Date();
-        customerData["date"] = date.format(now,'YYYY-MM-DD HH:mm:ss');
-        console.log("Date: " + customerData["date"]);
-        fs.writeFileSync(rootCrashFolderPath + '/info.json', JSON.stringify(customerData), 'utf8');
+        customer_data["date"] = _date.format(now,'YYYY-MM-DD HH:mm:ss');
+        console.log("Date: " + customer_data["date"]);
+        _fs.writeFileSync(root_crash_folder_path + '/info.json', JSON.stringify(customer_data), 'utf8');
 
-        this.state.diagState = "compressing";
-        this.updateUI();
+        this._state.diag_state = "compressing";
+        this.update_ui();
 
         // Zip the crash folder.
-        const zipFilename = rootCrashFolderPath + '.zip';
+        const zip_filename = root_crash_folder_path + '.zip';
         try {
             await new Promise((resolve, reject) => {
-                const output = fs.createWriteStream(zipFilename);
-                const archive = archiver('zip');
+                const output = _fs.createWriteStream(zip_filename);
+                const archive = _archiver('zip');
 
                 output.on('close', resolve);
                 output.on('error', reject);
                 archive.on('error', reject);
                 archive.pipe(output);
-                archive.directory(rootCrashFolderPath, false);
+                archive.directory(root_crash_folder_path, false);
                 archive.finalize().catch(reject);
             });
 
-            console.log("Wrote zip file to " + zipFilename + " of size " + fs.statSync(zipFilename).size + " bytes.");
-            fs.rmSync(rootCrashFolderPath, { recursive: true, force: true });
+            console.log("Wrote zip file to " + zip_filename + " of size " + _fs.statSync(zip_filename).size + " bytes.");
+            _fs.rmSync(root_crash_folder_path, { recursive: true, force: true });
 
-            this.state.diagPctComplete = 100;
-            this.state.diagState = "saving";
-            this.updateUI();
+            this._state.diag_pct_complete = 100;
+            this._state.diag_state = "saving";
+            this.update_ui();
 
-            const saveResult = await dialog.showSaveDialog(mainWindow, {
+            const save_result = await _dialog.showSaveDialog(_main_window, {
                 title: 'Save Diagnostic Report',
-                defaultPath: path.join(app.getPath('documents'), path.basename(zipFilename)),
+                defaultPath: _path.join(_app.getPath('documents'), _path.basename(zip_filename)),
                 filters: [{ name: 'ZIP files', extensions: ['zip'] }]
             });
 
-            if (saveResult.canceled || !saveResult.filePath) {
+            if (save_result.canceled || !save_result.filePath) {
                 console.log("Diagnostics save cancelled");
-                this.finishDiagnostics();
+                this.finish_diagnostics();
                 return;
             }
 
-            const destinationPath = saveResult.filePath.toLowerCase().endsWith('.zip')
-                ? saveResult.filePath
-                : saveResult.filePath + '.zip';
-            await fs.promises.copyFile(zipFilename, destinationPath);
-            console.log("Saved diagnostics to " + destinationPath);
-            this.state.diagState = "complete";
-            this.updateUI();
+            const destination_path = save_result.filePath.toLowerCase().endsWith('.zip')
+                ? save_result.filePath
+                : save_result.filePath + '.zip';
+            await _fs.promises.copyFile(zip_filename, destination_path);
+            console.log("Saved diagnostics to " + destination_path);
+            this._state.diag_state = "complete";
+            this.update_ui();
 
             await new Promise(resolve => setTimeout(resolve, 1500));
-            this.finishDiagnostics();
+            this.finish_diagnostics();
         } catch (error) {
             console.error("Failed to save diagnostics: ", error);
-            this.state.error = "Failed to save diagnostics: " + error.message;
-            this.finishDiagnostics();
+            this._state.error = "Failed to save diagnostics: " + error.message;
+            this.finish_diagnostics();
         } finally {
-            fs.rmSync(rootCrashFolderPath, { recursive: true, force: true });
-            fs.rmSync(zipFilename, { force: true });
+            _fs.rmSync(root_crash_folder_path, { recursive: true, force: true });
+            _fs.rmSync(zip_filename, { force: true });
         }
     }
 
-    finishDiagnostics()
+    finish_diagnostics()
     {
-        this.state.diagState = "idle";
-        this.state.diagStateDesc = "";
-        this.state.diagPctComplete = 0;
-        this.updateUI();
-        mainWindow.webContents.send('diagnostics-finished');
+        this._state.diag_state = "idle";
+        this._state.diag_state_desc = "";
+        this._state.diag_pct_complete = 0;
+        this.update_ui();
+        _main_window.webContents.send('diagnostics-finished');
     }
 
-    async customerInfoInputFinished(data)
+    async customer_info_input_finished(data)
     {
-        this.customerInfoResolve(data);
+        this._customer_info_resolve(data);
     }
-    async customerInfoInputCancelled(data)
+    async customer_info_input_cancelled(data)
     {
-        if (this.customerInfoReject) {
-            this.customerInfoReject(data);
+        if (this._customer_info_reject) {
+            this._customer_info_reject(data);
         }
     }
 
-    async setSetting(key, value)
+    async set_setting(key, value)
     {
-        if (!this.state.startup_exchange_complete) {
+        if (!this._state.startup_exchange_complete) {
             return {error: {message: "Startup exchange not complete"}};
         }
 
@@ -1114,109 +1115,109 @@ class BLECentral
                 value: value
             }
         };
-        return this.sendJSONAndWaitForReply(req);
+        return this.send_json_and_wait_for_reply(req);
     }
 
-    async factoryReset()
+    async factory_reset()
     {
-        this.state.factoryResetState = "resetting";
-        this.updateUI();
+        this._state.factory_reset_state = "resetting";
+        this.update_ui();
 
         const req = {
             method: "factoryReset.trigger"
         };
-        await this.sendJSONAndWaitForReply(req);
+        await this.send_json_and_wait_for_reply(req);
 
-        this.state.factoryResetState = "rebooting";
-        this.updateUI();
+        this._state.factory_reset_state = "rebooting";
+        this.update_ui();
 
         await new Promise(resolve => setTimeout(resolve, 1500));
 
-        const rebootReq = {
+        const reboot_req = {
             method: "device.reboot"
         };
-        await this.sendJSONAndWaitForReply(rebootReq);
+        await this.send_json_and_wait_for_reply(reboot_req);
     }
 
-    async setHostId(idIndex)
+    async set_host_id(id_index)
     {
-        console.log("Update Host ID triggered for index " + idIndex);
-        console.log("Host ID: " + this.state.supportedHosts[idIndex][0]);
-        console.log("Host name: " + this.state.supportedHosts[idIndex][1]);
+        console.log("Update Host ID triggered for index " + id_index);
+        console.log("Host ID: " + this._state.supported_hosts[id_index][0]);
+        console.log("Host name: " + this._state.supported_hosts[id_index][1]);
 
-        this.state.hostChangeState = "changing";
-        this.updateUI();
+        this._state.host_change_state = "changing";
+        this.update_ui();
 
         const req = {
             method: "rs1.setHost",
             params: {
-                id: this.state.supportedHosts[idIndex][0]
+                id: this._state.supported_hosts[id_index][0]
             }
         };
-        await this.sendJSONAndWaitForReply(req);
+        await this.send_json_and_wait_for_reply(req);
 
-        this.state.hostChangeState = "done";
-        this.updateUI();
+        this._state.host_change_state = "done";
+        this.update_ui();
 
         console.log("Host ID set!");
     }
 
-    async pollStatus() {
-        const attValsReq = { method: "status.getAll" };
-        const attValsRsp = await this.sendJSONAndWaitForReply(attValsReq);
-        this.state.statusAttrValues = attValsRsp.result["status"];
-        this.updateUI();
+    async poll_status() {
+        const att_vals_req = { method: "status.getAll" };
+        const att_vals_rsp = await this.send_json_and_wait_for_reply(att_vals_req);
+        this._state.status_attr_values = att_vals_rsp.result["status"];
+        this.update_ui();
     }
 
-    tabIdSelected(tabId) {
-        this.tabId = tabId;
-        if (tabId == "tabContentMonitor") {
-            this.startStatusPolling();
+    tab_id_selected(tab_id) {
+        this._tab_id = tab_id;
+        if (tab_id == "tab-content-monitor") {
+            this.start_status_polling();
         } else {
-            this.stopStatusPolling();
+            this.stop_status_polling();
         }
     }
 
-    startStatusPolling() {
-        if (this.statusPolling || !this.state.startup_exchange_complete) return;
+    start_status_polling() {
+        if (this._status_polling || !this._state.startup_exchange_complete) return;
         console.log("Starting status polling");
-        this.statusPolling = true;
-        this.scheduleStatusPoll();
+        this._status_polling = true;
+        this.schedule_status_poll();
     }
 
-    scheduleStatusPoll() {
-        if (!this.statusPolling || this.statusPollTimer || this.statusPollInProgress) return;
-        this.statusPollTimer = setTimeout(() => this.runStatusPoll(), STATUS_POLL_DELAY_MS);
+    schedule_status_poll() {
+        if (!this._status_polling || this._status_poll_timer || this._status_poll_in_progress) return;
+        this._status_poll_timer = setTimeout(() => this.run_status_poll(), STATUS_POLL_DELAY_MS);
     }
 
-    async runStatusPoll() {
-        this.statusPollTimer = null;
-        if (!this.statusPolling || this.statusPollInProgress) return;
+    async run_status_poll() {
+        this._status_poll_timer = null;
+        if (!this._status_polling || this._status_poll_in_progress) return;
 
-        if (this.state.connectionState != "connected") {
-            this.stopStatusPolling();
+        if (this._state.connection_state != "connected") {
+            this.stop_status_polling();
             return;
         }
 
-        this.statusPollInProgress = true;
+        this._status_poll_in_progress = true;
         try {
-            await this.pollStatus();
+            await this.poll_status();
         } catch (error) {
             console.error("Failed to poll status: ", error);
         } finally {
-            this.statusPollInProgress = false;
-            this.scheduleStatusPoll();
+            this._status_poll_in_progress = false;
+            this.schedule_status_poll();
         }
     }
 
-    stopStatusPolling() {
-        const wasActive = this.statusPolling || this.statusPollTimer || this.statusPollInProgress;
-        this.statusPolling = false;
-        if (this.statusPollTimer) {
-            clearTimeout(this.statusPollTimer);
-            this.statusPollTimer = null;
+    stop_status_polling() {
+        const was_active = this._status_polling || this._status_poll_timer || this._status_poll_in_progress;
+        this._status_polling = false;
+        if (this._status_poll_timer) {
+            clearTimeout(this._status_poll_timer);
+            this._status_poll_timer = null;
         }
-        if (wasActive) {
+        if (was_active) {
             console.log("Stopping status polling");
         }
     }
