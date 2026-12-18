@@ -48,7 +48,7 @@ if __name__ == "__main__":
         "compat": args.compat,
         "version": args.version,
         "bins": {
-            "copro": {
+            "rcu": {
                 "offset": 0,
                 "len": binFileSize,
                 "crc": crc,

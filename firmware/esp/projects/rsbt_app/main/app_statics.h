@@ -34,15 +34,15 @@ namespace pin {
     static constexpr gpio_num_t I2S_DIN             = GPIO_NUM_27;
     static constexpr gpio_num_t I2S_DEBUG           = GPIO_NUM_NC;
 
-    // Coprocessor UART
-    static constexpr gpio_num_t CPUART_TX           = GPIO_NUM_32;
-    static constexpr gpio_num_t CPUART_RX           = GPIO_NUM_33;
+    // RCU UART
+    static constexpr gpio_num_t RCU_UART_TX         = GPIO_NUM_32;
+    static constexpr gpio_num_t RCU_UART_RX         = GPIO_NUM_33;
 
     // GPIO Outputs
     static constexpr gpio_num_t RESET               = GPIO_NUM_15;
-    static constexpr gpio_num_t COPRO_BOOTLOAD_SEL  = GPIO_NUM_23;
-    static constexpr gpio_num_t COPRO_RESET         = GPIO_NUM_21;
-    static constexpr gpio_num_t COPRO_AUX_IO_1      = GPIO_NUM_19;
+    static constexpr gpio_num_t RCU_BOOTLOAD_SEL    = GPIO_NUM_23;
+    static constexpr gpio_num_t RCU_RESET           = GPIO_NUM_21;
+    static constexpr gpio_num_t RCU_AUX_IO_1        = GPIO_NUM_19;
 
     // ADC Inputs
     static constexpr gpio_num_t NTC_TEMP_ADC        = GPIO_NUM_4;

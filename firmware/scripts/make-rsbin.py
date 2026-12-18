@@ -80,7 +80,7 @@ if __name__ == "__main__":
       pico_bin_data = pico_bin_file.read()
       pico_crc = calc_crc32(pico_bin_data)
 
-      header["bins"]["copro"] = {
+      header["bins"]["rcu"] = {
           "ver": args.pico_ver,             # Version string of the binary
           "offset": offset,                 # Offset of the binary in the .rsbin file
           "len": pico_bin_file_size,        # Length of the binary in bytes

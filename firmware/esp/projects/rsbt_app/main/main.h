@@ -18,7 +18,7 @@
 #include "electrosleuth/platform/static_rtos.h"
 #include "RSBTOutputPlugin.h"
 #include "ntc_sensor.h"
-#include "Coprocessor.h"
+#include "RcuSerialUpdater.h"
 
 #include <atomic>
 #include <memory>
@@ -51,20 +51,20 @@ struct App_Context {
     rbci::UART_Interface <
         UART_NUM_1,
         RBCI_BAUD_RATE,
-        pin::CPUART_RX,
-        pin::CPUART_TX,
+        pin::RCU_UART_RX,
+        pin::RCU_UART_TX,
         RBCI_MAX_TX_PAYLOAD_SIZE,
         RBCI_MAX_RX_PAYLOAD_SIZE,
         rbci_rx_msg_callback
     > rbci;
 
-    rsbt::pup::PicoSerialUpdater <
+    rsbt::rcu_fw::RcuSerialUpdater <
         RBCI_BAUD_RATE,
-        pin::CPUART_RX,
-        pin::CPUART_TX,
-        pin::COPRO_RESET,
-        pin::COPRO_BOOTLOAD_SEL
-    > pico_updater;
+        pin::RCU_UART_RX,
+        pin::RCU_UART_TX,
+        pin::RCU_RESET,
+        pin::RCU_BOOTLOAD_SEL
+    > rcu_updater;
 
     NTCSensor<pin::NTC_TEMP_ADC> ntc_sensor;
 
@@ -72,7 +72,7 @@ struct App_Context {
 
     std::optional<es::a2dp::State> prev_a2dp_state;
 
-    std::string host_fw_version;
+    std::string rcu_fw_version;
     rhid::Id host_id;
 
     struct Supported_Host {

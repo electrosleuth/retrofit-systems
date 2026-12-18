@@ -1,5 +1,5 @@
 //
-//  Coprocessor.h
+//  RcuSerialUpdater.h
 //
 //  Created by Jay Coggin on 3/22/24.
 //  SPDX-FileCopyrightText: 2024 Jay Coggin <jay@electrosleuth.com>
@@ -24,7 +24,7 @@
 
 namespace rsbt {
 
-namespace pup {
+namespace rcu_fw {
 
 #define CMD_SYNC   (('S' << 0) | ('Y' << 8) | ('N' << 16) | ('C' << 24))
 #define CMD_READ   (('R' << 0) | ('E' << 8) | ('A' << 16) | ('D' << 24))
@@ -56,7 +56,7 @@ enum class Error {
 };
 
 enum class State {
-    rebootingPico,
+    rebootingRcu,
     syncing,
     writing,
     sealing,
@@ -80,10 +80,10 @@ template <
     uint32_t BAUD_RATE,
     gpio_num_t RX_PIN,
     gpio_num_t TX_PIN,
-    gpio_num_t PICO_RESET_PIN,
-    gpio_num_t PICO_BOOTLOADER_PIN
+    gpio_num_t RCU_RESET_PIN,
+    gpio_num_t RCU_BOOTLOADER_PIN
 >
-class PicoSerialUpdater
+class RcuSerialUpdater
 {
 public:
 
@@ -93,14 +93,14 @@ public:
 
     void init()
     {
-        // configure the RP2040 reset and bootloader pins as outputs. reset should initially be high, bootloader low
-        gpio_reset_pin(PICO_RESET_PIN);
-        gpio_set_level(PICO_RESET_PIN, 1);
-        gpio_set_direction(PICO_RESET_PIN, GPIO_MODE_OUTPUT_OD);
+        // Configure the RCU reset and bootloader pins. Reset starts high and bootloader select starts low.
+        gpio_reset_pin(RCU_RESET_PIN);
+        gpio_set_level(RCU_RESET_PIN, 1);
+        gpio_set_direction(RCU_RESET_PIN, GPIO_MODE_OUTPUT_OD);
 
-        gpio_reset_pin(PICO_BOOTLOADER_PIN);
-        gpio_set_level(PICO_BOOTLOADER_PIN, 0);
-        gpio_set_direction(PICO_BOOTLOADER_PIN, GPIO_MODE_OUTPUT);
+        gpio_reset_pin(RCU_BOOTLOADER_PIN);
+        gpio_set_level(RCU_BOOTLOADER_PIN, 0);
+        gpio_set_direction(RCU_BOOTLOADER_PIN, GPIO_MODE_OUTPUT);
 
         // setup UART
         uart_config_t uart_config;
@@ -132,7 +132,7 @@ public:
         mInitialized = false;
     }
 
-    ~PicoSerialUpdater()
+    ~RcuSerialUpdater()
     {
         // uninstall the UART driver
         uart_driver_delete(UART_NUM);
@@ -152,23 +152,23 @@ public:
     {
         Error err = Error::none;
 
-        printf("Starting RP2040 serial firmware update with %lu byte image\n", mFirmwareDataLen);
+        printf("Starting RCU serial firmware update with %lu byte image\n", mFirmwareDataLen);
 
         uint64_t startTS = esp_timer_get_time();
 
-        mStatus.state = State::rebootingPico;
+        mStatus.state = State::rebootingRcu;
 
-        // begin by asserting the coprocessor reset line low to bring it into reset
-        gpio_set_level(PICO_RESET_PIN, 0);
+        // Hold the RCU in reset.
+        gpio_set_level(RCU_RESET_PIN, 0);
 
-        // now assert the bootloader output pin high so the rp2040 stays in the bootloader when we release reset
-        gpio_set_level(PICO_BOOTLOADER_PIN, 1);
+        // Select the RCU bootloader before releasing reset.
+        gpio_set_level(RCU_BOOTLOADER_PIN, 1);
 
         // pause to ensure levels stable and reset is picked up
         vTaskDelay(pdMS_TO_TICKS(20));
 
         // raise the reset line to bring it out of reset and into bootloader mode
-        gpio_set_level(PICO_RESET_PIN, 1);
+        gpio_set_level(RCU_RESET_PIN, 1);
 
         // pause to allow boot
         vTaskDelay(pdMS_TO_TICKS(100));
@@ -182,7 +182,7 @@ public:
             mStatus.error = syncErr;
             return syncErr;
         }
-        printf("Sync successful, pico is in bootloader mode\n");
+        printf("Sync successful, RCU is in bootloader mode\n");
 
         uint32_t flashStart, flashSize, eraseSize, writeSize, maxDataLen;
         Error infoErr = cmd_info(&flashStart, &flashSize, &eraseSize, &writeSize, &maxDataLen);
@@ -191,7 +191,7 @@ public:
             mStatus.error = infoErr;
             return infoErr;
         }
-        printf("Pico flash info: start=0x%08lX, size=0x%08lX, eraseSize=0x%08lX, writeSize=0x%08lX, maxDataLen=%lu\n",
+        printf("RCU flash info: start=0x%08lX, size=0x%08lX, eraseSize=0x%08lX, writeSize=0x%08lX, maxDataLen=%lu\n",
             flashStart, flashSize, eraseSize, writeSize, maxDataLen);
 
         mStatus.bytesWritten = 0;
@@ -269,7 +269,7 @@ public:
         }
 
         uint64_t endTS = esp_timer_get_time();
-        printf("Pico firmware update completed in %.2f seconds\n", (endTS - startTS) / 1e6);
+        printf("RCU firmware update completed in %.2f seconds\n", (endTS - startTS) / 1e6);
 
         return err;
     }
@@ -560,6 +560,6 @@ private:
     bool mInitialized = false;
 };
 
-} // namespace pup
+} // namespace rcu_fw
 
 } // namespace rsbt

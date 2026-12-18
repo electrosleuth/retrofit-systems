@@ -200,13 +200,13 @@ private:
                 }
                 auto* args = reinterpret_cast<const rbci::system::Checkin_Req_Args*>(data);
                 _ctx->host_id = args->host_id;
-                _ctx->host_fw_version = emio::format("{}.{}.{}", args->rcu_version_major, args->rcu_version_minor, args->rcu_version_patch);
+                _ctx->rcu_fw_version = emio::format("{}.{}.{}", args->rcu_version_major, args->rcu_version_minor, args->rcu_version_patch);
                 _ctx->signal_rcu_checkin();
-                etlogi("Host processor checked in:");
-                etlogi("    Version = {}. Radio ID = 0x{:X}:0x{:X}", _ctx->host_fw_version, static_cast<uint16_t>(_ctx->host_id.vid), _ctx->host_id.mid);
-                etlogi("    BT name = {}. Radio name = {}", args->bt_name, args->host_name);
+                etlogi("RCU checked in:");
+                etlogi("    RCU version = {}. Host ID = 0x{:X}:0x{:X}", _ctx->rcu_fw_version, static_cast<uint16_t>(_ctx->host_id.vid), _ctx->host_id.mid);
+                etlogi("    BT name = {}. Host name = {}", args->bt_name, args->host_name);
                 
-                // save changed BT and radio names to NVS. They will be used at next startup
+                // Save changed Bluetooth and host names for the next startup.
                 std::string bt_name(args->bt_name);
                 auto stored_bt_name = _ctx->nvs->get<std::string>(NVS_KEY_BT_NAME);
                 if (stored_bt_name.first != ESP_OK || stored_bt_name.second != bt_name) {
