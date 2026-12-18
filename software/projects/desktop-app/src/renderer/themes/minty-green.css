@@ -1,9 +1,9 @@
 /*
- * Chunky Green: early-90s Ford, Alpine, and Toyota head units. Matte black plastic, chunky
+ * Minty Green: early-90s Ford, Alpine, and Toyota head units. Matte black plastic, chunky
  * rounded rubber keys, bright green VFD/LCD readouts, mint-green accents (Alpine keys), and
  * yellow warnings (Toyota buttons).
  */
-:root[data-theme='chunky-green'] {
+:root[data-theme='minty-green'] {
     --radius: 11px;
     --radius-sm: 8px;
 
