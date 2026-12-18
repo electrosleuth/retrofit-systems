@@ -79,7 +79,7 @@ inline constexpr std::string_view bold_yellow = "\x1b[1;33m";
 // A custom log label used in place of the task name. Define one as a constexpr object; that
 // object is the handle (no runtime registration or lookup), e.g.
 //   inline constexpr elog::Tag nvs_tag{"NVS", elog::ansi::magenta};
-//   elogi_tag(nvs_tag, "loaded {} keys", n);
+//   elogi(nvs_tag, "loaded {} keys", n);
 // Tags are drawn inverted (color as background) to distinguish them from task names.
 struct Tag {
     std::string_view name;
@@ -200,63 +200,70 @@ inline void write_label(emio::buffer& buf, std::string_view name, std::string_vi
 }  // namespace detail
 
 // Only builds the type-erased argument list (a few words per arg) in the caller's frame.
-// `tag` is null for normal logs, which are labeled with the current task's name instead.
+// Normal logs are labeled with the current task's name.
 template <typename... Args>
-inline void log(char prefix, std::string_view color, const Tag* tag, const emio::valid_format_string<Args...>& format_str, const Args&... args) noexcept
+inline void log(char prefix, std::string_view color, const emio::valid_format_string<Args...>& format_str, const Args&... args) noexcept
 {
-    detail::vlog(prefix, color, tag, emio::make_format_args(format_str, args...));
+    detail::vlog(prefix, color, nullptr, emio::make_format_args(format_str, args...));
+}
+
+// Overload selected when the first argument is a Tag: labeled with the tag instead of the task name.
+template <typename... Args>
+inline void log(char prefix, std::string_view color, const Tag& tag, const emio::valid_format_string<Args...>& format_str, const Args&... args) noexcept
+{
+    detail::vlog(prefix, color, &tag, emio::make_format_args(format_str, args...));
 }
 
 // Logs the formatted message followed by the contents of `data` in hex.
 template <typename... Args>
-inline void log_buf(char prefix, std::string_view color, const Tag* tag, const uint8_t* data, size_t data_len,
+inline void log_buf(char prefix, std::string_view color, const uint8_t* data, size_t data_len,
                     const emio::valid_format_string<Args...>& format_str, const Args&... args) noexcept
 {
-    detail::vlog(prefix, color, tag, emio::make_format_args(format_str, args...), data, data_len);
+    detail::vlog(prefix, color, nullptr, emio::make_format_args(format_str, args...), data, data_len);
+}
+
+template <typename... Args>
+inline void log_buf(char prefix, std::string_view color, const Tag& tag, const uint8_t* data, size_t data_len,
+                    const emio::valid_format_string<Args...>& format_str, const Args&... args) noexcept
+{
+    detail::vlog(prefix, color, &tag, emio::make_format_args(format_str, args...), data, data_len);
 }
 
 }  // namespace elog
 
+// Each macro optionally takes an elog::Tag as its first argument, e.g.
+//   elogi("loaded {} keys", n);              // labeled with the task name
+//   elogi(NVS_LOG_TAG, "loaded {} keys", n); // labeled with the tag
+//   elogd_buf([TAG,] BUF, LEN, "fmt", ...)
+
 #if ELOG_MAX_COMPILE_LVL >= ELOG_LEVEL_TRACE
-#define elogt( ... )                                    elog::log('T', elog::ansi::black, nullptr, __VA_ARGS__ )
-#define elogt_tag( TAG, ... )                           elog::log('T', elog::ansi::black, &(TAG), __VA_ARGS__ )
+#define elogt( ... )                                    elog::log('T', elog::ansi::black, __VA_ARGS__ )
 #else
 #define elogt( ... )                                    ((void)0)
-#define elogt_tag( TAG, ... )                           ((void)0)
 #endif
 
 #if ELOG_MAX_COMPILE_LVL >= ELOG_LEVEL_DEBUG
-#define elogd( ... )                                    elog::log('D', elog::ansi::blue, nullptr, __VA_ARGS__ )
-#define elogd_tag( TAG, ... )                           elog::log('D', elog::ansi::blue, &(TAG), __VA_ARGS__ )
-#define elogd_buf( BUF, LEN, ... )                      elog::log_buf('D', elog::ansi::blue, nullptr, BUF, LEN, __VA_ARGS__ )
-#define elogd_buf_tag( TAG, BUF, LEN, ... )             elog::log_buf('D', elog::ansi::blue, &(TAG), BUF, LEN, __VA_ARGS__ )
+#define elogd( ... )                                    elog::log('D', elog::ansi::blue, __VA_ARGS__ )
+#define elogd_buf( ... )                                elog::log_buf('D', elog::ansi::blue, __VA_ARGS__ )
 #else
 #define elogd( ... )                                    ((void)0)
-#define elogd_tag( TAG, ... )                           ((void)0)
-#define elogd_buf( BUF, LEN, ... )                      ((void)0)
-#define elogd_buf_tag( TAG, BUF, LEN, ... )             ((void)0)
+#define elogd_buf( ... )                                ((void)0)
 #endif
 
 #if ELOG_MAX_COMPILE_LVL >= ELOG_LEVEL_INFO
-#define elogi( ... )                                    elog::log('I', elog::ansi::green, nullptr, __VA_ARGS__ )
-#define elogi_tag( TAG, ... )                           elog::log('I', elog::ansi::green, &(TAG), __VA_ARGS__ )
+#define elogi( ... )                                    elog::log('I', elog::ansi::green, __VA_ARGS__ )
 #else
 #define elogi( ... )                                    ((void)0)
-#define elogi_tag( TAG, ... )                           ((void)0)
 #endif
 
 #if ELOG_MAX_COMPILE_LVL >= ELOG_LEVEL_WARN
-#define elogw( ... )                                    elog::log('W', elog::ansi::yellow, nullptr, __VA_ARGS__ )
-#define elogw_tag( TAG, ... )                           elog::log('W', elog::ansi::yellow, &(TAG), __VA_ARGS__ )
+#define elogw( ... )                                    elog::log('W', elog::ansi::yellow, __VA_ARGS__ )
 #else
 #define elogw( ... )                                    ((void)0)
-#define elogw_tag( TAG, ... )                           ((void)0)
 #endif
 
 #if ELOG_MAX_COMPILE_LVL >= ELOG_LEVEL_ERROR
-#define eloge( ... )                                    elog::log('E', elog::ansi::red, nullptr, __VA_ARGS__ )
-#define eloge_tag( TAG, ... )                           elog::log('E', elog::ansi::red, &(TAG), __VA_ARGS__ )
+#define eloge( ... )                                    elog::log('E', elog::ansi::red, __VA_ARGS__ )
 #else
 #define eloge( ... )                                    ((void)0)
-#define eloge_tag( TAG, ... )                           ((void)0)
 #endif
