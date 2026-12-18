@@ -1,5 +1,6 @@
 // @ts-check
 
+const { EventEmitter } = require('events');
 const { METHOD, BINARY_DOMAIN } = require('./protocol');
 const { decode_inbound_frame } = require('./ble/binary-frames');
 const { Core_Dump_Receiver } = require('./ble/core-dump-receiver');
@@ -10,8 +11,12 @@ const { User_Error } = require('./errors');
  * Connection-level orchestration: runs the startup exchange when the transport connects,
  * resets device state on disconnect, routes binary data, and serializes long-running
  * operations (firmware update, diagnostics, host change, factory reset).
+ *
+ * Events:
+ *   'ready'        startup exchange finished; device state is populated
+ *   'disconnected' device state was reset after the link dropped
  */
-class Device_Session {
+class Device_Session extends EventEmitter {
     /**
      * @param {object} deps
      * @param {import('./ble/transport').Ble_Transport} deps.transport
@@ -19,6 +24,7 @@ class Device_Session {
      * @param {import('./state-store').State_Store} deps.store
      */
     constructor({ transport, rpc, store }) {
+        super();
         this.transport = transport;
         this.rpc = rpc;
         this.store = store;
@@ -68,6 +74,35 @@ class Device_Session {
             this._polling_paused = false;
             this._update_status_polling();
         }
+    }
+
+    /**
+     * Wait for the device to drop the link and finish reconnecting, e.g. after a command that
+     * makes it restart. Resolves 'rebooted', or 'no-reboot' if the link never dropped within
+     * `disconnect_timeout_ms`. Call before sending the command so a fast reboot isn't missed.
+     * @param {{disconnect_timeout_ms: number, reconnect_timeout_ms: number}} timeouts
+     * @returns {Promise<'rebooted' | 'no-reboot'>}
+     */
+    wait_for_reboot({ disconnect_timeout_ms, reconnect_timeout_ms }) {
+        return new Promise((resolve, reject) => {
+            let timer = setTimeout(() => finish(() => resolve('no-reboot')), disconnect_timeout_ms);
+            const on_disconnected = () => {
+                clearTimeout(timer);
+                timer = setTimeout(
+                    () => finish(() => reject(new User_Error('The device restarted but did not reconnect.'))),
+                    reconnect_timeout_ms
+                );
+                this.once('ready', on_ready);
+            };
+            const on_ready = () => finish(() => resolve('rebooted'));
+            const finish = (/** @type {() => void} */ settle) => {
+                clearTimeout(timer);
+                this.removeListener('disconnected', on_disconnected);
+                this.removeListener('ready', on_ready);
+                settle();
+            };
+            this.once('disconnected', on_disconnected);
+        });
     }
 
     /**
@@ -137,6 +172,7 @@ class Device_Session {
             });
             console.log(`Connected to ${info.model} ${info.serial} (firmware ${info.fwversion})`);
             this._update_status_polling();
+            this.emit('ready');
         } catch (error) {
             console.error('Startup exchange failed:', error);
             await this.transport.disconnect();
@@ -149,14 +185,18 @@ class Device_Session {
 
         const { store } = this;
         store.reset('device');
-        store.reset('host_change');
         store.reset('factory_reset');
+        // A host change reboots the device; it completes after the reconnect.
+        if (store.state.host_change.stage !== 'rebooting') {
+            store.reset('host_change');
+        }
         // An ESP32 OTA reboots the device; keep its progress so the reconnect can commit it.
         if (store.state.firmware.stage !== 'rebooting') {
             store.reset('firmware');
         }
         // Diagnostics resets its own section when the collection ends (it may still be saving).
         this._update_status_polling();
+        this.emit('disconnected');
     }
 
     /** @param {Uint8Array} data */

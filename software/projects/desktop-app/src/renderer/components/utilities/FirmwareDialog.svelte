@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import Dialog from '../ui/Dialog.svelte';
     import StepProgress from '../ui/StepProgress.svelte';
     import Alert from '../ui/Alert.svelte';
@@ -25,6 +26,8 @@
 
     let running = $state(false);
     let error = $state<string | null>(null);
+    // Show a finished result only for an update started since the dialog opened.
+    let started_here = $state(false);
 
     const fw = $derived(app.state?.firmware);
     const info = $derived(app.state?.device.info);
@@ -35,9 +38,22 @@
         return entry ? { label: entry[0], progress: entry[1] ? fw.progress : null } : null;
     });
     const waiting_for_reconnect = $derived(fw?.stage === 'rebooting' && app.state?.connection !== 'connected');
+    const show_complete = $derived(complete && started_here && !running);
+    const in_progress = $derived(Boolean(step) && !complete);
+
+    // Start fresh each time the dialog opens; track only `open`.
+    $effect(() => {
+        if (open && !untrack(() => running)) {
+            untrack(() => {
+                started_here = false;
+                error = null;
+            });
+        }
+    });
 
     async function start() {
         running = true;
+        started_here = true;
         error = null;
         try {
             await rs1.install_firmware();
@@ -54,11 +70,11 @@
         <Alert>Update failed: {error}</Alert>
     {/if}
 
-    {#if complete && !running}
+    {#if show_complete}
         <Alert kind="success">
             Update complete. Bluetooth module <b>{info?.fwversion ?? '—'}</b>{#if info?.rcuFwVer}, controller <b>{info.rcuFwVer}</b>{/if}.
         </Alert>
-    {:else if step && !error}
+    {:else if step && in_progress && !error}
         <StepProgress label={step.label} progress={step.progress} />
         {#if waiting_for_reconnect}
             <p>The device is installing the update and will reconnect automatically.</p>
@@ -70,9 +86,13 @@
     {/if}
 
     {#snippet footer()}
-        <button class="btn" onclick={onclose} disabled={running}>{complete ? 'Done' : 'Close'}</button>
-        {#if !step || complete || error}
-            <button class="btn primary" onclick={start} disabled={running || !app.state?.device.ready}>Choose file…</button>
+        {#if show_complete}
+            <button class="btn primary" onclick={onclose}>Done</button>
+        {:else}
+            <button class="btn" onclick={onclose} disabled={running}>Close</button>
+            {#if !running && !in_progress}
+                <button class="btn primary" onclick={start} disabled={!app.state?.device.ready}>Choose file…</button>
+            {/if}
         {/if}
     {/snippet}
 </Dialog>

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import Dialog from '../ui/Dialog.svelte';
     import Alert from '../ui/Alert.svelte';
     import StepProgress from '../ui/StepProgress.svelte';
@@ -26,9 +27,11 @@
     let email = $state('');
     let notes = $state('');
 
+    // Clear stale errors when the dialog opens. Track only `open`; reacting to `running` would
+    // hide an error as soon as the failed collection ends.
     $effect(() => {
-        if (open && !running) {
-            error = null;
+        if (open && !untrack(() => running)) {
+            untrack(() => (error = null));
         }
     });
 
