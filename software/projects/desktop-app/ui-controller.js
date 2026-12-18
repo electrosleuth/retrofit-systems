@@ -3,34 +3,36 @@
 //  Copyright © 2023 Jay Coggin. All rights reserved.
 //
 
-const electron = require('electron');
-const ipc = electron.ipcRenderer;
+const _electron = require('electron');
+const _ipc = _electron.ipcRenderer;
 
 let _stereo_in_meter, _stereo_out_meter;
+let _host_select = null;
+let _num_eq_bands = 0;
 
-ipc.on('update-ui', function (evt, msg) {
-    updateView(msg.state);
+_ipc.on('update-ui', function (evt, msg) {
+    update_view(msg.state);
 });
 
-ipc.on('diagnostics-finished', function () {
-    selectTab("tabContentUtilities");
+_ipc.on('diagnostics-finished', function () {
+    select_tab("tab-content-utilities");
 });
 
-function settingChanged(key, value) {
+function setting_changed(key, value) {
     // send the new setting to the main app so it can send it to the device
-    ipc.send("setting-change", key, value);
+    _ipc.send("setting-change", key, value);
 }
 
-function notifyTabSelected(tabId) {
+function notify_tab_selected(tab_id) {
     // send the new setting to the main app so it can send it to the device
-    ipc.send("tab-selected", tabId);
+    _ipc.send("tab-selected", tab_id);
 }
 
-function filterPips(value, type) {
+function filter_pips(value, type) {
     return value % 4 == 0 ? 1 : -1;
 }
 
-function createEQBandControl(bandIdx, freq_obj, gain_obj) {
+function create_eq_band_control(band_idx, freq_obj, gain_obj) {
 
     const freq_init = freq_obj.value;
     const freq_min = freq_obj.min;
@@ -46,46 +48,46 @@ function createEQBandControl(bandIdx, freq_obj, gain_obj) {
     control.classList.add("eq-band");
   
     // Label
-    const labelElem = document.createElement("div");
-    labelElem.classList.add("eq-label");
-    switch (bandIdx) {
-        case 0: labelElem.textContent = "Bass"; break;
-        case 1: labelElem.textContent = "Low-Mid"; break;
-        case 2: labelElem.textContent = "Mid"; break;
-        case 3: labelElem.textContent = "High-Mid"; break;
-        case 4: labelElem.textContent = "Treble"; break;
+    const label_elem = document.createElement("div");
+    label_elem.classList.add("eq-label");
+    switch (band_idx) {
+        case 0: label_elem.textContent = "Bass"; break;
+        case 1: label_elem.textContent = "Low-Mid"; break;
+        case 2: label_elem.textContent = "Mid"; break;
+        case 3: label_elem.textContent = "High-Mid"; break;
+        case 4: label_elem.textContent = "Treble"; break;
     }
-    control.appendChild(labelElem);
+    control.appendChild(label_elem);
 
     // frequency text box
-    const freqBox = document.createElement("input");
-    freqBox.type = "number";
-    freqBox.step = freq_step;
-    freqBox.min = freq_min;
-    freqBox.max = freq_max;
-    freqBox.value = freq_init;
-    freqBox.classList.add("eq-freq-textbox");
+    const freq_box = document.createElement("input");
+    freq_box.type = "number";
+    freq_box.step = freq_step;
+    freq_box.min = freq_min;
+    freq_box.max = freq_max;
+    freq_box.value = freq_init;
+    freq_box.classList.add("eq-freq-textbox");
 
-    const freqUnitLabel = document.createElement("span");
-    freqUnitLabel.className = "eq-unit-labels";
-    freqUnitLabel.innerText = "Hz";
+    const freq_unit_label = document.createElement("span");
+    freq_unit_label.className = "eq-unit-labels";
+    freq_unit_label.innerText = "Hz";
 
     // Wrap the text box and label in a container for alignment
-    const frequencyWrapper = document.createElement("div");
-    frequencyWrapper.classList.add("eq-frequency-wrapper");
-    frequencyWrapper.appendChild(freqBox);
-    frequencyWrapper.appendChild(freqUnitLabel);
+    const frequency_wrapper = document.createElement("div");
+    frequency_wrapper.classList.add("eq-frequency-wrapper");
+    frequency_wrapper.appendChild(freq_box);
+    frequency_wrapper.appendChild(freq_unit_label);
 
     // Add the frequency wrapper to the EQ container
-    control.appendChild(frequencyWrapper);
+    control.appendChild(frequency_wrapper);
   
     // Slider container
-    const sliderContainer = document.createElement("div");
-    sliderContainer.classList.add("slider-container");
-    control.appendChild(sliderContainer);
+    const slider_container = document.createElement("div");
+    slider_container.classList.add("slider-container");
+    control.appendChild(slider_container);
 
     // noUiSlider instance
-    noUiSlider.create(sliderContainer, {
+    noUiSlider.create(slider_container, {
         start: gain_init,
         orientation: "vertical",
         range: {
@@ -100,66 +102,66 @@ function createEQBandControl(bandIdx, freq_obj, gain_obj) {
         pips: {
             mode: 'steps',
             density: 1,
-            filter: filterPips,
+            filter: filter_pips,
         }
     });
   
     // Gain text box
-    const gainBox = document.createElement("input");
-    gainBox.type = "number";
-    gainBox.step = gain_step;
-    gainBox.min = gain_min;
-    gainBox.max = gain_max;
-    gainBox.value = gain_init.toFixed(1);
-    gainBox.classList.add("eq-gain-textbox");
+    const gain_box = document.createElement("input");
+    gain_box.type = "number";
+    gain_box.step = gain_step;
+    gain_box.min = gain_min;
+    gain_box.max = gain_max;
+    gain_box.value = gain_init.toFixed(1);
+    gain_box.classList.add("eq-gain-textbox");
     // control.appendChild(gainBox);
 
-    const gainUnitLabel = document.createElement("span");
-    gainUnitLabel.className = "eq-unit-labels";
-    gainUnitLabel.innerText = "dB";
+    const gain_unit_label = document.createElement("span");
+    gain_unit_label.className = "eq-unit-labels";
+    gain_unit_label.innerText = "dB";
 
     // Wrap the text box and label in a container for alignment
-    const gainWrapper = document.createElement("div");
-    gainWrapper.classList.add("eq-frequency-wrapper");
-    gainWrapper.appendChild(gainBox);
-    gainWrapper.appendChild(gainUnitLabel);
+    const gain_wrapper = document.createElement("div");
+    gain_wrapper.classList.add("eq-frequency-wrapper");
+    gain_wrapper.appendChild(gain_box);
+    gain_wrapper.appendChild(gain_unit_label);
 
     // Add the frequency wrapper to the EQ container
-    control.appendChild(gainWrapper);
+    control.appendChild(gain_wrapper);
   
     // Sync gainBox with slider
-    sliderContainer.noUiSlider.on("update", (values) => {
-        gainBox.value = parseFloat(values[0]).toFixed(1);
+    slider_container.noUiSlider.on("update", (values) => {
+        gain_box.value = parseFloat(values[0]).toFixed(1);
         console.log("Slider value changed: " + parseFloat(values[0]));
-        settingChanged(`aud.eq.${bandIdx}.gain`, parseFloat(values[0]));
+        setting_changed(`aud.eq.${band_idx}.gain`, parseFloat(values[0]));
     });
   
-    gainBox.addEventListener("change", () => {
-        console.log("Gain box changed: " + parseFloat(gainBox.value));
-        sliderContainer.noUiSlider.set(parseFloat(gainBox.value).toFixed(1));
+    gain_box.addEventListener("change", () => {
+        console.log("Gain box changed: " + parseFloat(gain_box.value));
+        slider_container.noUiSlider.set(parseFloat(gain_box.value).toFixed(1));
         // don't call settingChanged() from here - updating the slider above will cause its update handler to do that
     });
-    gainBox.addEventListener("keydown", (event) => {
+    gain_box.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
-            freqBox.blur();
+            freq_box.blur();
         }
     });
 
-    freqBox.addEventListener("change", () => {
-        console.log("Freq box changed: " + parseFloat(freqBox.value));
-        settingChanged(`aud.eq.${bandIdx}.freq`, parseFloat(freqBox.value));
+    freq_box.addEventListener("change", () => {
+        console.log("Freq box changed: " + parseFloat(freq_box.value));
+        setting_changed(`aud.eq.${band_idx}.freq`, parseFloat(freq_box.value));
     });
-    freqBox.addEventListener("keydown", (event) => {
+    freq_box.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
-            freqBox.blur();
+            freq_box.blur();
         }
     });
   
     return control;
 }
 
-function createAudioVUMeters() {
-    const container = document.getElementById('audioLevelMeters');
+function create_audio_vu_meters() {
+    const container = document.getElementById('audio-level-meters');
     _stereo_in_meter = new StereoMeter(container, 'assets/vu-meter-bg.png', 'Audio In');
     _stereo_out_meter = new StereoMeter(container, 'assets/vu-meter-bg.png', 'Audio Out');
 }
@@ -186,13 +188,13 @@ function filter_pips_1000(value, type) {
     return value % 1000 == 0 ? 1 : -1;
 }
 
-function selectUtilityUITab(tabId) {
+function select_utility_ui_tab(tab_id) {
     // Hide all tab contents
     const contents = document.querySelectorAll(".tab-content");
     contents.forEach(content => content.style.display = "none");
     
     // show utility UI tab page
-    document.getElementById(tabId).style.display = "block";
+    document.getElementById(tab_id).style.display = "block";
 
     // disable the other tab-buttons
     const buttons = document.querySelectorAll(".tab-button");
@@ -201,7 +203,7 @@ function selectUtilityUITab(tabId) {
     });
 }
 
-function resetTabSection() {
+function reset_tab_section() {
     // Hide all tab contents
     const contents = document.querySelectorAll(".tab-content");
     contents.forEach(content => content.style.display = "none");
@@ -212,12 +214,12 @@ function resetTabSection() {
     });
 
     // show the tab for the active button
-    const activeButton = document.querySelector(".tab-button.active");
-    const tabId = activeButton.getAttribute("data-tab");
-    document.getElementById(tabId).style.display = "block";
+    const active_button = document.querySelector(".tab-button.active");
+    const tab_id = active_button.getAttribute("data-tab");
+    document.getElementById(tab_id).style.display = "block";
 }
 
-function selectTab(tabId) {
+function select_tab(tab_id) {
     const buttons = document.querySelectorAll(".tab-button");
     const contents = document.querySelectorAll(".tab-content");
 
@@ -229,7 +231,7 @@ function selectTab(tabId) {
 
     // iterate over each button and find the one with a "data-tab" attribute that matches the tabId
     buttons.forEach(button => {
-        if (button.getAttribute("data-tab") == tabId) {
+        if (button.getAttribute("data-tab") == tab_id) {
             button.classList.add("active");
         }
     });
@@ -238,34 +240,34 @@ function selectTab(tabId) {
     contents.forEach(content => content.style.display = "none");
     
     // Show the corresponding tab content
-    document.getElementById(tabId).style.display = "block";
+    document.getElementById(tab_id).style.display = "block";
 }
 
-function get_vu_bar_height_for_level(level_dB) {
+function get_vu_bar_height_for_level(level_d_b) {
 
     // the bar is split into 2 sections, each exactly 50% of the height
     // The top half maps linearly from -24 dB to 0 dB. The bottom half maps linearly from -64 dB to -24 dB.
     // Return the height percentage (0 to 1) of the bar for a given dB level given this piecewise function
-    const midpoint_dB = -24;
-    if (level_dB >= midpoint_dB) {
+    const midpoint_d_b = -24;
+    if (level_d_b >= midpoint_d_b) {
         // top half
-        const top_half_pct = (level_dB + 24) / 24;
+        const top_half_pct = (level_d_b + 24) / 24;
         return Math.min(1, 0.5 + (top_half_pct * 0.5));
     } else {
         // bottom half
-        const bottom_half_pct = (level_dB + 64) / 40;
+        const bottom_half_pct = (level_d_b + 64) / 40;
         return Math.max(0, bottom_half_pct * 0.5);
     }
 
 }
 
-function updateVU(meter, left_dB, right_dB) {
+function update_vu(meter, left_d_b, right_d_b) {
 
     // absolute value of the minimum dB level
-    const leftLevel = get_vu_bar_height_for_level(left_dB);// Math.max(0, Math.min(1, (left_dB + meter_abs_min_dB) / meter_abs_min_dB));
-    const rightLevel = get_vu_bar_height_for_level(right_dB);//Math.max(0, Math.min(1, (right_dB + meter_abs_min_dB) / meter_abs_min_dB));
+    const left_level = get_vu_bar_height_for_level(left_d_b);// Math.max(0, Math.min(1, (left_dB + meter_abs_min_dB) / meter_abs_min_dB));
+    const right_level = get_vu_bar_height_for_level(right_d_b);//Math.max(0, Math.min(1, (right_dB + meter_abs_min_dB) / meter_abs_min_dB));
 
-    meter.updateLevels(leftLevel, rightLevel);
+    meter.update_levels(left_level, right_level);
 
     // console.log("Left VU: " + leftLevel.toFixed(2) + ", Right VU: " + rightLevel.toFixed(2));
     // document.getElementById('leftBar').style.transform = `scaleY(${leftLevel})`;
@@ -273,62 +275,62 @@ function updateVU(meter, left_dB, right_dB) {
 }
 
 // called when the page is loaded
-function initPage() {
+function init_page() {
 
     // setup button handlers
 
     // main OTA buttons
-    document.getElementById("loadFirmwareButton").addEventListener('click', () => {
-        selectUtilityUITab("utilMainOTAContainer");
+    document.getElementById("load-firmware-button").addEventListener('click', () => {
+        select_utility_ui_tab("util-main-ota-container");
     });
-    document.getElementById("selectMainFwFileButton").addEventListener('click', () => {
-        ipc.send("update-firmware");
+    document.getElementById("select-main-fw-file-button").addEventListener('click', () => {
+        _ipc.send("update-firmware");
     });
-    document.getElementById("mainOtaBackButton").addEventListener('click', () => {
-        selectTab("tabContentUtilities");
+    document.getElementById("main-ota-back-button").addEventListener('click', () => {
+        select_tab("tab-content-utilities");
     });
 
     // Host selection buttons
-    document.getElementById("changeHostButton").addEventListener('click', () => {
-        selectUtilityUITab("utilHostChangeContainer");
+    document.getElementById("change-host-button").addEventListener('click', () => {
+        select_utility_ui_tab("util-host-change-container");
     });
-    document.getElementById("commitHostChangeButton").addEventListener('click', () => {
-        ipc.send("update-host", document.getElementById("hostSelect").selectedIndex);
+    document.getElementById("commit-host-change-button").addEventListener('click', () => {
+        _ipc.send("update-host", document.getElementById("host-select").selectedIndex);
     });
-    document.getElementById("hostChangeBackButton").addEventListener('click', () => {
-        selectTab("tabContentUtilities");
+    document.getElementById("host-change-back-button").addEventListener('click', () => {
+        select_tab("tab-content-utilities");
     });
 
     // diagnostics buttons
-    document.getElementById("collectDiagsButton").addEventListener('click', () => {
-        ipc.send("collect-diagnostics");
-        selectUtilityUITab("utilDiagsContainer");
+    document.getElementById("collect-diags-button").addEventListener('click', () => {
+        _ipc.send("collect-diagnostics");
+        select_utility_ui_tab("util-diags-container");
     });
-    document.getElementById("diagsBackButton").addEventListener('click', () => {
-        selectTab("tabContentUtilities");
-        ipc.send("customer-info-cancelled");
+    document.getElementById("diags-back-button").addEventListener('click', () => {
+        select_tab("tab-content-utilities");
+        _ipc.send("customer-info-cancelled");
     });
-    document.getElementById("proceedCollectDiagBtn").addEventListener('click', () => {
+    document.getElementById("proceed-collect-diag-btn").addEventListener('click', () => {
 
-        const customerData = {
-            name: document.getElementById("customerName").value,
-            email: document.getElementById("customerEmail").value,
-            notes: document.getElementById("customerNotes").value,
+        const customer_data = {
+            name: document.getElementById("customer-name").value,
+            email: document.getElementById("customer-email").value,
+            notes: document.getElementById("customer-notes").value,
         }
-        ipc.send("customer-info-finished", customerData);
+        _ipc.send("customer-info-finished", customer_data);
     });
 
     // Clear the host dropdown at start.
-    hostSelect = document.getElementById("hostSelect");
-    hostSelect.innerHTML = "";
+    _host_select = document.getElementById("host-select");
+    _host_select.innerHTML = "";
 
     // factory reset buttons
-    document.getElementById("factoryResetButton").addEventListener('click', () => {
-        ipc.send("factory-reset");
-        selectUtilityUITab("utilFactResetContainer");
+    document.getElementById("factory-reset-button").addEventListener('click', () => {
+        _ipc.send("factory-reset");
+        select_utility_ui_tab("util-fact-reset-container");
     });
-    document.getElementById("factResetBackButton").addEventListener('click', () => {
-        selectTab("tabContentUtilities");
+    document.getElementById("fact-reset-back-button").addEventListener('click', () => {
+        select_tab("tab-content-utilities");
     });
 
     const buttons = document.querySelectorAll(".tab-button");
@@ -345,17 +347,17 @@ function initPage() {
             button.classList.add("active");
             
             // Show the corresponding tab content
-            const tabId = button.getAttribute("data-tab");
-            notifyTabSelected(tabId);
-            document.getElementById(tabId).style.display = "block";
+            const tab_id = button.getAttribute("data-tab");
+            notify_tab_selected(tab_id);
+            document.getElementById(tab_id).style.display = "block";
         });
     });
 
-    selectTab("tabContentSettings")
+    select_tab("tab-content-settings")
 }
 
 // function that returns a full description sentence for a given setting key
-function getSettingDescription(key) {
+function get_setting_description(key) {
     const desc = {
         "med.uisnden": "Play notification sounds when Bluetooth connection or audio source changes",
         "dis.bl.pwm": "Set the brightness of Display+",
@@ -377,344 +379,344 @@ function getSettingDescription(key) {
     return desc[key] || "";
 }
 
-function updateView(state)
+function update_view(state)
 {
-    if (!state.bleSupported) {
-        document.getElementById("statusLabel").innerHTML = "Browser does not support WebBluetooth or computer doesn't support Bluetooth LE. Use Chrome and a computer that supports Bluetooth 4.0 or higher.";
+    if (!state.ble_supported) {
+        document.getElementById("status-label").innerHTML = "Browser does not support WebBluetooth or computer doesn't support Bluetooth LE. Use Chrome and a computer that supports Bluetooth 4.0 or higher.";
         return;
     }
 
-    if (state.connectionState != "connected") {
-        document.getElementById("settingsTable").hidden = true;
-        document.getElementById("audioSettingsTable").hidden = true;
-        resetTabSection();
+    if (state.connection_state != "connected") {
+        document.getElementById("settings-table").hidden = true;
+        document.getElementById("audio-settings-table").hidden = true;
+        reset_tab_section();
     }
 
-    if (state.connectionState == "disconnected") {
-        document.getElementById("statusLabel").innerHTML = "Disconnected";
-    } else if (state.connectionState == "scanning") {
-        document.getElementById("statusLabel").innerHTML = "Searching for device...";
-    } else if (state.connectionState == "connecting") {
-        document.getElementById("statusLabel").innerHTML = "Connecting...";
-    } else if (state.connectionState == "initializing") {
-        document.getElementById("statusLabel").innerHTML = "Initializing...";
-    } else if (state.connectionState == "connected") {
-        document.getElementById("statusLabel").innerHTML = "Connected";
-    } else if (state.connectionState == "disconnected") {
-        document.getElementById("statusLabel").innerHTML = "Disconnected";
+    if (state.connection_state == "disconnected") {
+        document.getElementById("status-label").innerHTML = "Disconnected";
+    } else if (state.connection_state == "scanning") {
+        document.getElementById("status-label").innerHTML = "Searching for device...";
+    } else if (state.connection_state == "connecting") {
+        document.getElementById("status-label").innerHTML = "Connecting...";
+    } else if (state.connection_state == "initializing") {
+        document.getElementById("status-label").innerHTML = "Initializing...";
+    } else if (state.connection_state == "connected") {
+        document.getElementById("status-label").innerHTML = "Connected";
+    } else if (state.connection_state == "disconnected") {
+        document.getElementById("status-label").innerHTML = "Disconnected";
     }
 
-    document.getElementById("hostField").innerHTML = "-";
-    document.getElementById("productField").innerHTML = "-";
-    document.getElementById("serialField").innerHTML = "-";
-    document.getElementById("versionField").innerHTML = "-";
-    document.getElementById("rcuFWVersionField").innerHTML = "-";
+    document.getElementById("host-field").innerHTML = "-";
+    document.getElementById("product-field").innerHTML = "-";
+    document.getElementById("serial-field").innerHTML = "-";
+    document.getElementById("version-field").innerHTML = "-";
+    document.getElementById("rcu-fw-version-field").innerHTML = "-";
 
-    document.getElementById("loadFirmwareButton").disabled = true;
-    document.getElementById("changeHostButton").disabled = true;
-    document.getElementById("factoryResetButton").disabled = true;
-    document.getElementById("collectDiagsButton").disabled = true;
+    document.getElementById("load-firmware-button").disabled = true;
+    document.getElementById("change-host-button").disabled = true;
+    document.getElementById("factory-reset-button").disabled = true;
+    document.getElementById("collect-diags-button").disabled = true;
 
-    if (state.deviceInfo) {
-        document.getElementById("productField").innerHTML = state.deviceInfo["model"];
-        document.getElementById("versionField").innerHTML = state.deviceInfo["fwversion"];
-        document.getElementById("serialField").innerHTML = state.deviceInfo["serial"];
-        if (state.deviceInfo["rcuFwVer"]) {
-            document.getElementById("rcuFWVersionField").innerHTML = state.deviceInfo["rcuFwVer"];
-            document.getElementById("changeHostRow").hidden = false;
+    if (state.device_info) {
+        document.getElementById("product-field").innerHTML = state.device_info["model"];
+        document.getElementById("version-field").innerHTML = state.device_info["fwversion"];
+        document.getElementById("serial-field").innerHTML = state.device_info["serial"];
+        if (state.device_info["rcuFwVer"]) {
+            document.getElementById("rcu-fw-version-field").innerHTML = state.device_info["rcuFwVer"];
+            document.getElementById("change-host-row").hidden = false;
             
         } else {
-            document.getElementById("rcuFWVersionField").innerHTML = "N/A";
-            document.getElementById("changeHostRow").hidden = true;
+            document.getElementById("rcu-fw-version-field").innerHTML = "N/A";
+            document.getElementById("change-host-row").hidden = true;
         }
         // Fill in the host field if it exists in the deviceInfo object.
-        if (state.deviceInfo["hostName"]) {
-            document.getElementById("hostField").innerHTML = state.deviceInfo["hostName"];
+        if (state.device_info["hostName"]) {
+            document.getElementById("host-field").innerHTML = state.device_info["hostName"];
         }
-        document.getElementById("loadFirmwareButton").disabled = false;
-        document.getElementById("changeHostButton").disabled = false;
-        document.getElementById("factoryResetButton").disabled = false;
-        if (state.deviceInfo["crashTot"] > 0) {
-            document.getElementById("collectDiagsButton").disabled = false;
+        document.getElementById("load-firmware-button").disabled = false;
+        document.getElementById("change-host-button").disabled = false;
+        document.getElementById("factory-reset-button").disabled = false;
+        if (state.device_info["crashTot"] > 0) {
+            document.getElementById("collect-diags-button").disabled = false;
         }
     } else {
-        document.getElementById("productField").innerHTML = "-";
-        document.getElementById("hostField").innerHTML = "-";
-        document.getElementById("versionField").innerHTML = "-";
-        document.getElementById("rcuFWVersionField").innerHTML = "-";
-        document.getElementById("serialField").innerHTML = "-";
-        document.getElementById("loadFirmwareButton").disabled = true;
-        document.getElementById("changeHostButton").disabled = true;
-        document.getElementById("factoryResetButton").disabled = true;
-        document.getElementById("collectDiagsButton").disabled = true;
+        document.getElementById("product-field").innerHTML = "-";
+        document.getElementById("host-field").innerHTML = "-";
+        document.getElementById("version-field").innerHTML = "-";
+        document.getElementById("rcu-fw-version-field").innerHTML = "-";
+        document.getElementById("serial-field").innerHTML = "-";
+        document.getElementById("load-firmware-button").disabled = true;
+        document.getElementById("change-host-button").disabled = true;
+        document.getElementById("factory-reset-button").disabled = true;
+        document.getElementById("collect-diags-button").disabled = true;
     }
 
     if (state.error) {
-        document.getElementById("statusLabel").innerHTML = `ERROR: ${state.error}`;
+        document.getElementById("status-label").innerHTML = `ERROR: ${state.error}`;
     }
 
     // main ESP32 OTA
-    if (state.otaState != "idle") {
-        if (state.otaState == "preparing") {
-            document.getElementById("mainOtaProgressBar").value = 0;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Preparing Bluetooth firmware install...";
-        } else if (state.otaState == "updating") {
-            document.getElementById("mainOtaProgressBar").value = state.otaPctComplete;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Updating Bluetooth firmware: " + state.otaPctComplete.toFixed(1) + " %";
-        } else if (state.otaState == "rebooting") {
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Rebooting...";
-        } else if (state.otaState == "complete") {
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Complete!";
+    if (state.ota_state != "idle") {
+        if (state.ota_state == "preparing") {
+            document.getElementById("main-ota-progress-bar").value = 0;
+            document.getElementById("main-ota-status-label").innerHTML = "Preparing Bluetooth firmware install...";
+        } else if (state.ota_state == "updating") {
+            document.getElementById("main-ota-progress-bar").value = state.ota_pct_complete;
+            document.getElementById("main-ota-status-label").innerHTML = "Updating Bluetooth firmware: " + state.ota_pct_complete.toFixed(1) + " %";
+        } else if (state.ota_state == "rebooting") {
+            document.getElementById("main-ota-status-label").innerHTML = "Rebooting...";
+        } else if (state.ota_state == "complete") {
+            document.getElementById("main-ota-status-label").innerHTML = "Complete!";
         }
     }
 
     // RCU OTA
-    if (state.rcuOtaState != "idle" && state.rcuOtaState != "done") {
-        if (state.rcuOtaState == "download") {
-            document.getElementById("mainOtaProgressBar").value = state.otaPctComplete;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Sending RCU firmware: " + state.otaPctComplete.toFixed(1) + " %";
-        } else if (state.rcuOtaState == "installStart" || state.rcuOtaState == "bootloader") {
-            document.getElementById("mainOtaProgressBar").value = 0;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Starting RCU firmware install...";
-        } else if (state.rcuOtaState == "installWriting") {
-            document.getElementById("mainOtaProgressBar").value = state.otaPctComplete;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Writing RCU firmware: " + state.otaPctComplete.toFixed(1) + " %";
-        } else if (state.rcuOtaState == "finalizing") {
-            document.getElementById("mainOtaProgressBar").value = 100;
-            document.getElementById("mainOtaStatusLabel").innerHTML = "Verifying RCU firmware...";
+    if (state.rcu_ota_state != "idle" && state.rcu_ota_state != "done") {
+        if (state.rcu_ota_state == "download") {
+            document.getElementById("main-ota-progress-bar").value = state.ota_pct_complete;
+            document.getElementById("main-ota-status-label").innerHTML = "Sending RCU firmware: " + state.ota_pct_complete.toFixed(1) + " %";
+        } else if (state.rcu_ota_state == "installStart" || state.rcu_ota_state == "bootloader") {
+            document.getElementById("main-ota-progress-bar").value = 0;
+            document.getElementById("main-ota-status-label").innerHTML = "Starting RCU firmware install...";
+        } else if (state.rcu_ota_state == "installWriting") {
+            document.getElementById("main-ota-progress-bar").value = state.ota_pct_complete;
+            document.getElementById("main-ota-status-label").innerHTML = "Writing RCU firmware: " + state.ota_pct_complete.toFixed(1) + " %";
+        } else if (state.rcu_ota_state == "finalizing") {
+            document.getElementById("main-ota-progress-bar").value = 100;
+            document.getElementById("main-ota-status-label").innerHTML = "Verifying RCU firmware...";
         }
     }
 
-    const some_ota_active = state.otaState != "idle" || state.rcuOtaState != "idle" || state.rcuOtaState == "done";
-    document.getElementById("mainOtaProgressBar").hidden = !some_ota_active;
-    document.getElementById("mainOtaBackButton").disabled = some_ota_active;
-    document.getElementById("selectMainFwFileButton").disabled = some_ota_active;
-    document.getElementById("mainOtaStatusLabel").hidden = !some_ota_active;
+    const some_ota_active = state.ota_state != "idle" || state.rcu_ota_state != "idle" || state.rcu_ota_state == "done";
+    document.getElementById("main-ota-progress-bar").hidden = !some_ota_active;
+    document.getElementById("main-ota-back-button").disabled = some_ota_active;
+    document.getElementById("select-main-fw-file-button").disabled = some_ota_active;
+    document.getElementById("main-ota-status-label").hidden = !some_ota_active;
 
-    const hostDropdown = document.getElementById("hostSelect");
+    const host_dropdown = document.getElementById("host-select");
 
-    if (state.supportedHosts) {
-        if (hostDropdown.innerHTML == "") {
-            state.supportedHosts.forEach(host => {
+    if (state.supported_hosts) {
+        if (host_dropdown.innerHTML == "") {
+            state.supported_hosts.forEach(host => {
                 const option = document.createElement("option");
                 option.text = host[1];
-                hostDropdown.add(option);
+                host_dropdown.add(option);
             });
 
-            const currentHostId = state.deviceInfo ? state.deviceInfo["hostId"] : 0;
+            const current_host_id = state.device_info ? state.device_info["hostId"] : 0;
 
-            for (let i = 0; i < state.supportedHosts.length; i++) {
-                if (state.supportedHosts[i][0] == currentHostId) {
-                    hostDropdown.selectedIndex = i;
+            for (let i = 0; i < state.supported_hosts.length; i++) {
+                if (state.supported_hosts[i][0] == current_host_id) {
+                    host_dropdown.selectedIndex = i;
                     break;
                 }
             }
         }
     } else {
-        hostDropdown.innerHTML = "";
+        host_dropdown.innerHTML = "";
     }
 
-    document.getElementById("hostChangeBackButton").disabled = state.rcuOtaState != "idle";
-    if (state.hostChangeState == "idle") {
-        document.getElementById("hostChangeStatusLabel").hidden = true;
-        document.getElementById("commitHostChangeButton").disabled = false;
-        document.getElementById("hostChangeBackButton").disabled = false;
-    } else if (state.hostChangeState == "changing") {
-        document.getElementById("hostChangeStatusLabel").innerHTML = "Updating host...";
-        document.getElementById("hostChangeStatusLabel").hidden = false;
-        document.getElementById("commitHostChangeButton").disabled = true;
-        document.getElementById("hostChangeBackButton").disabled = true;
-    } else if (state.hostChangeState == "done") {
-        document.getElementById("hostChangeStatusLabel").innerHTML = "Host updated! Power cycle the host to finish.";
-        document.getElementById("hostChangeStatusLabel").hidden = false;
-        document.getElementById("commitHostChangeButton").disabled = true;
-        document.getElementById("hostChangeBackButton").disabled = false;
+    document.getElementById("host-change-back-button").disabled = state.rcu_ota_state != "idle";
+    if (state.host_change_state == "idle") {
+        document.getElementById("host-change-status-label").hidden = true;
+        document.getElementById("commit-host-change-button").disabled = false;
+        document.getElementById("host-change-back-button").disabled = false;
+    } else if (state.host_change_state == "changing") {
+        document.getElementById("host-change-status-label").innerHTML = "Updating host...";
+        document.getElementById("host-change-status-label").hidden = false;
+        document.getElementById("commit-host-change-button").disabled = true;
+        document.getElementById("host-change-back-button").disabled = true;
+    } else if (state.host_change_state == "done") {
+        document.getElementById("host-change-status-label").innerHTML = "Host updated! Power cycle the host to finish.";
+        document.getElementById("host-change-status-label").hidden = false;
+        document.getElementById("commit-host-change-button").disabled = true;
+        document.getElementById("host-change-back-button").disabled = false;
     }
 
-    if (state.diagState != "idle") {
-        document.getElementById("diagsProgressBar").value = state.diagPctComplete;
+    if (state.diag_state != "idle") {
+        document.getElementById("diags-progress-bar").value = state.diag_pct_complete;
 
-        if (state.diagState == "summary") {
-            document.getElementById("diagsStatusLabel").innerHTML = "Getting crash info...";
-        } else if (state.diagState == "collecting") {
-            document.getElementById("diagsStatusLabel").innerHTML = state.diagStateDesc;
-        } else if (state.diagState == "customerInfo") {
-            document.getElementById("diagsStatusLabel").innerHTML = "Diagnostics collected";
-            document.getElementById("diagSaveStatusLabel").innerHTML = "";
-            setCustomerInfoInputHidden(false);
-        } else if (state.diagState == "compressing") {
-            setCustomerInfoInputHidden(true);
-            document.getElementById("diagSaveStatusLabel").innerHTML = "Compressing...";
-            document.getElementById("diagSaveStatusLabel").hidden = false;
-        } else if (state.diagState == "saving") {
-            document.getElementById("diagSaveStatusLabel").innerHTML = "Saving...";
-        } else if (state.diagState == "complete") {
-            document.getElementById("diagSaveStatusLabel").innerHTML = "Diagnostics saved!";
+        if (state.diag_state == "summary") {
+            document.getElementById("diags-status-label").innerHTML = "Getting crash info...";
+        } else if (state.diag_state == "collecting") {
+            document.getElementById("diags-status-label").innerHTML = state.diag_state_desc;
+        } else if (state.diag_state == "customerInfo") {
+            document.getElementById("diags-status-label").innerHTML = "Diagnostics collected";
+            document.getElementById("diag-save-status-label").innerHTML = "";
+            set_customer_info_input_hidden(false);
+        } else if (state.diag_state == "compressing") {
+            set_customer_info_input_hidden(true);
+            document.getElementById("diag-save-status-label").innerHTML = "Compressing...";
+            document.getElementById("diag-save-status-label").hidden = false;
+        } else if (state.diag_state == "saving") {
+            document.getElementById("diag-save-status-label").innerHTML = "Saving...";
+        } else if (state.diag_state == "complete") {
+            document.getElementById("diag-save-status-label").innerHTML = "Diagnostics saved!";
         }
     } else {
-        setCustomerInfoInputHidden(true);
-        document.getElementById("diagsProgressBar").value = 0;
-        document.getElementById("diagsStatusLabel").innerHTML = "";
-        document.getElementById("diagSaveStatusLabel").innerHTML = "";
-        document.getElementById("diagSaveStatusLabel").hidden = true;
+        set_customer_info_input_hidden(true);
+        document.getElementById("diags-progress-bar").value = 0;
+        document.getElementById("diags-status-label").innerHTML = "";
+        document.getElementById("diag-save-status-label").innerHTML = "";
+        document.getElementById("diag-save-status-label").hidden = true;
     }
 
-    if (state.factoryResetState != "idle") {
-        if (state.factoryResetState == "resetting") {
-            document.getElementById("factResetStatusLabel").innerHTML = "Resetting...";
-            document.getElementById("factResetProgressBar").value = 25;
-        } else if (state.factoryResetState == "rebooting") {
-            document.getElementById("factResetStatusLabel").innerHTML = "Device has been reset and will reboot momentarily...";
-            document.getElementById("factResetProgressBar").value = 85;
+    if (state.factory_reset_state != "idle") {
+        if (state.factory_reset_state == "resetting") {
+            document.getElementById("fact-reset-status-label").innerHTML = "Resetting...";
+            document.getElementById("fact-reset-progress-bar").value = 25;
+        } else if (state.factory_reset_state == "rebooting") {
+            document.getElementById("fact-reset-status-label").innerHTML = "Device has been reset and will reboot momentarily...";
+            document.getElementById("fact-reset-progress-bar").value = 85;
         }
     }
 
-    const otaDiagOrFRActive = state.deviceInfo &&
-        (state.diagState != "idle" ||
-        (state.otaState != "idle" && state.otaState != "complete") ||
-        state.factoryResetState != "idle");
+    const ota_diag_or_fr_active = state.device_info &&
+        (state.diag_state != "idle" ||
+        (state.ota_state != "idle" && state.ota_state != "complete") ||
+        state.factory_reset_state != "idle");
 
-    document.getElementById("loadFirmwareButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
-    document.getElementById("changeHostButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
-    document.getElementById("collectDiagsButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
-    document.getElementById("factoryResetButton").disabled = !state.deviceInfo || otaDiagOrFRActive;
+    document.getElementById("load-firmware-button").disabled = !state.device_info || ota_diag_or_fr_active;
+    document.getElementById("change-host-button").disabled = !state.device_info || ota_diag_or_fr_active;
+    document.getElementById("collect-diags-button").disabled = !state.device_info || ota_diag_or_fr_active;
+    document.getElementById("factory-reset-button").disabled = !state.device_info || ota_diag_or_fr_active;
 
     if (state.settings) {
 
-        document.getElementById("settingsTable").hidden = false;
-        document.getElementById("utilsLauncherContainer").hidden = false;
+        document.getElementById("settings-table").hidden = false;
+        document.getElementById("utils-launcher-container").hidden = false;
 
-        numEqBands = 0;
+        _num_eq_bands = 0;
 
         // each eq band has a settings key "aud.eq.X.gain" where X is the band number starting at 0
         // iterate over each expected key and see if it exists in the settings object
         while (true) {
-            if (state.settings[`aud.eq.${numEqBands}.gain`]) {
-                numEqBands++;
+            if (state.settings[`aud.eq.${_num_eq_bands}.gain`]) {
+                _num_eq_bands++;
             } else {
                 break;
             }
         }
 
         // disable the enabled eq checkbox if the setting doesn't exist
-        const hasEqEnabledSetting = state.settings["aud.eq.en"];
-        const hasEqBand0Setting = state.settings["aud.eq.0.gain"];
-        document.getElementById("eqEnable").hidden = !hasEqEnabledSetting;
-        document.getElementById("eqEnableLabel").hidden = !hasEqEnabledSetting;
+        const has_eq_enabled_setting = state.settings["aud.eq.en"];
+        const has_eq_band0_setting = state.settings["aud.eq.0.gain"];
+        document.getElementById("eq-enable").hidden = !has_eq_enabled_setting;
+        document.getElementById("eq-enable-label").hidden = !has_eq_enabled_setting;
 
-        if (hasEqEnabledSetting || hasEqBand0Setting) {
-            document.getElementById("eqContainer").hidden = false;
-            document.getElementById("audioSettingsTable").hidden = false;
+        if (has_eq_enabled_setting || has_eq_band0_setting) {
+            document.getElementById("eq-container").hidden = false;
+            document.getElementById("audio-settings-table").hidden = false;
         } else {
-            document.getElementById("eqContainer").hidden = true;
-            document.getElementById("audioSettingsTable").hidden = true;
+            document.getElementById("eq-container").hidden = true;
+            document.getElementById("audio-settings-table").hidden = true;
         }
 
         // Add an eq control for each band
-        const eqContainer = document.getElementById("eq-band-container");
+        const eq_container = document.getElementById("eq-band-container");
 
         // get the number of child elements in the eq container
-        const numChildren = eqContainer.children.length;
+        const num_children = eq_container.children.length;
 
         // if the numbChildren is not the same as our EQ bands, clear and recreate
-        if (numChildren != numEqBands) {
-            eqContainer.innerHTML = '';
-            if (hasEqEnabledSetting) {
-                const eqEnabledCheckbox = document.getElementById("eqEnable");
-                eqEnabledCheckbox.checked = state.settings["aud.eq.en"].value;
-                eqEnabledCheckbox.addEventListener('change', (event) => {
-                    const isChecked = event.target.checked;
-                    settingChanged("aud.eq.en", isChecked);
+        if (num_children != _num_eq_bands) {
+            eq_container.innerHTML = '';
+            if (has_eq_enabled_setting) {
+                const eq_enabled_checkbox = document.getElementById("eq-enable");
+                eq_enabled_checkbox.checked = state.settings["aud.eq.en"].value;
+                eq_enabled_checkbox.addEventListener('change', (event) => {
+                    const is_checked = event.target.checked;
+                    setting_changed("aud.eq.en", is_checked);
                 });
             }
-            for (let i = 0; i < numEqBands; i++) {
-                const eqControl = createEQBandControl(i, state.settings[`aud.eq.${i}.freq`], state.settings[`aud.eq.${i}.gain`]);
-                eqContainer.appendChild(eqControl);
+            for (let i = 0; i < _num_eq_bands; i++) {
+                const eq_control = create_eq_band_control(i, state.settings[`aud.eq.${i}.freq`], state.settings[`aud.eq.${i}.gain`]);
+                eq_container.appendChild(eq_control);
             }
         }
   
-        document.getElementById("settingsTable").hidden = false;
+        document.getElementById("settings-table").hidden = false;
 
-        if (document.getElementById('settingsTableBody').innerHTML == "") {
-            add_settings_to_table(state, document.getElementById('settingsTableBody'), is_general_setting);
+        if (document.getElementById('settings-table-body').innerHTML == "") {
+            add_settings_to_table(state, document.getElementById('settings-table-body'), is_general_setting);
         }
-        if (document.getElementById('audioSettingsTableBody').innerHTML == "") {
-            add_settings_to_table(state, document.getElementById('audioSettingsTableBody'), is_non_eq_audio_setting);
+        if (document.getElementById('audio-settings-table-body').innerHTML == "") {
+            add_settings_to_table(state, document.getElementById('audio-settings-table-body'), is_non_eq_audio_setting);
         }
 
     } else {
         // Clear any existing rows from the table body
-        settingsTableBody.innerHTML = '';
-        audioSettingsTableBody.innerHTML = '';
+        document.getElementById('settings-table-body').innerHTML = '';
+        document.getElementById('audio-settings-table-body').innerHTML = '';
         document.getElementById("eq-band-container").innerHTML = '';
-        document.getElementById("settingsTable").hidden = true;
-        document.getElementById("audioSettingsTable").hidden = true;
-        document.getElementById("eqContainer").hidden = true;
-        document.getElementById("utilsLauncherContainer").hidden = true;
+        document.getElementById("settings-table").hidden = true;
+        document.getElementById("audio-settings-table").hidden = true;
+        document.getElementById("eq-container").hidden = true;
+        document.getElementById("utils-launcher-container").hidden = true;
     }
 
     // ===================== STATUS =========================
 
-    const has_audio_meter_status = state.statusAttrValues && state.statusAttrValues["a.lil"] && state.statusAttrValues["a.lir"] &&
-        state.statusAttrValues["a.lol"] && state.statusAttrValues["a.lor"];
+    const has_audio_meter_status = state.status_attr_values && state.status_attr_values["a.lil"] && state.status_attr_values["a.lir"] &&
+        state.status_attr_values["a.lol"] && state.status_attr_values["a.lor"];
 
     if (has_audio_meter_status) {
         if (_stereo_in_meter == null && _stereo_out_meter == null) {
-            createAudioVUMeters();
+            create_audio_vu_meters();
         }
-        updateVU(_stereo_in_meter, state.statusAttrValues["a.lil"]["val"] / 100, state.statusAttrValues["a.lir"]["val"] / 100);
-        updateVU(_stereo_out_meter, state.statusAttrValues["a.lol"]["val"] / 100, state.statusAttrValues["a.lor"]["val"] / 100);
-        document.getElementById("noMonitorValuesLabel").hidden = true;
+        update_vu(_stereo_in_meter, state.status_attr_values["a.lil"]["val"] / 100, state.status_attr_values["a.lir"]["val"] / 100);
+        update_vu(_stereo_out_meter, state.status_attr_values["a.lol"]["val"] / 100, state.status_attr_values["a.lor"]["val"] / 100);
+        document.getElementById("no-monitor-values-label").hidden = true;
     } else {
         // if we have status values but don't have audio levels, the device doesn't support audio level monitoring
-        if (state.statusAttrValues) {
-            document.getElementById("noMonitorValuesLabel").hidden = false;
+        if (state.status_attr_values) {
+            document.getElementById("no-monitor-values-label").hidden = false;
         }
         // clear any previous meters
-        document.getElementById('audioLevelMeters').innerHTML = '';
+        document.getElementById('audio-level-meters').innerHTML = '';
         _stereo_in_meter = null;
         _stereo_out_meter = null;
     }
 
-    if (!state.displayAttributes) {
-        document.getElementById("statusTable").hidden = true;
-        document.getElementById("statusTableBody").innerHTML = '';
-    } else if (state.statusAttrKeys && state.statusAttrValues) {
-        const statusTableBody = document.getElementById('statusTableBody');
-        statusTableBody.innerHTML = '';
+    if (!state.display_attributes) {
+        document.getElementById("status-table").hidden = true;
+        document.getElementById("status-table-body").innerHTML = '';
+    } else if (state.status_attr_keys && state.status_attr_values) {
+        const status_table_body = document.getElementById('status-table-body');
+        status_table_body.innerHTML = '';
 
-        Object.keys(state.statusAttrKeys).forEach(key => {
+        Object.keys(state.status_attr_keys).forEach(key => {
             const row = document.createElement('tr');
-            const nameCol = document.createElement('td');
-            const valCol = document.createElement('td');
+            const name_col = document.createElement('td');
+            const val_col = document.createElement('td');
 
-            nameCol.innerText = state.statusAttrKeys[key]["name"];
-            nameCol.classList.add('settings-label');
+            name_col.innerText = state.status_attr_keys[key]["name"];
+            name_col.classList.add('settings-label');
 
             // the value could be a number or a string, handle both
-            const valObj = state.statusAttrValues[key];
-            const val = valObj["val"];
-            const valType = valObj["tp"];
+            const val_obj = state.status_attr_values[key];
+            const val = val_obj["val"];
+            const val_type = val_obj["tp"];
 
             // handle case where val is a string
-            if (valType == 's') {
-                valCol.innerText = val;
-            } else if (valType == 'i') {
-                valCol.innerText = val.toString();
-            } else if (valType == 'f') {
+            if (val_type == 's') {
+                val_col.innerText = val;
+            } else if (val_type == 'i') {
+                val_col.innerText = val.toString();
+            } else if (val_type == 'f') {
                 // format float value with 2 decimal places
-                valCol.innerText = val.toFixed(2);
+                val_col.innerText = val.toFixed(2);
             }
-            valCol.classList.add('settings_tbl_values');
+            val_col.classList.add('settings_tbl_values');
 
-            row.appendChild(nameCol);
-            row.appendChild(valCol);
+            row.appendChild(name_col);
+            row.appendChild(val_col);
 
-            statusTableBody.appendChild(row);
+            status_table_body.appendChild(row);
         });
-        document.getElementById("statusTable").hidden = false;
+        document.getElementById("status-table").hidden = false;
     } else {
-        document.getElementById("statusTable").hidden = true;
+        document.getElementById("status-table").hidden = true;
         statusTableBody.innerHTML = '';
     }
 }
@@ -753,81 +755,81 @@ function add_settings_to_table(state, table_body, predicate)
 
         const row = document.createElement('tr');
         row.classList.add('setting-row');
-        const nameCol = document.createElement('td');
+        const name_col = document.createElement('td');
 
         // if we have a full description for the setting, add it to the description column
-        const description = getSettingDescription(key);
+        const description = get_setting_description(key);
         const better_name = get_fixed_up_setting_name(key);
 
         // 1. Add the setting name text
         const name_text = document.createTextNode(better_name ? better_name : state.settings[key].name);
-        nameCol.classList.add('settings-label');
-        nameCol.appendChild(name_text);
+        name_col.classList.add('settings-label');
+        name_col.appendChild(name_text);
 
         // 2. Create the tooltip container
-        const tooltipContainer = document.createElement('span');
-        tooltipContainer.className = 'tooltip-container';
+        const tooltip_container = document.createElement('span');
+        tooltip_container.className = 'tooltip-container';
 
         // 3. Load the tooltip icon png
-        const tooltipIcon = document.createElement('img');
-        tooltipIcon.className = 'tooltip-icon';
-        tooltipIcon.src = 'assets/tooltip-question-icon.png';
-        tooltipIcon.alt = 'info';
+        const tooltip_icon = document.createElement('img');
+        tooltip_icon.className = 'tooltip-icon';
+        tooltip_icon.src = 'assets/tooltip-question-icon.png';
+        tooltip_icon.alt = 'info';
 
         // 4. Create the tooltip text
-        const tooltipText = document.createElement('span');
-        tooltipText.className = 'tooltip-text';
-        tooltipText.textContent = description ? description : "No description available";
+        const tooltip_text = document.createElement('span');
+        tooltip_text.className = 'tooltip-text';
+        tooltip_text.textContent = description ? description : "No description available";
 
         // 5. Nest and append
-        tooltipContainer.appendChild(tooltipIcon);
-        tooltipContainer.appendChild(tooltipText);
-        nameCol.appendChild(tooltipContainer);
+        tooltip_container.appendChild(tooltip_icon);
+        tooltip_container.appendChild(tooltip_text);
+        name_col.appendChild(tooltip_container);
 
-        nameCol.appendChild(document.createElement('br'));
+        name_col.appendChild(document.createElement('br'));
 
-        const valType = state.settings[key].type;
-        if (valType == "bool") {
+        const val_type = state.settings[key].type;
+        if (val_type == "bool") {
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
             checkbox.className = 'setting-checkbox';
             checkbox.checked = state.settings[key].value;
             checkbox.dataset.id = key; // set the settings key as a data attribute
             checkbox.addEventListener('change', (event) => {
-                const isChecked = event.target.checked;
-                const rowId = event.target.dataset.id;
+                const is_checked = event.target.checked;
+                const row_id = event.target.dataset.id;
                 // Call the callback function with the row ID and the checkbox state
-                settingChanged(rowId, isChecked);
+                setting_changed(row_id, is_checked);
             });
-            nameCol.appendChild(checkbox);
-        } else if (valType == "int" && state.settings[key].enums) {
+            name_col.appendChild(checkbox);
+        } else if (val_type == "int" && state.settings[key].enums) {
 
             // Create the options for the select element
             const select = document.createElement('select');
             select.className = 'setting-dropdown';
-            let enumIdx = 0;
+            let enum_idx = 0;
             state.settings[key].enums.forEach((option) => {
-                const optionElement = document.createElement('option');
-                optionElement.value = enumIdx;
-                optionElement.innerText = option;
+                const option_element = document.createElement('option');
+                option_element.value = enum_idx;
+                option_element.innerText = option;
 
                 // Set the selected attribute if it matches the data's selectedOption
-                if (state.settings[key].value == enumIdx) {
-                    optionElement.selected = true;
+                if (state.settings[key].value == enum_idx) {
+                    option_element.selected = true;
                 }
 
-                select.appendChild(optionElement);
-                enumIdx++;
+                select.appendChild(option_element);
+                enum_idx++;
             });
 
             // Attach an event listener to the select element
             select.addEventListener('change', (event) => {
-                const selectedOption = event.target.value;
+                const selected_option = event.target.value;
                 // Call the callback function with the row ID and the selected option
-                settingChanged(key, Number(selectedOption));
+                setting_changed(key, Number(selected_option));
             });
-            nameCol.appendChild(select);
-        } else if (valType == "int" || valType == "float") {
+            name_col.appendChild(select);
+        } else if (val_type == "int" || val_type == "float") {
 
             // console.log("Creating slider for setting: " + key);
 
@@ -837,27 +839,27 @@ function add_settings_to_table(state, table_body, predicate)
             const init_val = state.settings[key].value;
             const unit_name = state.settings[key].unit ? state.settings[key].unit : "";
 
-            const control = createSliderSettingControl_horiz(valType == "float", min_val, max_val, step_val, init_val, key, unit_name);
+            const control = create_slider_setting_control_horiz(val_type == "float", min_val, max_val, step_val, init_val, key, unit_name);
 
-            nameCol.appendChild(control);
+            name_col.appendChild(control);
         } else {
-            console.log("Unknown setting type: " + valType);
+            console.log("Unknown setting type: " + val_type);
         }
 
-        row.appendChild(nameCol);
+        row.appendChild(name_col);
         table_body.appendChild(row);
     });
 }
 
 
-function createSliderSettingControl_horiz(is_float, min_val, max_val, step_val, init_val, setting_key, unit_name) {
+function create_slider_setting_control_horiz(is_float, min_val, max_val, step_val, init_val, setting_key, unit_name) {
     const control = document.createElement("div");
     control.classList.add("slider-setting-horiz");
   
     // Slider container
-    const sliderContainer = document.createElement("div");
-    sliderContainer.classList.add("slider-container-horiz");
-    control.appendChild(sliderContainer);
+    const slider_container = document.createElement("div");
+    slider_container.classList.add("slider-container-horiz");
+    control.appendChild(slider_container);
 
     let func = null;
     const max_min_diff = max_val - min_val;
@@ -874,7 +876,7 @@ function createSliderSettingControl_horiz(is_float, min_val, max_val, step_val, 
     }
 
     // noUiSlider instance
-    noUiSlider.create(sliderContainer, {
+    noUiSlider.create(slider_container, {
         start: init_val,
         orientation: "horizontal",
         range: {
@@ -894,32 +896,32 @@ function createSliderSettingControl_horiz(is_float, min_val, max_val, step_val, 
     control.appendChild(document.createElement('br'));
 
     // Create the value label element
-    const valueLabel = document.createElement("div");
-    valueLabel.className = "setting-slider-textbox";
+    const value_label = document.createElement("div");
+    value_label.className = "setting-slider-textbox";
 
     // get number of decimal places to print based on the step value
-    const numDecimals = step_val.toString().split(".")[1] ? step_val.toString().split(".")[1].length : 0;
-    valueLabel.innerText = `${init_val.toFixed(numDecimals)} ` + unit_name;
-    control.appendChild(valueLabel);
+    const num_decimals = step_val.toString().split(".")[1] ? step_val.toString().split(".")[1].length : 0;
+    value_label.innerText = `${init_val.toFixed(num_decimals)} ` + unit_name;
+    control.appendChild(value_label);
   
     // Add handler for slider value changed
-    sliderContainer.noUiSlider.on("update", (values) => {
-        valueLabel.innerText = `${parseFloat(values[0]).toFixed(numDecimals)} ` + unit_name;
+    slider_container.noUiSlider.on("update", (values) => {
+        value_label.innerText = `${parseFloat(values[0]).toFixed(num_decimals)} ` + unit_name;
         console.log("Setting slider value changed: " + parseInt(values[0]));
-        settingChanged(setting_key, parseInt(values[0]));
+        setting_changed(setting_key, parseInt(values[0]));
     });
   
     return control;
 }
 
-function setCustomerInfoInputHidden(hidden)
+function set_customer_info_input_hidden(hidden)
 {
-    document.getElementById("customerInfoInstructionsLabel").hidden = hidden;
-    document.getElementById("customerName").hidden = hidden;
-    document.getElementById("customerNameLabel").hidden = hidden;
-    document.getElementById("customerEmail").hidden = hidden;
-    document.getElementById("customerEmailLabel").hidden = hidden;
-    document.getElementById("customerNotes").hidden = hidden;
-    document.getElementById("customerNotesLabel").hidden = hidden;
-    document.getElementById("proceedCollectDiagBtn").hidden = hidden;
+    document.getElementById("customer-info-instructions-label").hidden = hidden;
+    document.getElementById("customer-name").hidden = hidden;
+    document.getElementById("customer-name-label").hidden = hidden;
+    document.getElementById("customer-email").hidden = hidden;
+    document.getElementById("customer-email-label").hidden = hidden;
+    document.getElementById("customer-notes").hidden = hidden;
+    document.getElementById("customer-notes-label").hidden = hidden;
+    document.getElementById("proceed-collect-diag-btn").hidden = hidden;
 }

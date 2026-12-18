@@ -7,7 +7,7 @@
     <script src="nouislider.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-          initPage();
+          init_page();
         });
     </script>
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'">
@@ -28,135 +28,135 @@
             <span>Electrosleuth</span>
             <span>Dashboard</span>
           </div>
-          <span id="statusLabel" class="conn-status-label"></span>
+          <span id="status-label" class="conn-status-label"></span>
         </div>
         <div class="second-column">
-            <table id="deviceInfoTable" class="devInfoTable">
+            <table id="device-info-table" class="devInfoTable">
                 <tr>
-                    <td id="productLabel" class="info_tbl_keys">Device</td>
-                    <td id="productField" class="info_tbl_values"> -    </td>
+                    <td id="product-label" class="info_tbl_keys">Device</td>
+                    <td id="product-field" class="info_tbl_values"> -    </td>
                 </tr>
                 <tr>
-                    <td id="serialLabel" class="info_tbl_keys">Serial</td>
-                    <td id="serialField" class="info_tbl_values"> -    </td>
+                    <td id="serial-label" class="info_tbl_keys">Serial</td>
+                    <td id="serial-field" class="info_tbl_values"> -    </td>
                 </tr>
                 <tr>
-                    <td id="hostLabel" class="info_tbl_keys">Host</td>
-                    <td id="hostField" class="info_tbl_values"> -    </td>
+                    <td id="host-label" class="info_tbl_keys">Host</td>
+                    <td id="host-field" class="info_tbl_values"> -    </td>
                 </tr>
                 <tr>
-                    <td id="rcuFWVersionLabel" class="info_tbl_keys">RCU Version</td>
-                    <td id="rcuFWVersionField" class="info_tbl_values"> -    </td>
+                    <td id="rcu-fw-version-label" class="info_tbl_keys">RCU Version</td>
+                    <td id="rcu-fw-version-field" class="info_tbl_values"> -    </td>
                 </tr>
                 <tr>
-                    <td id="versionLabel" class="info_tbl_keys">BTM Version</td>
-                    <td id="versionField" class="info_tbl_values"> -    </td>
+                    <td id="version-label" class="info_tbl_keys">BTM Version</td>
+                    <td id="version-field" class="info_tbl_values"> -    </td>
                 </tr>
             </table>
         </div>
     </div>
     <div class="tabs">
         <div class="tab-buttons">
-          <button class="tab-button active" data-tab="tabContentSettings">Settings</button>
-          <button class="tab-button" data-tab="tabContentMonitor">Monitor</button>
-          <button class="tab-button" data-tab="tabContentUtilities">Utilities</button>
+          <button class="tab-button active" data-tab="tab-content-settings">Settings</button>
+          <button class="tab-button" data-tab="tab-content-monitor">Monitor</button>
+          <button class="tab-button" data-tab="tab-content-utilities">Utilities</button>
         </div>
-        <div class="tab-content" id="tabContentSettings">
-            <table id="settingsTable" class="general-settings-table">
+        <div class="tab-content" id="tab-content-settings">
+            <table id="settings-table" class="general-settings-table">
                 <thead>
                 </thead>
-                <tbody id="settingsTableBody"></tbody>
+                <tbody id="settings-table-body"></tbody>
             </table>
-            <div id="eqContainer" class="eq-container">
-                <p id="eqTopLabel" class="eq-label">5-Band Equalizer</p>
+            <div id="eq-container" class="eq-container">
+                <p id="eq-top-label" class="eq-label">5-Band Equalizer</p>
                 <div class="eq-enable-container">
-                    <label for="eqEnable" id="eqEnableLabel">Enable</label>
-                    <input type="checkbox" id="eqEnable" name="eqEnable">
+                    <label for="eq-enable" id="eq-enable-label">Enable</label>
+                    <input type="checkbox" id="eq-enable" name="eqEnable">
                 </div>
                 <div id="eq-band-container"></div>
             </div>
-            <table id="audioSettingsTable" class="general-settings-table">
+            <table id="audio-settings-table" class="general-settings-table">
                 <thead>
                 </thead>
-                <tbody id="audioSettingsTableBody"></tbody>
+                <tbody id="audio-settings-table-body"></tbody>
             </table>
         </div>
-        <div class="tab-content" id="tabContentMonitor">
-            <p id="noMonitorValuesLabel" hidden="true">There is no data to monitor for this product.</p>
-            <div id="audioLevelMeters" class="meter-row">
+        <div class="tab-content" id="tab-content-monitor">
+            <p id="no-monitor-values-label" hidden="true">There is no data to monitor for this product.</p>
+            <div id="audio-level-meters" class="meter-row">
                 <!-- Meters will be inserted here dynamically -->
               </div>
-            <table id="statusTable" class="general-settings-table">
+            <table id="status-table" class="general-settings-table">
             <thead>
             </thead>
-            <tbody id="statusTableBody"></tbody>
+            <tbody id="status-table-body"></tbody>
             </table>
         </div>
-        <div class="tab-content" id="tabContentUtilities">
-            <div id="utilsLauncherContainer">
+        <div class="tab-content" id="tab-content-utilities">
+            <div id="utils-launcher-container">
                 <table>
                     <tr>
-                        <td class="util-button-td"><button id="loadFirmwareButton" type="button" disabled="true" class="util-button">Update Firmware</button></td>
+                        <td class="util-button-td"><button id="load-firmware-button" type="button" disabled="true" class="util-button">Update Firmware</button></td>
                         <td class="util-button-td">Update the firmware on your product to take advantage of new features or bug fixes.</td>
                     </tr>
-                    <tr id="changeHostRow">
-                        <td class="util-button-td"><button id="changeHostButton" type="button" disabled="true" class="util-button">Change Host</button></td>
+                    <tr id="change-host-row">
+                        <td class="util-button-td"><button id="change-host-button" type="button" disabled="true" class="util-button">Change Host</button></td>
                         <td class="util-button-td">Set or change the host device in which your product is installed.</td>
                     </tr>
                     <tr>
-                        <td class="util-button-td"><button id="collectDiagsButton" type="button" disabled="true" class="util-button">Collect Diagnostics</button></td>
+                        <td class="util-button-td"><button id="collect-diags-button" type="button" disabled="true" class="util-button">Collect Diagnostics</button></td>
                         <td class="util-button-td">Collect diagnostics from your product to report issues or help with technical support.</td>
                     </tr>
                     <tr>
-                        <td class="util-button-td"><button id="factoryResetButton" type="button" disabled="true" class="util-button">Factory Reset</button></td>
+                        <td class="util-button-td"><button id="factory-reset-button" type="button" disabled="true" class="util-button">Factory Reset</button></td>
                         <td class="util-button-td">Reset your product to its factory configuration. Deletes Bluetooth pairings and returns settings to original values.</td>
                     </tr>
                 </table>
             </div>
         </div>
-        <div class="tab-content" id="utilMainOTAContainer">
-            <button id="mainOtaBackButton" type="button" class="util-back-button">Back</button>
+        <div class="tab-content" id="util-main-ota-container">
+            <button id="main-ota-back-button" type="button" class="util-back-button">Back</button>
             <p>Update firmware over Bluetooth with a .rsbin file.</p>
-            <button id="selectMainFwFileButton" type="button" class="util-button">Select file</button>
-            <p id="mainOtaStatusLabel" class="progressLabel"></p>
+            <button id="select-main-fw-file-button" type="button" class="util-button">Select file</button>
+            <p id="main-ota-status-label" class="progressLabel"></p>
             <div>
-                <progress id="mainOtaProgressBar" value="0" max="100" hidden="true" class="progressBar"></progress>
+                <progress id="main-ota-progress-bar" value="0" max="100" hidden="true" class="progressBar"></progress>
             </div>
         </div>
-        <div class="tab-content" id="utilHostChangeContainer">
-            <button id="hostChangeBackButton" type="button" class="util-back-button">Back</button>
+        <div class="tab-content" id="util-host-change-container">
+            <button id="host-change-back-button" type="button" class="util-back-button">Back</button>
             <p>Choose the host device to match a new product installation.</p>
             <div class="host-selector-container">
-                <select id="hostSelect" name="hostSelect" class="host-dropdown">
+                <select id="host-select" name="hostSelect" class="host-dropdown">
                     <!-- Options will be filled at runtime -->
                 </select>
             </div>
-            <button id="commitHostChangeButton" type="button" class="util-button">Commit Change</button>
-            <p id="hostChangeStatusLabel" class="progressLabel"></p>
+            <button id="commit-host-change-button" type="button" class="util-button">Commit Change</button>
+            <p id="host-change-status-label" class="progressLabel"></p>
         </div>
-        <div class="tab-content" id="utilDiagsContainer">
-            <button id="diagsBackButton" type="button" class="util-back-button">Back</button>
-            <p id="diagsStatusLabel" class="progressLabel"></p>
+        <div class="tab-content" id="util-diags-container">
+            <button id="diags-back-button" type="button" class="util-back-button">Back</button>
+            <p id="diags-status-label" class="progressLabel"></p>
             <div>
-                <progress id="diagsProgressBar" value="0" max="100" class="progressBar"></progress>
+                <progress id="diags-progress-bar" value="0" max="100" class="progressBar"></progress>
             </div>
-            <p id="customerInfoInstructionsLabel" hidden="true">Add as detailed a description of the issue as possible. Optionally, add your name and email if you don't mind us reaching out to resolve the issue.</p>
-            <label for="customerName" id="customerNameLabel" hidden="true">Name:</label>
-            <input type="text" id="customerName" name="customerName" placeholder="(optional)" hidden="true" class="default-input">
-            <label for="customerEmail" id="customerEmailLabel" hidden="true">Email:</label>
-            <input type="email" id="customerEmail" name="customerEmail" placeholder="(optional)" hidden="true" class="default-input">
+            <p id="customer-info-instructions-label" hidden="true">Add as detailed a description of the issue as possible. Optionally, add your name and email if you don't mind us reaching out to resolve the issue.</p>
+            <label for="customer-name" id="customer-name-label" hidden="true">Name:</label>
+            <input type="text" id="customer-name" name="customerName" placeholder="(optional)" hidden="true" class="default-input">
+            <label for="customer-email" id="customer-email-label" hidden="true">Email:</label>
+            <input type="email" id="customer-email" name="customerEmail" placeholder="(optional)" hidden="true" class="default-input">
             <div>
-                <label for="customerNotes" id="customerNotesLabel" hidden="true">Description:</label>
-                <textarea id="customerNotes" name="customerNotes" rows="4" cols="50" placeholder="(optional)" hidden="true" class="default-input"></textarea>
+                <label for="customer-notes" id="customer-notes-label" hidden="true">Description:</label>
+                <textarea id="customer-notes" name="customerNotes" rows="4" cols="50" placeholder="(optional)" hidden="true" class="default-input"></textarea>
             </div>
-            <button id="proceedCollectDiagBtn" type="button" hidden="true">Save Diagnostics</button>
-            <p id="diagSaveStatusLabel" hidden="true"></p>
+            <button id="proceed-collect-diag-btn" type="button" hidden="true">Save Diagnostics</button>
+            <p id="diag-save-status-label" hidden="true"></p>
         </div>
-        <div class="tab-content" id="utilFactResetContainer">
-            <button id="factResetBackButton" type="button" class="util-back-button">Back</button>
-            <p id="factResetStatusLabel" class="progressLabel">Resetting...</p>
+        <div class="tab-content" id="util-fact-reset-container">
+            <button id="fact-reset-back-button" type="button" class="util-back-button">Back</button>
+            <p id="fact-reset-status-label" class="progressLabel">Resetting...</p>
             <div>
-                <progress id="factResetProgressBar" value="0" max="100" class="progressBar"></progress>
+                <progress id="fact-reset-progress-bar" value="0" max="100" class="progressBar"></progress>
             </div>
         </div>
     </div>
