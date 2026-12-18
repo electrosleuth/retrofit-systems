@@ -3,8 +3,8 @@
 const fs = require('fs');
 const { METHOD, BINARY_DOMAIN, RCU_INSTALL_PHASE, OTA_OFFSET_UNIT } = require('../protocol');
 const { encode_ota_frame } = require('../ble/binary-frames');
-const { parse_rsbin, RsbinError } = require('../rsbin');
-const { UserError } = require('../errors');
+const { parse_rsbin, Rsbin_Error } = require('../rsbin');
+const { User_Error } = require('../errors');
 
 const RCU_INSTALL_POLL_MS = 250;
 const RCU_INSTALL_TIMEOUT_MS = 5 * 60 * 1000;
@@ -16,8 +16,8 @@ const RCU_PHASE_TO_STATE = /** @type {const} */ ({
 });
 
 /** Installs .rsbin packages: RCU (RP2040) image first, then the ESP32 image. */
-class FirmwareUpdater {
-    /** @param {import('../device-session').DeviceSession} session */
+class Firmware_Updater {
+    /** @param {import('../device-session').Device_Session} session */
     constructor(session) {
         this._session = session;
     }
@@ -28,15 +28,16 @@ class FirmwareUpdater {
         session.require_ready();
 
         const package_info = this._load_package(await fs.promises.readFile(file_path));
-        const device_compat = session.store.state.device_info?.compat;
+        const device_compat = session.store.state.device.info?.compat;
         if (package_info.compat !== device_compat) {
-            throw new UserError(
+            throw new User_Error(
                 `This firmware file is for "${package_info.compat}" devices, but the connected device is "${device_compat}".`
             );
         }
         console.log(`Installing firmware ${package_info.version ?? '(unknown version)'}`);
 
         await session.run_exclusive('firmware update', async () => {
+            session.store.reset('firmware');
             try {
                 for (const image of package_info.images) {
                     if (image.target === 'rcu') {
@@ -46,11 +47,15 @@ class FirmwareUpdater {
                         await this._install_esp(image.data, image.encrypted);
                     }
                 }
+                // An ESP32 image finishes via reboot + commit in Device_Session; RCU-only is done now.
+                if (!package_info.images.some(image => image.target === 'esp')) {
+                    session.store.update('firmware', { stage: 'complete' });
+                }
             } catch (error) {
-                session.store.update({ ota_state: 'idle', rcu_ota_state: 'idle', ota_pct_complete: 0 });
+                session.store.reset('firmware');
                 throw error;
             }
-        });
+        }, { pause_polling: true });
     }
 
     /** @param {Buffer} file_bytes */
@@ -58,8 +63,8 @@ class FirmwareUpdater {
         try {
             return parse_rsbin(file_bytes);
         } catch (error) {
-            if (error instanceof RsbinError) {
-                throw new UserError(`Invalid firmware file: ${error.message}`);
+            if (error instanceof Rsbin_Error) {
+                throw new User_Error(`Invalid firmware file: ${error.message}`);
             }
             throw error;
         }
@@ -79,7 +84,7 @@ class FirmwareUpdater {
         for (let offset = 0; offset < data.length; offset += chunk_size) {
             const frame = encode_ota_frame(domain, offset, data.subarray(offset, offset + chunk_size));
             await transport.enqueue(() => transport.write_binary(frame));
-            store.update({ ota_pct_complete: 100 * Math.min(offset + chunk_size, data.length) / data.length });
+            store.update('firmware', { progress: 100 * Math.min(offset + chunk_size, data.length) / data.length });
         }
     }
 
@@ -91,12 +96,12 @@ class FirmwareUpdater {
         const session = this._session;
         const { rpc, store } = session;
 
-        store.update({ ota_state: 'preparing', ota_pct_complete: 0 });
+        store.update('firmware', { stage: 'preparing', progress: 0 });
         console.log('Sending OTA start request...');
         const { chunkSize } = await rpc.call(METHOD.OTA_START, { size: data.length });
         console.log(`Starting OTA for ${data.length} bytes with chunk size ${chunkSize}`);
 
-        store.update({ ota_state: 'updating' });
+        store.update('firmware', { stage: 'updating' });
         await this._send_image(
             encrypted ? BINARY_DOMAIN.ESP_OTA_ENCRYPTED : BINARY_DOMAIN.ESP_OTA_PLAIN,
             data,
@@ -106,11 +111,11 @@ class FirmwareUpdater {
         try {
             await rpc.call(METHOD.OTA_FINISH);
         } catch (error) {
-            throw new UserError(`Firmware validation failed. The firmware file may be corrupt. (${/** @type {Error} */ (error).message})`);
+            throw new User_Error(`Firmware validation failed. The firmware file may be corrupt. (${/** @type {Error} */ (error).message})`);
         }
 
-        // The reconnect after this reboot sends ota.commit (see DeviceSession).
-        store.update({ ota_state: 'rebooting' });
+        // The reconnect after this reboot sends ota.commit (see Device_Session).
+        store.update('firmware', { stage: 'rebooting' });
         await session.call_expecting_reboot(METHOD.OTA_REBOOT);
     }
 
@@ -121,17 +126,17 @@ class FirmwareUpdater {
     async _install_rcu(data, crc) {
         const { rpc, store } = this._session;
 
-        store.update({ rcu_ota_state: 'preparing', ota_pct_complete: 0 });
+        store.update('firmware', { rcu_stage: 'preparing', progress: 0 });
         const { chunkSize } = await rpc.call(METHOD.RCU_OTA_START, { size: data.length, crc });
         console.log(`Starting RCU OTA for ${data.length} bytes with chunk size ${chunkSize}`);
 
-        store.update({ rcu_ota_state: 'download' });
+        store.update('firmware', { rcu_stage: 'download' });
         await this._send_image(BINARY_DOMAIN.RCU_OTA, data, chunkSize);
 
         try {
             await rpc.call(METHOD.RCU_OTA_INSTALL);
         } catch (error) {
-            throw new UserError(`RCU firmware validation failed. The firmware file may be corrupt. (${/** @type {Error} */ (error).message})`);
+            throw new User_Error(`RCU firmware validation failed. The firmware file may be corrupt. (${/** @type {Error} */ (error).message})`);
         }
 
         await this._wait_for_rcu_install(data.length);
@@ -142,9 +147,9 @@ class FirmwareUpdater {
     async _refresh_device_info() {
         const { rpc, store } = this._session;
         try {
-            const device_info = await rpc.call(METHOD.DEVICE_GET_INFO);
-            store.update({ device_info });
-            console.log(`Device now reports RCU ${device_info.rcuFwVer}, BTM ${device_info.fwversion}`);
+            const info = await rpc.call(METHOD.DEVICE_GET_INFO);
+            store.update('device', { info });
+            console.log(`Device now reports RCU ${info.rcuFwVer}, BTM ${info.fwversion}`);
         } catch (error) {
             console.error('Failed to refresh device info after update:', error);
         }
@@ -153,7 +158,7 @@ class FirmwareUpdater {
     /** @param {number} image_length */
     async _wait_for_rcu_install(image_length) {
         const { rpc, store } = this._session;
-        store.update({ rcu_ota_state: 'installStart', ota_pct_complete: 0 });
+        store.update('firmware', { rcu_stage: 'installStart', progress: 0 });
 
         const deadline = Date.now() + RCU_INSTALL_TIMEOUT_MS;
         while (Date.now() < deadline) {
@@ -162,23 +167,23 @@ class FirmwareUpdater {
             const { bytesWritten, phase, error } = await rpc.call(METHOD.RCU_OTA_PROGRESS);
             if (phase === RCU_INSTALL_PHASE.DONE) {
                 console.log('RCU OTA reported done');
-                store.update({ rcu_ota_state: 'done' });
+                store.update('firmware', { rcu_stage: 'done' });
                 return;
             }
             if (phase === RCU_INSTALL_PHASE.ERROR) {
-                throw new UserError(`RCU firmware install failed: ${error || 'unknown error'}`);
+                throw new User_Error(`RCU firmware install failed: ${error || 'unknown error'}`);
             }
 
-            /** @type {Partial<import('../state-store').AppState>} */
-            const changes = { ota_pct_complete: 100 * bytesWritten / image_length };
-            const next_state = RCU_PHASE_TO_STATE[/** @type {keyof typeof RCU_PHASE_TO_STATE} */ (phase)];
-            if (next_state) {
-                changes.rcu_ota_state = next_state;
+            /** @type {Partial<import('../../shared/types').Firmware_Section>} */
+            const changes = { progress: 100 * bytesWritten / image_length };
+            const next_stage = RCU_PHASE_TO_STATE[/** @type {keyof typeof RCU_PHASE_TO_STATE} */ (phase)];
+            if (next_stage) {
+                changes.rcu_stage = next_stage;
             }
-            store.update(changes);
+            store.update('firmware', changes);
         }
         throw new Error(`RCU firmware install did not finish within ${RCU_INSTALL_TIMEOUT_MS / 1000} seconds`);
     }
 }
 
-module.exports = { FirmwareUpdater };
+module.exports = { Firmware_Updater };

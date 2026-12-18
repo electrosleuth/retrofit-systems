@@ -6,7 +6,7 @@ const DEFAULT_TIMEOUT_MS = 60000;
  * Reassembles one core dump streamed on the binary characteristic. Chunks may arrive before
  * the expected size is known (the size comes in the diag.getCrashCore reply).
  */
-class CoreDumpReceiver {
+class Core_Dump_Receiver {
     /**
      * @param {object} [options]
      * @param {number} [options.timeout_ms]
@@ -134,4 +134,4 @@ class CoreDumpReceiver {
     }
 }
 
-module.exports = { CoreDumpReceiver };
+module.exports = { Core_Dump_Receiver };

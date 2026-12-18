@@ -1,37 +1,28 @@
 const js = require('@eslint/js');
 const globals = require('globals');
 
+// Main process, preload, tests, and tooling. The Svelte/TypeScript renderer is checked by
+// svelte-check (`npm run typecheck`).
 module.exports = [
     {
-        ignores: ['dist/**', 'node_modules/**', 'src/renderer/nouislider.min.js'],
+        ignores: ['dist/**', 'build/**', 'node_modules/**', 'src/renderer/**'],
     },
     js.configs.recommended,
     {
-        files: ['src/main/**/*.js', 'src/preload.js', 'test/**/*.js', 'eslint.config.js'],
+        files: ['**/*.js'],
         languageOptions: {
             sourceType: 'commonjs',
             globals: { ...globals.node },
         },
     },
     {
-        // Renderer scripts are classic <script> files sharing one global scope.
-        files: ['src/renderer/**/*.js'],
+        files: ['**/*.mjs'],
         languageOptions: {
-            sourceType: 'script',
-            globals: { ...globals.browser, noUiSlider: 'readonly' },
-        },
-        rules: {
-            'no-unused-vars': ['error', { vars: 'local', args: 'none' }],
+            sourceType: 'module',
+            globals: { ...globals.node },
         },
     },
     {
-        files: ['src/renderer/ui-controller.js'],
-        languageOptions: {
-            globals: { StereoMeter: 'readonly' },
-        },
-    },
-    {
-        files: ['src/main/**/*.js', 'src/preload.js', 'test/**/*.js'],
         rules: {
             'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
         },

@@ -11,7 +11,7 @@ const DEFAULT_MIN_INTERVAL_MS = 150;
  */
 
 /**
- * @typedef {object} KeyState
+ * @typedef {object} Key_State
  * @property {boolean | number | undefined} pending  newest value not yet sent
  * @property {Waiter[]} pending_waiters               callers waiting on `pending`
  * @property {boolean} in_flight
@@ -28,10 +28,10 @@ const DEFAULT_MIN_INTERVAL_MS = 150;
  *   - consecutive writes for a key start at least `min_interval_ms` apart
  *   - the final value is always written once the previous write completes
  */
-class SettingsWriter {
+class Settings_Writer {
     /**
      * @param {object} deps
-     * @param {import('../ble/rpc-client').RpcClient} deps.rpc
+     * @param {import('../ble/rpc-client').Rpc_Client} deps.rpc
      * @param {import('events').EventEmitter} deps.transport emits 'disconnected'
      * @param {(key: string, value: boolean | number) => void} deps.on_written
      * @param {number} [deps.min_interval_ms]
@@ -40,7 +40,7 @@ class SettingsWriter {
         this._rpc = rpc;
         this._on_written = on_written;
         this._min_interval_ms = min_interval_ms;
-        /** @type {Map<string, KeyState>} */
+        /** @type {Map<string, Key_State>} */
         this._keys = new Map();
         transport.on('disconnected', () => this._reset(new Error('BLE device disconnected')));
     }
@@ -92,7 +92,7 @@ class SettingsWriter {
 
     /**
      * @param {string} key
-     * @param {KeyState} state
+     * @param {Key_State} state
      */
     _schedule(key, state) {
         if (state.in_flight || state.timer || state.pending === undefined) {
@@ -111,7 +111,7 @@ class SettingsWriter {
 
     /**
      * @param {string} key
-     * @param {KeyState} state
+     * @param {Key_State} state
      */
     async _send(key, state) {
         const value = /** @type {boolean | number} */ (state.pending);
@@ -151,4 +151,4 @@ class SettingsWriter {
     }
 }
 
-module.exports = { SettingsWriter };
+module.exports = { Settings_Writer };

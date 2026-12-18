@@ -2,49 +2,47 @@
 
 const { METHOD, BINARY_DOMAIN } = require('./protocol');
 const { decode_inbound_frame } = require('./ble/binary-frames');
-const { CoreDumpReceiver } = require('./ble/core-dump-receiver');
-const { StatusPoller } = require('./services/status-poller');
-const { UserError } = require('./errors');
-
-const MONITOR_TAB_ID = 'tab-content-monitor';
+const { Core_Dump_Receiver } = require('./ble/core-dump-receiver');
+const { Status_Poller } = require('./services/status-poller');
+const { User_Error } = require('./errors');
 
 /**
  * Connection-level orchestration: runs the startup exchange when the transport connects,
  * resets device state on disconnect, routes binary data, and serializes long-running
  * operations (firmware update, diagnostics, host change, factory reset).
  */
-class DeviceSession {
+class Device_Session {
     /**
      * @param {object} deps
-     * @param {import('./ble/transport').BleTransport} deps.transport
-     * @param {import('./ble/rpc-client').RpcClient} deps.rpc
-     * @param {import('./state-store').StateStore} deps.store
+     * @param {import('./ble/transport').Ble_Transport} deps.transport
+     * @param {import('./ble/rpc-client').Rpc_Client} deps.rpc
+     * @param {import('./state-store').State_Store} deps.store
      */
     constructor({ transport, rpc, store }) {
         this.transport = transport;
         this.rpc = rpc;
         this.store = store;
-        this.core_dump = new CoreDumpReceiver();
-        this._status_poller = new StatusPoller({ rpc, store });
-        /** @type {string | null} */
-        this._active_tab = null;
+        this.core_dump = new Core_Dump_Receiver();
+        this._status_poller = new Status_Poller({ rpc, store });
+        this._window_attached = false;
         /** @type {string | null} */
         this._operation = null;
+        this._polling_paused = false;
         this._unexpected_binary_signature = null;
 
-        transport.on('status', status => store.update({ connection_state: status }));
+        transport.on('status', status => store.set_connection(status));
         transport.on('connected', () => this._run_startup_exchange());
         transport.on('disconnected', () => this._on_disconnected());
         transport.on('binary-data', data => this._on_binary_data(data));
     }
 
     get is_ready() {
-        return this.store.state.startup_exchange_complete;
+        return this.store.state.device.ready;
     }
 
     require_ready() {
         if (!this.is_ready) {
-            throw new UserError('The device is not connected yet. Wait for the startup exchange to finish.');
+            throw new User_Error('The device is not connected yet. Wait for the startup exchange to finish.');
         }
     }
 
@@ -53,17 +51,22 @@ class DeviceSession {
      * @template T
      * @param {string} name user-facing operation name
      * @param {() => Promise<T>} operation
+     * @param {{pause_polling?: boolean}} [options] pause status polling for bandwidth-heavy work
      * @returns {Promise<T>}
      */
-    async run_exclusive(name, operation) {
+    async run_exclusive(name, operation, options = {}) {
         if (this._operation) {
-            throw new UserError(`Cannot start ${name} while ${this._operation} is in progress.`);
+            throw new User_Error(`Cannot start ${name} while ${this._operation} is in progress.`);
         }
         this._operation = name;
+        this._polling_paused = Boolean(options.pause_polling);
+        this._update_status_polling();
         try {
             return await operation();
         } finally {
             this._operation = null;
+            this._polling_paused = false;
+            this._update_status_polling();
         }
     }
 
@@ -80,9 +83,12 @@ class DeviceSession {
         }
     }
 
-    /** @param {string | null} tab_id */
-    set_active_tab(tab_id) {
-        this._active_tab = tab_id;
+    /**
+     * Status is polled only while a window is open to show it.
+     * @param {boolean} attached
+     */
+    set_window_attached(attached) {
+        this._window_attached = attached;
         this._update_status_polling();
     }
 
@@ -92,7 +98,7 @@ class DeviceSession {
     }
 
     _update_status_polling() {
-        if (this._active_tab === MONITOR_TAB_ID && this.is_ready) {
+        if (this._window_attached && this.is_ready && !this._polling_paused) {
             this._status_poller.start();
         } else {
             this._status_poller.stop();
@@ -102,16 +108,17 @@ class DeviceSession {
     async _run_startup_exchange() {
         const { rpc, store } = this;
         try {
-            store.update({ connection_state: 'initializing' });
+            store.set_connection('initializing');
 
-            const device_info = await rpc.call(METHOD.DEVICE_GET_INFO);
+            const info = await rpc.call(METHOD.DEVICE_GET_INFO);
             const { settings } = await rpc.call(METHOD.SETTINGS_GET_ALL);
-            store.update({ device_info, settings, connection_state: 'connected' });
+            store.update('device', { info, settings });
+            store.set_connection('connected');
 
-            if (store.state.ota_state === 'rebooting') {
+            if (store.state.firmware.stage === 'rebooting') {
                 console.log('Committing OTA update...');
                 await rpc.call(METHOD.OTA_COMMIT);
-                store.update({ ota_state: 'complete' });
+                store.update('firmware', { stage: 'complete' });
                 console.log('OTA update complete!');
             }
 
@@ -122,13 +129,13 @@ class DeviceSession {
                 throw new Error('Supported hosts response did not contain an ID list');
             }
 
-            store.update({
-                status_attr_keys: attributes,
-                status_attr_values: status,
+            store.update('device', {
+                status_attributes: attributes,
+                status,
                 supported_hosts: hosts.ids,
-                startup_exchange_complete: true,
+                ready: true,
             });
-            console.log(`Connected to ${device_info.model} ${device_info.serial} (firmware ${device_info.fwversion})`);
+            console.log(`Connected to ${info.model} ${info.serial} (firmware ${info.fwversion})`);
             this._update_status_polling();
         } catch (error) {
             console.error('Startup exchange failed:', error);
@@ -140,11 +147,16 @@ class DeviceSession {
         this._status_poller.stop();
         this.core_dump.abort(new Error('BLE device disconnected'));
 
+        const { store } = this;
+        store.reset('device');
+        store.reset('host_change');
+        store.reset('factory_reset');
         // An ESP32 OTA reboots the device; keep its progress so the reconnect can commit it.
-        const keep = this.store.state.ota_state === 'rebooting'
-            ? /** @type {const} */ (['ota_state', 'ota_pct_complete', 'display_attributes'])
-            : /** @type {const} */ (['display_attributes']);
-        this.store.reset_device_state([...keep]);
+        if (store.state.firmware.stage !== 'rebooting') {
+            store.reset('firmware');
+        }
+        // Diagnostics resets its own section when the collection ends (it may still be saving).
+        this._update_status_polling();
     }
 
     /** @param {Uint8Array} data */
@@ -170,4 +182,4 @@ class DeviceSession {
     }
 }
 
-module.exports = { DeviceSession, MONITOR_TAB_ID };
+module.exports = { Device_Session };

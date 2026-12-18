@@ -5,11 +5,11 @@ const { METHOD } = require('../protocol');
 const DEFAULT_POLL_DELAY_MS = 100;
 
 /** Polls status.getAll back-to-back (with a short gap) while the Monitor tab is visible. */
-class StatusPoller {
+class Status_Poller {
     /**
      * @param {object} deps
-     * @param {import('../ble/rpc-client').RpcClient} deps.rpc
-     * @param {import('../state-store').StateStore} deps.store
+     * @param {import('../ble/rpc-client').Rpc_Client} deps.rpc
+     * @param {import('../state-store').State_Store} deps.store
      * @param {number} [deps.delay_ms]
      */
     constructor({ rpc, store, delay_ms = DEFAULT_POLL_DELAY_MS }) {
@@ -59,7 +59,7 @@ class StatusPoller {
         try {
             const { status } = await this._rpc.call(METHOD.STATUS_GET_ALL);
             if (this._running) {
-                this._store.update({ status_attr_values: status });
+                this._store.update('device', { status });
             }
         } catch (error) {
             console.error('Failed to poll status:', error);
@@ -70,4 +70,4 @@ class StatusPoller {
     }
 }
 
-module.exports = { StatusPoller };
+module.exports = { Status_Poller };

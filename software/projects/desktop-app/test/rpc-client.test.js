@@ -1,22 +1,22 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { RpcClient, RpcError } = require('../src/main/ble/rpc-client');
-const { FakeTransport, NO_REPLY } = require('./helpers/fake-device');
+const { Rpc_Client, Rpc_Error } = require('../src/main/ble/rpc-client');
+const { Fake_Transport, NO_REPLY } = require('./helpers/fake-device');
 
 test('returns the result of a successful call and sends an id', async () => {
-    const transport = new FakeTransport({ 'device.getInfo': () => ({ serial: 'SN1' }) });
-    const rpc = new RpcClient(transport);
+    const transport = new Fake_Transport({ 'device.getInfo': () => ({ serial: 'SN1' }) });
+    const rpc = new Rpc_Client(transport);
     assert.deepEqual(await rpc.call('device.getInfo'), { serial: 'SN1' });
     assert.equal(typeof transport.requests[0].id, 'number');
 });
 
-test('throws RpcError with the device code and message', async () => {
-    const transport = new FakeTransport({
+test('throws Rpc_Error with the device code and message', async () => {
+    const transport = new Fake_Transport({
         'ota.start': () => { throw Object.assign(new Error('busy'), { code: 409 }); },
     });
-    const rpc = new RpcClient(transport);
+    const rpc = new Rpc_Client(transport);
     await assert.rejects(rpc.call('ota.start'), error => {
-        assert.ok(error instanceof RpcError);
+        assert.ok(error instanceof Rpc_Error);
         assert.equal(error.code, 409);
         assert.equal(error.device_message, 'busy');
         return true;
@@ -24,8 +24,8 @@ test('throws RpcError with the device code and message', async () => {
 });
 
 test('reassembles replies split across notifications', async () => {
-    const transport = new FakeTransport({ 'diag.getLog': () => NO_REPLY });
-    const rpc = new RpcClient(transport);
+    const transport = new Fake_Transport({ 'diag.getLog': () => NO_REPLY });
+    const rpc = new Rpc_Client(transport);
     const reply = rpc.call('diag.getLog');
     await new Promise(resolve => setImmediate(resolve));
     const id = transport.requests[0].id;
@@ -34,8 +34,8 @@ test('reassembles replies split across notifications', async () => {
 });
 
 test('ignores a late reply to a timed-out request', async () => {
-    const transport = new FakeTransport({ 'slow': () => NO_REPLY, 'fast': () => NO_REPLY });
-    const rpc = new RpcClient(transport, { response_timeout_ms: 10 });
+    const transport = new Fake_Transport({ 'slow': () => NO_REPLY, 'fast': () => NO_REPLY });
+    const rpc = new Rpc_Client(transport, { response_timeout_ms: 10 });
 
     await assert.rejects(rpc.call('slow'), /Timed out/);
     const fast = rpc.call('fast');
@@ -48,15 +48,15 @@ test('ignores a late reply to a timed-out request', async () => {
 });
 
 test('accepts replies without an id from older firmware', async () => {
-    const transport = new FakeTransport({ 'device.getInfo': () => ({ ok: true }) });
+    const transport = new Fake_Transport({ 'device.getInfo': () => ({ ok: true }) });
     transport.echo_ids = false;
-    const rpc = new RpcClient(transport);
+    const rpc = new Rpc_Client(transport);
     assert.deepEqual(await rpc.call('device.getInfo'), { ok: true });
 });
 
 test('fails the pending call on disconnect', async () => {
-    const transport = new FakeTransport({ 'slow': () => NO_REPLY });
-    const rpc = new RpcClient(transport);
+    const transport = new Fake_Transport({ 'slow': () => NO_REPLY });
+    const rpc = new Rpc_Client(transport);
     const pending = rpc.call('slow');
     await new Promise(resolve => setImmediate(resolve));
     await transport.disconnect();

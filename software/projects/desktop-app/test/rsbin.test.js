@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const zlib = require('zlib');
-const { parse_rsbin, RsbinError } = require('../src/main/rsbin');
+const { parse_rsbin, Rsbin_Error } = require('../src/main/rsbin');
 
 function build_rsbin(header, binary) {
     return Buffer.concat([Buffer.from(JSON.stringify(header)), Buffer.from([0]), binary]);
@@ -67,6 +67,6 @@ test('rejects malformed packages', () => {
         ),
     };
     for (const [name, bytes] of Object.entries(cases)) {
-        assert.throws(() => parse_rsbin(bytes), RsbinError, name);
+        assert.throws(() => parse_rsbin(bytes), Rsbin_Error, name);
     }
 });

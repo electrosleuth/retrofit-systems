@@ -4,14 +4,16 @@
   "description": "Manage your Electrosleuth RS-1 device",
   "main": "src/main/main.js",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test \"test/**/*.test.js\"",
+    "start": "vite build && electron .",
+    "test": "node --test \"test/**/*.test.js\" \"test/**/*.test.mjs\"",
     "lint": "eslint .",
-    "typecheck": "tsc -p jsconfig.json",
-    "dist": "electron-builder",
-    "dist:mac": "electron-builder --mac --arm64",
-    "dist:win": "electron-builder --win",
-    "dist:linux": "electron-builder --linux"
+    "typecheck": "tsc -p jsconfig.json && svelte-check --tsconfig src/renderer/tsconfig.json --fail-on-warnings",
+    "dist": "npm run build && electron-builder",
+    "dist:mac": "npm run build && electron-builder --mac --arm64",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:linux": "npm run build && electron-builder --linux",
+    "build": "vite build",
+    "dev": "node scripts/dev.mjs"
   },
   "author": "Jay Coggin",
   "license": "ISC",
@@ -22,12 +24,19 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@lucide/svelte": "^1.94.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^22.20.8",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
-    "typescript": "^5.9.3"
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4"
   },
   "overrides": {
     "usocket": "^1.1.0",

@@ -5,7 +5,9 @@
     "output": "dist"
   },
   "files": [
-    "src/**/*",
+    "src/main/**/*",
+    "src/preload.js",
+    "build/renderer/**/*",
     "package.json"
   ],
   "mac": {

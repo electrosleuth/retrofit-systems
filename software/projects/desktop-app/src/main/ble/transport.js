@@ -40,7 +40,7 @@ async function with_timeout(promise, ms, description) {
  *   'json-data'   (data: Buffer) raw notification from the JSON-RPC characteristic
  *   'binary-data' (data: Buffer) raw notification from the binary characteristic
  */
-class BleTransport extends EventEmitter {
+class Ble_Transport extends EventEmitter {
     /**
      * @param {object} options
      * @param {any} options.noble noble instance (with platform bindings already selected)
@@ -311,4 +311,4 @@ class BleTransport extends EventEmitter {
     }
 }
 
-module.exports = { BleTransport };
+module.exports = { Ble_Transport };

@@ -3,7 +3,7 @@
 const DEFAULT_RESPONSE_TIMEOUT_MS = 5000;
 const MAX_MESSAGE_BYTES = 1024 * 1024;
 
-class RpcError extends Error {
+class Rpc_Error extends Error {
     /**
      * @param {string} method
      * @param {number | undefined} code
@@ -11,7 +11,7 @@ class RpcError extends Error {
      */
     constructor(method, code, message) {
         super(`${method} failed: ${message}${code !== undefined ? ` (${code})` : ''}`);
-        this.name = 'RpcError';
+        this.name = 'Rpc_Error';
         this.method = method;
         this.code = code;
         this.device_message = message;
@@ -22,7 +22,7 @@ class RpcError extends Error {
  * Reassembles a JSON message that firmware splits across several notifications. The firmware
  * sends one message at a time with no framing, so a message is complete once it parses.
  */
-class JsonReassembler {
+class Json_Reassembler {
     constructor() {
         /** @type {Buffer[]} */
         this._chunks = [];
@@ -61,15 +61,15 @@ class JsonReassembler {
  * JSON-RPC client over the RS-1 JSON characteristic. One request is in flight at a time;
  * requests are serialized with other GATT traffic through the transport queue.
  */
-class RpcClient {
+class Rpc_Client {
     /**
-     * @param {import('./transport').BleTransport} transport
+     * @param {import('./transport').Ble_Transport} transport
      * @param {{response_timeout_ms?: number}} [options]
      */
     constructor(transport, options = {}) {
         this._transport = transport;
         this._response_timeout_ms = options.response_timeout_ms ?? DEFAULT_RESPONSE_TIMEOUT_MS;
-        this._reassembler = new JsonReassembler();
+        this._reassembler = new Json_Reassembler();
         this._next_id = 1;
         /** @type {{id: number, method: string, resolve: (v: any) => void, reject: (e: Error) => void} | null} */
         this._pending = null;
@@ -79,7 +79,7 @@ class RpcClient {
     }
 
     /**
-     * Send a request and return its `result`. Throws RpcError if the device replies with an error.
+     * Send a request and return its `result`. Throws Rpc_Error if the device replies with an error.
      * @param {string} method
      * @param {object} [params]
      * @param {{timeout_ms?: number}} [options]
@@ -168,11 +168,11 @@ class RpcClient {
 
         this._pending = null;
         if (message.error) {
-            pending.reject(new RpcError(pending.method, message.error.code, message.error.message));
+            pending.reject(new Rpc_Error(pending.method, message.error.code, message.error.message));
         } else {
             pending.resolve(message.result);
         }
     }
 }
 
-module.exports = { RpcClient, RpcError, JsonReassembler };
+module.exports = { Rpc_Client, Rpc_Error, Json_Reassembler };
