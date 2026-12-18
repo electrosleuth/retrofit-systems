@@ -432,8 +432,8 @@ public:
         // register device info status providers
         std::vector<es::status::Attribute> attributes = {
             {"s.uptm", "System Uptime (ms)"},
-            {"s.rtmp", "RCU Internal Temp (°C)"},
-            {"s.btmp", "PCB Temp (°C)"},
+            {"s.rtmp", "RCU Internal Temp (°cC)"},
+            {"s.btmp", "PCB Temp (°cC)"},
             {"a.lil", "Left factory audio input level (dB)"},
             {"a.lir", "Right factory audio input level (dB)"},
             {"a.lol", "Left Output Level (dB)"},

@@ -432,23 +432,27 @@ public:
                 return make_pair(-1, "Invalid crash id");
             }
 
-            mCoreDumpFile = make_unique<std::ifstream>(emio::format("/files/crash{}.cor", crashIndex), ios::binary);
-            if (!mCoreDumpFile->is_open()) {
+            auto coreDumpFile = make_shared<std::ifstream>(
+                emio::format("/files/crash{}.cor", crashIndex), ios::binary
+            );
+            if (!coreDumpFile->is_open()) {
                 return make_pair(-1, "Failed to open core dump file for unknown reason");
             }
 
-            mCoreDumpFile->seekg(0, ios::end);
-            uint32_t fileSize = mCoreDumpFile->tellg();
-            mCoreDumpFile->seekg(0, ios::beg);
+            coreDumpFile->seekg(0, ios::end);
+            uint32_t fileSize = coreDumpFile->tellg();
+            coreDumpFile->seekg(0, ios::beg);
 
             etlogd("Client requesting core dump for crash {}. Size = {} bytes", crashIndex, fileSize);
 
             result["size"] = fileSize;
 
-            mStartBinFileSendTimer = make_unique<Timer>(0.3f, false, [this]() {
-                ble::sendFile(3, std::move(mCoreDumpFile));
-            });
-            mStartBinFileSendTimer->start();
+            if (fileSize > 0) {
+                mStartBinFileSendTimer = make_unique<Timer>(0.3f, false, [coreDumpFile]() {
+                    ble::sendFile(3, coreDumpFile);
+                });
+                mStartBinFileSendTimer->start();
+            }
 
             return std::nullopt;
         } else if (method == "genSig") {
@@ -563,7 +567,6 @@ private:
 
     unique_ptr<PersistentStore> mNVS;
     unique_ptr<Timer> mStartBinFileSendTimer;
-    unique_ptr<ifstream> mCoreDumpFile;
     string mPrevBootLog;
 };
 

@@ -17,13 +17,13 @@ const noble = process.platform === 'linux'
     ? noblePackage.withBindings('dbus')
     : noblePackage;
 var mainWindow = null;
-const axios = require('axios');
 const date = require('date-and-time');
 
 const SHOW_DEV_TOOLS = false;
 const SHOW_DEVICE_ATTRIBUTES = true;
 const GATT_WRITE_TIMEOUT_MS = 5000;
 const JSON_RESPONSE_TIMEOUT_MS = 5000;
+const CORE_DUMP_TIMEOUT_MS = 60000;
 const STATUS_POLL_DELAY_MS = 100;
 
 app.on('ready',function(){
@@ -136,9 +136,9 @@ class BLECentral
         this.pendingJSONRequest = null;
         this.fragmentedJSONStr = null;
 
-        this.crashUploadsFolder = `${this.appDataPath}/cr2-uploads`;
-        if (!fs.existsSync(this.crashUploadsFolder)){
-            fs.mkdirSync(this.crashUploadsFolder);
+        this.diagnosticsTempFolder = `${this.appDataPath}/diagnostics-temp`;
+        if (!fs.existsSync(this.diagnosticsTempFolder)){
+            fs.mkdirSync(this.diagnosticsTempFolder);
         }
 
         this.resetState();
@@ -198,33 +198,7 @@ class BLECentral
                 this.jsonChar.on('data', data => this.handleJSONData(data));
                 await this.jsonChar.subscribeAsync();
 
-                this.binaryChar.on('data', async (data) => {
-
-                    // get the offset of this chunk
-                    const offset = data[1] | (data[2] << 8) | (data[3] << 16) | (data[4] << 24);
-
-                    // Extract a subarray of the data payload after the header
-                    const payload = data.subarray(5);
-
-                    // Append the new value to the receiving data buffer
-                    if (!this.receivingData) {
-                        console.log("WTF doesn't exist");
-                    }
-                    const newLength = this.receivingData.length + payload.length;
-                    const newReceivingData = new Uint8Array(newLength);
-                    newReceivingData.set(this.receivingData);
-                    newReceivingData.set(payload, this.receivingData.length);
-                    this.receivingData = newReceivingData;
-
-                    this.state.diagPctComplete += this.coreDataRxPerByteProgressPct * payload.length;
-                    this.updateUI();
-
-                    console.log("Received domain: " + data[0] + " offset: " + offset + " bin data bytes: " + data.byteLength + " total bytes received: " + this.receivingData.length);
-
-                    if (this.receivingData.length == this.receivingCoreDumpSize) {
-                        this.coreDumpRcvResolve("done");
-                    }
-                });
+                this.binaryChar.on('data', data => this.handleBinaryData(data));
                 await this.binaryChar.subscribeAsync();
 
                 const req = {
@@ -308,10 +282,6 @@ class BLECentral
 
         });
 
-        this.delayRetryingUploads = false;
-        if (this.state.diagPendingUploads > 0) {
-            this.attemptCrashReportsUpload();
-        }
     }
 
     recoverFromDisconnect(peripheral)
@@ -322,6 +292,7 @@ class BLECentral
 
         this.stopStatusPolling();
         this.rejectPendingJSONRequest(new Error("BLE device disconnected"));
+        this.abortCoreDumpTransfer(new Error("BLE device disconnected"));
         this.fragmentedJSONStr = null;
 
         const isOTARebootDisconnect = this.state.otaState == "rebooting";
@@ -356,7 +327,6 @@ class BLECentral
             diagState: "idle",
             diagStateDesc: "",
             diagPctComplete: 0.0,
-            diagPendingUploads: this.getNumCrashReportsToUpload(),
             factoryResetState: "idle",
             settings: null,
             error: null,
@@ -375,6 +345,137 @@ class BLECentral
             () => this.sendJSONRequest(req, characteristic),
             characteristic
         );
+    }
+
+    beginCoreDumpTransfer(progressPerByte) {
+        if (this.coreDumpTransfer) {
+            this.abortCoreDumpTransfer(new Error("Another core dump transfer is already in progress"));
+        }
+
+        const transfer = {
+            chunks: [],
+            receivedBytes: 0,
+            expectedSize: null,
+            progressPerByte,
+            resolve: null,
+            reject: null,
+            timeout: null
+        };
+        const promise = new Promise((resolve, reject) => {
+            transfer.resolve = resolve;
+            transfer.reject = reject;
+        });
+        transfer.timeout = setTimeout(() => {
+            this.abortCoreDumpTransfer(new Error("Timed out waiting for core dump data"));
+        }, CORE_DUMP_TIMEOUT_MS);
+        this.coreDumpTransfer = transfer;
+        return promise;
+    }
+
+    setCoreDumpExpectedSize(expectedSize) {
+        const transfer = this.coreDumpTransfer;
+        if (!transfer) {
+            throw new Error("No core dump transfer is in progress");
+        }
+        if (!Number.isInteger(expectedSize) || expectedSize < 0) {
+            throw new Error(`Invalid core dump size: ${expectedSize}`);
+        }
+
+        transfer.expectedSize = expectedSize;
+        this.completeCoreDumpTransferIfReady();
+    }
+
+    handleBinaryData(data) {
+        const transfer = this.coreDumpTransfer;
+        if (!transfer) {
+            const offset = data.length >= 5
+                ? (data[1] | (data[2] << 8) |
+                    (data[3] << 16) | (data[4] << 24)) >>> 0
+                : null;
+            const signature = `${data[0]}:${offset}:${data.length}`;
+            if (this.unexpectedBinarySignature != signature) {
+                console.warn("Received unexpected binary data", {
+                    domain: data[0],
+                    offset,
+                    packetLength: data.length,
+                    payloadLength: Math.max(0, data.length - 5),
+                    hexPrefix: Buffer.from(data.subarray(0, Math.min(data.length, 13))).toString('hex')
+                });
+                this.unexpectedBinarySignature = signature;
+            }
+            return;
+        }
+        this.unexpectedBinarySignature = null;
+        if (data.length < 5 || data[0] != 3) {
+            console.warn(`Received unexpected binary data domain: ${data[0]}`);
+            return;
+        }
+
+        const offset = (data[1] | (data[2] << 8) |
+            (data[3] << 16) | (data[4] << 24)) >>> 0;
+        const payload = new Uint8Array(data.subarray(5));
+        const duplicateOffset = transfer.chunks.some(chunk => chunk.offset == offset);
+        if (duplicateOffset) {
+            console.warn(`Ignoring duplicate core dump chunk at offset ${offset}`);
+            return;
+        }
+        if (transfer.expectedSize !== null &&
+            offset + payload.length > transfer.expectedSize) {
+            this.abortCoreDumpTransfer(
+                new Error(`Core dump chunk at offset ${offset} exceeds expected size ${transfer.expectedSize}`)
+            );
+            return;
+        }
+
+        transfer.chunks.push({ offset, data: payload });
+        transfer.chunks.sort((a, b) => a.offset - b.offset);
+        transfer.receivedBytes += payload.length;
+        this.state.diagPctComplete += transfer.progressPerByte * payload.length;
+        this.updateUI();
+
+        console.log("Received domain: " + data[0] + " offset: " + offset + " bin data bytes: " + data.byteLength + " total bytes received: " + transfer.receivedBytes);
+        this.completeCoreDumpTransferIfReady();
+    }
+
+    completeCoreDumpTransferIfReady() {
+        const transfer = this.coreDumpTransfer;
+        if (!transfer || transfer.expectedSize === null ||
+            transfer.receivedBytes < transfer.expectedSize) {
+            return;
+        }
+        if (transfer.receivedBytes > transfer.expectedSize) {
+            this.abortCoreDumpTransfer(
+                new Error(`Received ${transfer.receivedBytes} bytes for a ${transfer.expectedSize}-byte core dump`)
+            );
+            return;
+        }
+
+        const assembledData = new Uint8Array(transfer.expectedSize);
+        let expectedOffset = 0;
+        for (const chunk of transfer.chunks) {
+            if (chunk.offset != expectedOffset) {
+                return;
+            }
+            assembledData.set(chunk.data, chunk.offset);
+            expectedOffset += chunk.data.length;
+        }
+        if (expectedOffset != transfer.expectedSize) {
+            return;
+        }
+
+        clearTimeout(transfer.timeout);
+        this.coreDumpTransfer = null;
+        transfer.resolve(assembledData);
+    }
+
+    abortCoreDumpTransfer(error) {
+        const transfer = this.coreDumpTransfer;
+        if (!transfer) {
+            return;
+        }
+        clearTimeout(transfer.timeout);
+        this.coreDumpTransfer = null;
+        transfer.reject(error);
     }
 
     enqueueGattOperation(operation, characteristic) {
@@ -763,8 +864,8 @@ class BLECentral
         const deviceLifetimeCrashes = crashSummary["lifetc"];
 
         // create a root tmp working dir we'll create our crash directory tree inside
-        const rootCrashFolderName = `cr2-${deviceSerial}-${deviceLifetimeCrashes}-${this.getDateTimeString()}`;
-        const rootCrashFolderPath = `${this.crashUploadsFolder}/${rootCrashFolderName}`;
+        const rootCrashFolderName = `rsdiag-${deviceSerial}-${this.getDateTimeString()}`;
+        const rootCrashFolderPath = `${this.diagnosticsTempFolder}/${rootCrashFolderName}`;
 
         if (fs.existsSync(rootCrashFolderPath)){
             fs.rmSync(rootCrashFolderPath, { recursive: true, force: true });
@@ -813,6 +914,7 @@ class BLECentral
 
             // loop over all the valid crash indices getthing the crash info and core dump for each
             for (let i = 0; i < crashIndicesList.length; i++) {
+                const crashStartProgress = this.state.diagPctComplete;
 
                 this.state.diagStateDesc = `Collecting crash ${i+1} of ${crashIndicesList.length}`;
                 this.updateUI();
@@ -828,12 +930,22 @@ class BLECentral
                         id: crashIndicesList[i]
                     }
                 };
-                rsp = await this.sendJSONAndWaitForReply(getCrashDataReq);
-                if ("error" in rsp) {
-                    console.error("Get crash data error: " + rsp["error"]["message"]);
+                try {
+                    rsp = await this.sendJSONAndWaitForReply(getCrashDataReq);
+                } catch (error) {
+                    console.error("Get crash data error: " + error.message);
+                    fs.writeFileSync(crashFolderPath + '/crash-info.err.txt', error.message, 'utf8');
+                    rsp = {error: {message: error.message}};
                 }
-                const crashInfo = rsp["result"]["info"];
-                fs.writeFileSync(crashFolderPath + '/crash-info.json', JSON.stringify(crashInfo), 'utf8');
+                if ("error" in rsp) {
+                    if (!fs.existsSync(crashFolderPath + '/crash-info.err.txt')) {
+                        console.error("Get crash data error: " + rsp["error"]["message"]);
+                        fs.writeFileSync(crashFolderPath + '/crash-info.err.txt', rsp["error"]["message"], 'utf8');
+                    }
+                } else {
+                    const crashInfo = rsp["result"]["info"];
+                    fs.writeFileSync(crashFolderPath + '/crash-info.json', JSON.stringify(crashInfo), 'utf8');
+                }
 
                 const crashInfoProgressShare = 0.2;
 
@@ -847,34 +959,35 @@ class BLECentral
                         id: crashIndicesList[i]
                     }
                 };
-                rsp = await this.sendJSONAndWaitForReply(getCoreDumpReq);
-                if ("error" in rsp) {
-                    console.error("Get core dump request error: " + rsp["error"]["message"]);
-                    this.state.diagPctComplete += (1 - crashInfoProgressShare) * perCrashPct;
-                    this.updateUI();
-                    fs.writeFileSync(crashFolderPath + '/dump.core.err.txt', rsp["error"]["message"], 'utf8');
-                } else {
+                const coreProgressShare = 1 - crashInfoProgressShare;
+                const coreDumpPromise = this.beginCoreDumpTransfer(0);
+                try {
+                    rsp = await this.sendJSONAndWaitForReply(getCoreDumpReq);
+                    if ("error" in rsp) {
+                        throw new Error(rsp["error"]["message"]);
+                    }
 
-                    this.receivingData = new Uint8Array();
-                    this.receivingCoreDumpSize = rsp["result"]["size"];
-                    this.coreDataRxPerByteProgressPct = (1 - crashInfoProgressShare) * perCrashPct / this.receivingCoreDumpSize;
-                    console.log("Receiving core dump of size " + this.receivingCoreDumpSize);
+                    const expectedSize = rsp["result"]["size"];
+                    this.coreDumpTransfer.progressPerByte = expectedSize > 0
+                        ? coreProgressShare * perCrashPct / expectedSize
+                        : 0;
+                    this.state.diagPctComplete += this.coreDumpTransfer.progressPerByte *
+                        this.coreDumpTransfer.receivedBytes;
+                    console.log("Receiving core dump of size " + expectedSize);
+                    this.setCoreDumpExpectedSize(expectedSize);
 
-                    this.coreDumpPromise = new Promise((resolve, reject) => {
-                        this.coreDumpRcvResolve = function() { resolve() };
-                        this.coreDumpRcvReject = function() { reject() };
-                    })
-                    .then(
-                        result => console.log('Coredump promise succeeded!'),
-                        error => console.log('Coredump promise FAILED')
-                    );
-                    await this.coreDumpPromise;
-
-                    const coreDumpData = this.receivingData;
-
+                    const coreDumpData = await coreDumpPromise;
                     console.log(`Finished receiving crash ${crashIndicesList[i]}`);
                     fs.writeFileSync(crashFolderPath + '/dump.core', coreDumpData, 'binary');
+                } catch (error) {
+                    this.abortCoreDumpTransfer(error);
+                    coreDumpPromise.catch(() => {});
+                    console.error("Get core dump error: " + error.message);
+                    fs.writeFileSync(crashFolderPath + '/dump.core.err.txt', error.message, 'utf8');
                 }
+
+                this.state.diagPctComplete = crashStartProgress + perCrashPct;
+                this.updateUI();
             }
         }
         // no crashes to collect, just current logs and info
@@ -910,189 +1023,67 @@ class BLECentral
         this.state.diagState = "compressing";
         this.updateUI();
 
-        // zip the crash folder
+        // Zip the crash folder.
         const zipFilename = rootCrashFolderPath + '.zip';
-        var output = fs.createWriteStream(zipFilename);
-        var archive = archiver('zip');
-        archive.pipe(output);
-        archive.directory(rootCrashFolderPath, false);
-        archive.finalize();
+        try {
+            await new Promise((resolve, reject) => {
+                const output = fs.createWriteStream(zipFilename);
+                const archive = archiver('zip');
 
-        // Wait for the zip file to be written to disk, then upload it to S3
-        output.on('close', async() => {
+                output.on('close', resolve);
+                output.on('error', reject);
+                archive.on('error', reject);
+                archive.pipe(output);
+                archive.directory(rootCrashFolderPath, false);
+                archive.finalize().catch(reject);
+            });
 
-            console.log("Wrote zip file to " + zipFilename + " of size " + fs.statSync(zipFilename).size + " bytes, uploading to S3 bucket...");
-
-            // delete the uncompressed folder
+            console.log("Wrote zip file to " + zipFilename + " of size " + fs.statSync(zipFilename).size + " bytes.");
             fs.rmSync(rootCrashFolderPath, { recursive: true, force: true });
 
-            // have the DUT generate a signature that the server will use to verify authenticity
-            const getSigReq = {
-                method: "diag.genSig"
-            };
-            const genSigRsp = await this.sendJSONAndWaitForReply(getSigReq);
-            console.log(genSigRsp);
-            if ("error" in genSigRsp) {
-                this.state.error = "ERROR: " + genSigRsp["error"]["msg"] + " (" + genSigRsp["error"]["code"] + ")";
-                this.updateUI();
-                return;
-            }
-
-            // save the signature to disk in case we are offline and will need it later
-            fs.writeFileSync(rootCrashFolderPath + '.sig', JSON.stringify(genSigRsp["result"]), 'utf8');
-
-            console.log("Resolving google to check for internet...");
-            let internetAvailable = await this.internetAvailable();
-
-            console.log("Internet connected: " + internetAvailable);
-
-            if (!internetAvailable) {
-                this.state.diagState = "offline";
-                this.state.diagPendingUploads = this.getNumCrashReportsToUpload();
-                this.updateUI();
-                this.attemptCrashReportsUpload();
-                return;
-            }
-
-            this.state.diagState = "uploading";
+            this.state.diagPctComplete = 100;
+            this.state.diagState = "saving";
             this.updateUI();
 
-            await this.attemptCrashReportsUpload();
-        });
-    }
+            const saveResult = await dialog.showSaveDialog(mainWindow, {
+                title: 'Save Diagnostic Report',
+                defaultPath: path.join(app.getPath('documents'), path.basename(zipFilename)),
+                filters: [{ name: 'ZIP files', extensions: ['zip'] }]
+            });
 
-    async internetAvailable()
-    {
-        return !!await require('dns').promises.resolve('google.com').catch(()=>{});
-    }
-
-    async uploadCR2WithSignature(cr2FilePath, challenge, signature)
-    {
-        const { cr2Dir, cr2ZipName } = path.parse(cr2FilePath);
-        const params = {
-            challenge: challenge,
-            signature: signature,
-            uuid: path.basename(cr2FilePath)
-        };
-        console.log(params);
-
-        // hit our endpoint to generate an upload URL for our S3 bucket
-        await axios.get('https://t447nh735g.execute-api.us-east-1.amazonaws.com/get-cr2-upload-url', {
-            params: params
-            })
-            .then((response) => {
-                const uploadUrl = response["data"]["url"];
-                console.log("Upload URL: " + uploadUrl);
-
-                // and do the upload
-                const options = {
-                    headers: {
-                        'Content-Type': 'application/octet-stream',
-                        'Content-Length': fs.statSync(cr2FilePath).size,
-                    }
-                };
-                const fileStream = fs.createReadStream(cr2FilePath);
-                return axios.put(uploadUrl, fileStream, options);
-            })
-            .then(response => {
-                console.log(response.status);
-                this.state.diagState = "complete";
-                this.updateUI();
-            })
-    }
-
-    getNumCrashReportsToUpload()
-    {
-        let cr2Count = 0;
-        try {
-            const files = fs.readdirSync(this.crashUploadsFolder);
-        
-            for (const file of files) {
-                const filePath = path.join(this.crashUploadsFolder, file);
-
-                if (path.extname(filePath) != '.zip') {
-                    continue;
-                }
-                const { dir, name } = path.parse(filePath);
-                const fileWithoutExt = path.join(dir, name);
-                const sigFilePath = fileWithoutExt + '.sig';
-                if (fs.existsSync(sigFilePath)) {
-                    cr2Count++;
-                }
+            if (saveResult.canceled || !saveResult.filePath) {
+                console.log("Diagnostics save cancelled");
+                this.finishDiagnostics();
+                return;
             }
-        } catch (err) {
-        }
-        return cr2Count;
-    }
 
-    async uploadCrashReports()
-    {
-        try {
-            const files = fs.readdirSync(this.crashUploadsFolder);
-        
-            for (const file of files) {
-                const filePath = path.join(this.crashUploadsFolder, file);
+            const destinationPath = saveResult.filePath.toLowerCase().endsWith('.zip')
+                ? saveResult.filePath
+                : saveResult.filePath + '.zip';
+            await fs.promises.copyFile(zipFilename, destinationPath);
+            console.log("Saved diagnostics to " + destinationPath);
+            this.state.diagState = "complete";
+            this.updateUI();
 
-                if (path.extname(filePath) != '.zip') {
-                    continue;
-                }
-
-                const { dir, name } = path.parse(filePath);
-                const fileWithoutExt = path.join(dir, name);
-                const sigFilePath = fileWithoutExt + '.sig';
-
-                const sigExists = fs.existsSync(sigFilePath);
-
-                if (sigExists) {
-                    const sigData = JSON.parse(fs.readFileSync(sigFilePath));
-                    console.log("Sig data " + sigData + "zip file path: " + filePath);
-                    await this.uploadCR2WithSignature(filePath, sigData["challenge"], sigData["signature"]);
-
-                    fs.rmSync(filePath);
-                    fs.rmSync(sigFilePath);
-
-                    this.state.diagPendingUploads = this.getNumCrashReportsToUpload();
-                    this.updateUI();
-                } else {
-                    fs.rmSync(filePath);
-                }
-            }
-        } catch (err) {
-            console.error(err);
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            this.finishDiagnostics();
+        } catch (error) {
+            console.error("Failed to save diagnostics: ", error);
+            this.state.error = "Failed to save diagnostics: " + error.message;
+            this.finishDiagnostics();
+        } finally {
+            fs.rmSync(rootCrashFolderPath, { recursive: true, force: true });
+            fs.rmSync(zipFilename, { force: true });
         }
     }
 
-    async delayDiagIdleState()
+    finishDiagnostics()
     {
-        await new Promise(resolve => setTimeout(resolve, 1500));
         this.state.diagState = "idle";
+        this.state.diagStateDesc = "";
+        this.state.diagPctComplete = 0;
         this.updateUI();
-    }
-
-    async attemptCrashReportsUpload()
-    {
-        if (!this.delayRetryingUploads) {
-            this.delayRetryingUploads = true;
-
-            this.internetAvailable()
-                .then(internetAvail => {
-                    if (internetAvail) {
-                        console.log("Internet became available, attempting uploads...");
-                        return this.uploadCrashReports();
-                    } else {
-                        console.log("Internet unavailable, delaying upload attempt");
-                        return new Promise(resolve => setTimeout(resolve, 5000));
-                    }
-                })
-                .then( _ => {
-                    this.delayRetryingUploads = false;
-                    if (this.getNumCrashReportsToUpload() > 0) {
-                        this.attemptCrashReportsUpload();
-                    } else {
-                        this.delayDiagIdleState();
-                    }
-                });
-        }
+        mainWindow.webContents.send('diagnostics-finished');
     }
 
     async customerInfoInputFinished(data)

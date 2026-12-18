@@ -9,6 +9,7 @@
 #include "esp_bt_defs.h"
 
 #include <functional>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include <array>
@@ -45,7 +46,7 @@ void addBinaryDataHandler(uint8_t domain, BinaryDataHandler handler);
 
 void send(nlohmann::json const& msg);
 
-void sendFile(uint8_t domain, std::unique_ptr<std::ifstream>&& binaryFile);
+void sendFile(uint8_t domain, std::shared_ptr<std::ifstream> binaryFile);
 
 void setDisabled(bool disabled);
 
