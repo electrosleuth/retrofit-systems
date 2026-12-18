@@ -17,6 +17,8 @@
     const CX = 40;
     const CY = 40;
     const SEGMENTS = 24;
+    // Always mark at least this many top segments as the red zone.
+    const MIN_RED_SEGMENTS = 2;
 
     function point(angle_deg: number) {
         const a = ((angle_deg - 90) * Math.PI) / 180;
@@ -34,6 +36,10 @@
     const segment_deg = SWEEP / SEGMENTS;
     const fraction = $derived(celsius === null ? 0 : Math.min(1, Math.max(0, (celsius - min) / (max - min))));
     const lit = $derived(Math.round(fraction * SEGMENTS));
+    // Red zone: segments starting at or above `critical`, and never fewer than the top two.
+    const red_from = $derived(
+        Math.min(SEGMENTS - MIN_RED_SEGMENTS, Math.ceil(((critical - min) / (max - min)) * SEGMENTS))
+    );
     const tone = $derived(
         celsius === null ? 'vfd' : celsius >= critical ? 'red' : celsius >= warn ? 'amber' : 'vfd'
     );
@@ -42,7 +48,7 @@
 <div class="gauge {tone}">
     <svg viewBox="0 0 80 72" aria-hidden="true">
         {#each { length: SEGMENTS } as _, i (i)}
-            <path class="segment" class:lit={i < lit} d={arc(start + i * segment_deg + 1.2, start + (i + 1) * segment_deg - 1.2)} />
+            <path class="segment" class:lit={i < lit} class:red-zone={i >= red_from} d={arc(start + i * segment_deg + 1.2, start + (i + 1) * segment_deg - 1.2)} />
         {/each}
     </svg>
     <div class="readout">
@@ -77,6 +83,16 @@
     .segment.lit {
         stroke: var(--tone);
         filter: drop-shadow(0 0 2px color-mix(in srgb, var(--tone) 70%, transparent));
+    }
+
+    /* Red zone stays visible when unlit, like a redline on a dash gauge. */
+    .segment.red-zone {
+        stroke: color-mix(in srgb, var(--led-red) 28%, transparent);
+    }
+
+    .segment.red-zone.lit {
+        stroke: var(--led-red);
+        filter: drop-shadow(0 0 2px color-mix(in srgb, var(--led-red) 70%, transparent));
     }
 
     .readout {
