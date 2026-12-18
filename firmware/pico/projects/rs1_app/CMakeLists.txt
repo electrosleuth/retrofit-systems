@@ -71,6 +71,7 @@ set(CMAKE_BUILD_TYPE Release)
 target_include_directories(rs1_app PUBLIC
     ${ESCOMPONENTS_DIR}
     ${ESCOMPONENTS_DIR}/electrosleuth/include
+    ${ESCOMPONENTS_DIR}/elog/include
     ${ESCOMPONENTS_DIR}/magic_enum/git/include
     ${ESCOMPONENTS_DIR}/emio/git/include
     ${MAGIC_ENUM_DIR}/include

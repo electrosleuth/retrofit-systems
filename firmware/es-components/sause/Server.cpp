@@ -16,7 +16,7 @@
 #include "Client.h"
 #include "GainSmoother.h"
 #include "PrivTypes.h"
-#include "SSLog.h"
+#include "LogTags.h"
 #include "ESP32Allocators.h"
 
 // stl/libc
@@ -28,8 +28,6 @@ namespace sause {
 namespace server {
 
 using namespace std;
-
-#define SVRLOGTAG "SAUSVR"
 
 // set true to enable NaN check at various points in the server render call
 #define SAUSE_NANS_CHECK    1
@@ -184,11 +182,11 @@ public:
     void start()
     {
         uint8_t bitsPerSample = byteWidthForDepth(mFormat.bitDepth) * 8;
-        SSLogInfo(SVRLOGTAG, "Starting sause audio server with HW format: {}-in {}-out {}Hz {}-bit {} frame period",
+        elogi(kServerLogTag, "Starting sause audio server with HW format: {}-in {}-out {}Hz {}-bit {} frame period",
             mNumDriverInputs, mNumDriverOutputs, mFormat.sampleRate, bitsPerSample, mFormat.bufferSize);
 
         if (mNumDriverInputs != mFormat.numInChannels || mNumDriverOutputs != mFormat.numOutChannels) {
-            SSLogInfo(SVRLOGTAG, "Client channel presentation: {}-in {}-out", mFormat.numInChannels, mFormat.numOutChannels);
+            elogi(kServerLogTag, "Client channel presentation: {}-in {}-out", mFormat.numInChannels, mFormat.numOutChannels);
         }
         
         // create our incoming message queue and start a task to service it
@@ -244,7 +242,7 @@ public:
             mOutputVolSmoother = nullptr;
         } else {
             mOutputVolSmoother = intram_make_unique<GainSmoother>(mFormat.sampleRate, 250.f, 0.f);
-            SSLogInfo(SVRLOGTAG, "Using software volume control");
+            elogi(kServerLogTag, "Using software volume control");
         }
 
         startHWForFormat(lowerFmt);
@@ -259,7 +257,7 @@ public:
 
     void stop()
     {
-        SSLogInfo(SVRLOGTAG, "Stopping server...");
+        elogi(kServerLogTag, "Stopping server...");
 
         mStopTriggered = true;
 
@@ -268,7 +266,7 @@ public:
         }
 
         stopI2S();
-        SSLogInfo(SVRLOGTAG, "Server stopped");
+        elogi(kServerLogTag, "Server stopped");
     }
 
     float getOutputSignalLevel(uint16_t channel)
@@ -638,13 +636,13 @@ private:
         using Type = msg::ToServer::XRunReport::Type;
         switch (msg.type) {
             case Type::dmaRxOverrun:
-                SSLogWarn(SVRLOGTAG, "DMA Rx overrun!");
+                elogw(kServerLogTag, "DMA Rx overrun!");
                 break;
             case Type::dmaTxUnderrun:
-                SSLogWarn(SVRLOGTAG, "DMA Tx underrun!");
+                elogw(kServerLogTag, "DMA Tx underrun!");
                 break;
             case Type::clientMissedDeadline:
-                SSLogWarn(SVRLOGTAG, "Client session {} missed deadline", msg.sessionId);
+                elogw(kServerLogTag, "Client session {} missed deadline", msg.sessionId);
                 break;
             default:
                 break;
@@ -691,7 +689,7 @@ private:
         }
 
         if (bytes_read != size)
-            SSLogError(SVRLOGTAG, "I2S Read {}", bytes_read);
+            eloge(kServerLogTag, "I2S Read {}", bytes_read);
 
         if (outData) {
             if (mFormat.bitDepth == BitDepth::_16bit) {
@@ -735,7 +733,7 @@ private:
             return;
         }
         if (bytes_written != size)
-            SSLogError(SVRLOGTAG, "I2S wrote {}", bytes_written);
+            eloge(kServerLogTag, "I2S wrote {}", bytes_written);
     }
 
     uint8_t allocateClientIndex()
@@ -822,7 +820,7 @@ private:
         mClientCtxs[clientIdx].sessionId = mSessionId++;
         mClientCtxs[clientIdx].state = ClientState::deactivated;
 
-        SSLogTrace(SVRLOGTAG, "Client {} activating. Idx={} Session={}", client.name, clientIdx, mClientCtxs[clientIdx].sessionId);
+        elogt(kServerLogTag, "Client {} activating. Idx={} Session={}", client.name, clientIdx, mClientCtxs[clientIdx].sessionId);
 
         // bool otherFGClientActive = false;
         RTClientCtx* otherActiveFGClient = nullptr;
@@ -928,14 +926,14 @@ private:
         // if a client gets deallocated before it ever finishes allocation, we don't want to update its state to activated here. The allocation
         // completion is irrelevant to us in this case, just wait for the dealloc confirmation shortly after
         if (cli.state != ClientState::allocationPending) {
-            SSLogWarn(SVRLOGTAG, "Session={} allocated but state is {}", cli.sessionId, (uint8_t)cli.state);
+            elogw(kServerLogTag, "Session={} allocated but state is {}", cli.sessionId, (uint8_t)cli.state);
             return;
         }
         
         cli.state = ClientState::activated;
         cli.gainSmoother.setTargetdB(0.f);
 
-        SSLogTrace(SVRLOGTAG, "Session={} finished allocation, starting", msg.sessionId);
+        elogt(kServerLogTag, "Session={} finished allocation, starting", msg.sessionId);
     }
 
     void handleClientFinishedDeallocation(msg::ToServer::Deallocated const& msg)

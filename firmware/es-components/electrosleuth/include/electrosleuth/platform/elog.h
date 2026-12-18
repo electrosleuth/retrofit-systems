@@ -9,6 +9,7 @@
 #pragma once
 
 #include "emio/emio.hpp"
+#include "elog/history.h"
 
 #include "esp_timer.h"
 
@@ -28,14 +29,11 @@ namespace log {
 
 #define ELOG_MAX_COMPILE_LVL   ELOG_LEVEL_DEBUG
 
-// read the entire historical contents of the log
-std::string readBuffer();
-
-void init();
-
-void registerESPIDFRedirect();
-
-void writeToBuffer(std::string const& str);
+// Transitional: the RAM history buffer now lives in the shared elog component.
+inline std::string readBuffer() { return ::elog::history::read(); }
+inline void init() { ::elog::history::init(); }
+inline void registerESPIDFRedirect() { ::elog::history::capture_esp_idf_logs(); }
+inline void writeToBuffer(std::string const& str) { ::elog::history::write(str); }
 
 inline void doLog(char prefix, std::string&& subsystem, std::string&& logStr)
 {
@@ -47,7 +45,7 @@ inline void doLog(char prefix, std::string&& subsystem, std::string&& logStr)
     emio::format_to(buf, "{} {:>8} {:>6} {:>4}.{:03} {}\n", prefix, status.pcTaskName, subsystem, nowMS / 1000, (nowMS % 1000), logStr).value();
     emio::print("{}", buf.view());
 
-    writeToBuffer(std::string(buf.view()));
+    ::elog::history::write(buf.view());
 }
 
 }

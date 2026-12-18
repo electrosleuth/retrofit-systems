@@ -8,7 +8,7 @@
 
 #include <stdint.h>
 #include "FreeRTOS.h"
-#include "elog.h"
+#include "elog/elog.h"
 
 // ╔═══════════════════════════════════════════════════════════════════════════════════╗
 // ║                           PERIPHERAL RESOURCE ALLOCATION                          ║

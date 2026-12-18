@@ -1,26 +1,54 @@
 //
-// rplog.h
+//  elog.h
+//
+//  Shared logging facility for Electrosleuth firmware (ESP-IDF and Pico SDK).
 //
 //  Created by Jay Coggin on 9/26/24.
 //  SPDX-FileCopyrightText: 2024 Jay Coggin <jay@electrosleuth.com>
-//  SPDX-License-Identifier: GPL-3.0-or-later
+//  SPDX-License-Identifier: MPL-2.0
 //
 
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include "emio/emio.hpp"
+
+// ---- platform selection --------------------------------------------------------------------
+#if defined(ESP_PLATFORM)
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "elog/history.h"
+#include <cstdio>
+#define ELOG_HAS_FREERTOS 1
+// ESP-IDF reserves TLS index 0 for pthreads. configNUM_THREAD_LOCAL_STORAGE_POINTERS is doubled
+// when deletion callbacks are enabled, so the usable slot count comes from the Kconfig value.
+#define ELOG_TLS_SLOTS CONFIG_FREERTOS_THREAD_LOCAL_STORAGE_POINTERS
+#ifndef ELOG_TLS_INDEX
+#define ELOG_TLS_INDEX 1
+#endif
+#elif defined(LIB_PICO_STDLIB)
+#include "pico/stdlib.h"
 #if LIB_FREERTOS_KERNEL
 #include "FreeRTOS.h"
 #include "task.h"
+#define ELOG_HAS_FREERTOS 1
+#define ELOG_TLS_SLOTS configNUM_THREAD_LOCAL_STORAGE_POINTERS
+#ifndef ELOG_TLS_INDEX
+#define ELOG_TLS_INDEX 0
 #endif
-#include "pico/stdlib.h"
-#include "pico/util/queue.h"
-#include <algorithm>
-#include <array>
-#include <cstdarg>
-#include <span>
-#include <string>
-#include <string_view>
-#include "emio/emio.hpp"
+#endif
+#else
+#error "elog: unsupported platform (expected ESP-IDF or Pico SDK)"
+#endif
+
+#ifndef ELOG_HAS_FREERTOS
+#define ELOG_HAS_FREERTOS 0
+#endif
 
 #define ELOG_LEVEL_NONE    0
 #define ELOG_LEVEL_ERROR   1
@@ -85,13 +113,11 @@ struct Tag {
     std::string_view color;
 };
 
-#if LIB_FREERTOS_KERNEL
-// FreeRTOS thread-local storage slot holding each task's label color.
-#ifndef ELOG_TLS_INDEX
-#define ELOG_TLS_INDEX 0
-#endif
-static_assert(configNUM_THREAD_LOCAL_STORAGE_POINTERS > ELOG_TLS_INDEX,
-              "elog task colors need configNUM_THREAD_LOCAL_STORAGE_POINTERS > ELOG_TLS_INDEX");
+#if ELOG_HAS_FREERTOS
+// Each task's label color lives in FreeRTOS thread-local storage slot ELOG_TLS_INDEX.
+static_assert(ELOG_TLS_SLOTS > ELOG_TLS_INDEX,
+              "elog task colors need a free FreeRTOS thread-local storage slot at ELOG_TLS_INDEX "
+              "(ESP-IDF: CONFIG_FREERTOS_THREAD_LOCAL_STORAGE_POINTERS >= 2)");
 
 // Sets the color used for a task's name in log lines (defaults to the calling task). Only the
 // address of `color` is stored, so it must be a long-lived constant such as elog::ansi::cyan.
@@ -105,18 +131,38 @@ void set_task_color(const std::string_view&& color, TaskHandle_t task = nullptr)
 
 namespace detail {
 
-// emio buffer that formats into a small stack cache and hands it straight to Pico stdio (same
-// path as the SDK printf, bypassing newlib's FILE layer and its heap-allocated stdout buffer).
-// Lines that fit in the cache go out in one stdio write, so they won't interleave with other
+inline uint32_t uptime_ms() noexcept
+{
+#if defined(ESP_PLATFORM)
+    return static_cast<uint32_t>(esp_timer_get_time() / 1000);
+#else
+    return to_ms_since_boot(get_absolute_time());
+#endif
+}
+
+// Sends one chunk of a formatted log line to every output.
+inline void write_out(std::string_view chunk) noexcept
+{
+#if defined(ESP_PLATFORM)
+    std::fwrite(chunk.data(), 1, chunk.size(), stdout);
+    history::write(chunk);
+#else
+    // same path as the SDK printf, bypassing newlib's FILE layer and its heap-allocated stdout buffer
+    stdio_put_string(chunk.data(), static_cast<int>(chunk.size()), false, true);
+#endif
+}
+
+// emio buffer that formats into a small stack cache and hands it to the platform outputs.
+// Lines that fit in the cache go out in one write, so they won't interleave with other
 // tasks' output; longer lines are written in chunks instead of being truncated or failing.
-class Stdio_Buffer final : public emio::buffer {
+class Line_Buffer final : public emio::buffer {
 public:
-    Stdio_Buffer() noexcept { set_write_area(cache_); }
+    Line_Buffer() noexcept { set_write_area(cache_); }
 
     void flush() noexcept
     {
         if (const size_t used = get_used_count(); used > 0) {
-            stdio_put_string(cache_.data(), static_cast<int>(used), false, true);
+            write_out({cache_.data(), used});
         }
         set_write_area(cache_);
     }
@@ -173,13 +219,13 @@ inline void write_label(emio::buffer& buf, std::string_view name, std::string_vi
 [[gnu::noinline]] inline void vlog(char prefix, std::string_view color, const Tag* tag, const emio::format_args& args,
                                    const uint8_t* data = nullptr, size_t data_len = 0) noexcept
 {
-    const uint32_t now_ms = to_ms_since_boot(get_absolute_time());
-    Stdio_Buffer buf;
+    const uint32_t now_ms = uptime_ms();
+    Line_Buffer buf;
     (void)emio::format_to(buf, "{}{}{}", color, prefix, ansi::reset);
     if (tag != nullptr) {
         write_label(buf, tag->name, tag->color, true);
     }
-#if LIB_FREERTOS_KERNEL
+#if ELOG_HAS_FREERTOS
     else if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) {
         auto* task_color = static_cast<const std::string_view*>(pvTaskGetThreadLocalStoragePointer(nullptr, ELOG_TLS_INDEX));
         write_label(buf, pcTaskGetName(nullptr), task_color ? *task_color : std::string_view{}, false);

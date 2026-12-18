@@ -7,7 +7,7 @@
 #pragma once
 
 #include "electrosleuth/utility/Timer.h"
-#include "elog.h"
+#include "elog/elog.h"
 #include "crp_platform.h"
 
 #include "pico/stdlib.h"

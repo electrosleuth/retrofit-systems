@@ -16,7 +16,7 @@
 #include "hardware/clocks.h"
 #include "hardware/adc.h"
 
-#include "elog.h"
+#include "elog/elog.h"
 #include "twac/twac_vendor_types.h"
 #include "electrosleuth/utility/Timer.h"
 

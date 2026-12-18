@@ -17,7 +17,7 @@
 #include "hardware/adc.h"
 
 #include "app_statics.h"
-#include "elog.h"
+#include "elog/elog.h"
 #include "crp_platform.h"
 #include "integrations.h"
 

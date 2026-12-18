@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "elog.h"
+#include "elog/elog.h"
 #include "hardware/pio.h"
 #include "hardware/dma.h"
 

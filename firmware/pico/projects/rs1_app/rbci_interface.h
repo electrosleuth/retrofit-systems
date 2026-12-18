@@ -7,7 +7,7 @@
 #pragma once
 
 #include "crp_platform.h"
-#include "elog.h"
+#include "elog/elog.h"
 #include "electrosleuth/platform/static_rtos.h"
 
 #include <hardware/uart.h>

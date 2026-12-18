@@ -15,7 +15,7 @@
 #include "PrivTypes.h"
 #include "FractionalSRC.h"
 #include "SampleRateConverter.h"
-#include "SSLog.h"
+#include "LogTags.h"
 #include "ESP32Allocators.h"
 #include <assert.h>
 #include "esp_timer.h"
@@ -33,8 +33,6 @@
 namespace sause {
 
 using namespace std;
-
-#define SCLOGTAG    "SAUCLI"
 
 class ClientImpl
 {
@@ -110,7 +108,7 @@ public:
         mState = State::activating;
 
         if (xQueueSend(server::getRealtimeQueue(), &msg, 10 / portTICK_PERIOD_MS) != pdTRUE) {
-            SSLogError(SCLOGTAG, "activationRequest() send failed");
+            eloge(kClientLogTag, "activationRequest() send failed");
         }
     }
 
@@ -125,7 +123,7 @@ public:
             msg.deactivate.sessionId = mSessionId;
 
             if (xQueueSend(server::getRealtimeQueue(), &msg, 10 / portTICK_PERIOD_MS) != pdTRUE) {
-                SSLogError(SCLOGTAG, "deactivationRequest() send failed");
+                eloge(kClientLogTag, "deactivationRequest() send failed");
             }
         }
     }
@@ -137,7 +135,7 @@ public:
         };
         RTMessage msg = volReq;
         if (xQueueSend(mRTMessageQueue, &msg, 10 / portTICK_PERIOD_MS) != pdTRUE) {
-            SSLogError(SCLOGTAG, "setVolume() send failed");
+            eloge(kClientLogTag, "setVolume() send failed");
         }
     }
 
@@ -162,7 +160,7 @@ public:
     void handleAllocateRequest(msg::ToClient::Allocate const& allocMsg)
     {
         if (allocMsg.error != Error::none) {
-            SSLogError(SCLOGTAG, "Error activating sause client: {}", getString(allocMsg.error).c_str());
+            eloge(kClientLogTag, "Error activating sause client: {}", getString(allocMsg.error));
             if (mCallbacks.allocate) {
                 mCallbacks.allocate(allocMsg.error, 0, 0);
                 mCallbacks.allocate = nullptr;
@@ -197,7 +195,7 @@ public:
             mState = State::running;
             
             if (xQueueSend(server::getRealtimeQueue(), &finishedMsg, 10 / portTICK_PERIOD_MS) != pdTRUE) {
-                SSLogError(SCLOGTAG, "allocated() send failed");
+                eloge(kClientLogTag, "allocated() send failed");
             }
 
         } else {
@@ -207,7 +205,7 @@ public:
 
     void printRAMUsage(std::string checkpoint)
     {
-        SSLogDebug(SCLOGTAG, "Checkpoint: {}. Free RAM Internal: {:.1f} kB, External: {:.1f} kB", checkpoint, (float)esp_get_free_internal_heap_size() / 1000.f,
+        elogd(kClientLogTag, "Checkpoint: {}. Free RAM Internal: {:.1f} kB, External: {:.1f} kB", checkpoint, (float)esp_get_free_internal_heap_size() / 1000.f,
             (float)heap_caps_get_free_size( MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM ) / 1000.f);
     }
 
@@ -231,7 +229,7 @@ public:
         snprintf(strBuf.data(), strBuf.size(), "Client %s dealloc finish", mConfig.name.c_str());
         printRAMUsage(strBuf.data());
 
-        // SSLogDebug(SCLOGTAG, "Client dealloc finished free bytes {}", esp_get_free_heap_size());
+        // elogd(kClientLogTag, "Client dealloc finished free bytes {}", esp_get_free_heap_size());
 
         // send a message back saying we've finished deallocation
         msg::ToServer finishedMsg;
@@ -239,7 +237,7 @@ public:
         finishedMsg.deallocated.sessionId = mSessionId;
 
         if (xQueueSend(server::getRealtimeQueue(), &finishedMsg, 10 / portTICK_PERIOD_MS) != pdTRUE) {
-            SSLogError(SCLOGTAG, "deallocated() send failed");
+            eloge(kClientLogTag, "deallocated() send failed");
         }
 
         // mark that we are now deallocated
@@ -287,7 +285,7 @@ public:
 
         if (mFormat.numInChannels) {
 
-            SSLogInfo(SCLOGTAG, "Configuring input sample rate converter for {}-ch {}->{}Hz. Ratio = {} / {} Max client frames = {}",
+            elogi(kClientLogTag, "Configuring input sample rate converter for {}-ch {}->{}Hz. Ratio = {} / {} Max client frames = {}",
             mFormat.numInChannels, svrFmt.sampleRate, mFormat.sampleRate, mFormat.sampleRate / sampleRateGCD, svrFmt.sampleRate / sampleRateGCD, maxClientFrames);
 
             SampleRateConverter::Config srcConf = {
@@ -321,7 +319,7 @@ public:
                 .padding_dB = -0.5f
             };
 
-            SSLogInfo(SCLOGTAG, "Configuring output fractional sample rate converter for {}-ch {}->{}Hz. Ratio = {} / {} Max client frames = {}",
+            elogi(kClientLogTag, "Configuring output fractional sample rate converter for {}-ch {}->{}Hz. Ratio = {} / {} Max client frames = {}",
             mFormat.numOutChannels, mFormat.sampleRate, svrFmt.sampleRate, svrFmt.sampleRate / sampleRateGCD, mFormat.sampleRate / sampleRateGCD, maxClientFrames);
 
             mOutFracRateConverter = intram_make_unique<SampleRateConverter>(srcConf);

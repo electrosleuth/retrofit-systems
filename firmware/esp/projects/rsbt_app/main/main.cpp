@@ -30,7 +30,6 @@
 #include "electrosleuth/bluetooth/BLEOTA.h"
 #include "electrosleuth/media/MediaCenter.h"
 #include "sause/clients/ToneGenerator.h"
-#include "sause/SSLog.h"
 #include "sause/ESP32Allocators.h"
 #include "sause/Server.h"
 #include "rbci_handler.h"
@@ -165,9 +164,6 @@ public:
         // init logging after crash reporter runs - this blows away pre-crash logs in the ring buffer
         log::init();
         log::registerESPIDFRedirect();
-        sause::log::setCallback([this](string const& logStr) {
-            log::writeToBuffer(logStr);
-        });
 
         heap_caps_register_failed_alloc_callback([](size_t size, uint32_t caps, const char * functionName) {
             printf("##### Malloc failed in \"%s\" ! Size=%u Caps=0x%lX\n", functionName, size, caps);
