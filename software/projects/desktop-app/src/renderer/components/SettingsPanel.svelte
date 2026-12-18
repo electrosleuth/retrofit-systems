@@ -58,24 +58,27 @@
         margin: 4px 0;
     }
 
+    /* Engraved divider between rows */
     .row {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 16px;
-        min-height: 40px;
-        border-bottom: 1px solid var(--border);
+        min-height: 42px;
+        border-bottom: 1px solid rgb(0 0 0 / 0.45);
+        box-shadow: 0 1px 0 rgb(255 255 255 / 0.035);
     }
 
     .row:last-child {
         border-bottom: 0;
+        box-shadow: none;
     }
 
     .name {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        color: var(--text-secondary);
+        color: var(--text);
         font-weight: 500;
     }
 

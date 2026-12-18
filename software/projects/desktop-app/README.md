@@ -24,7 +24,8 @@ for configuring and maintaining an installation.
 - JSON-RPC over a BLE characteristic for commands and status
 - A second BLE characteristic for binary firmware and core-dump transfers
 - [Svelte 5](https://svelte.dev/) + TypeScript for the renderer, built with [Vite](https://vite.dev/)
-- [Barlow](https://fonts.google.com/specimen/Barlow) (bundled via `@fontsource/barlow`) and
+- [Barlow](https://fonts.google.com/specimen/Barlow) and Barlow Semi Condensed (bundled via
+  `@fontsource`), [DSEG7](https://www.keshikan.net/fonts-e.html) for 7-segment readouts, and
   [Lucide](https://lucide.dev/) icons
 - `archiver` for diagnostic ZIP creation
 

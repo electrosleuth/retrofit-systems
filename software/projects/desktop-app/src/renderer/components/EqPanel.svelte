@@ -9,13 +9,7 @@
     import { clamp, format_hz, snap } from '../lib/format';
     import type { Setting } from '../../shared/types';
 
-    const BAND_COLORS = [
-        'var(--accent-purple)',
-        'var(--accent-blue)',
-        'var(--accent-cyan)',
-        'var(--accent-yellow)',
-        'var(--accent-orange)',
-    ];
+    const BAND_COLORS = ['var(--band-1)', 'var(--band-2)', 'var(--band-3)', 'var(--band-4)', 'var(--band-5)'];
     const F_MIN = 20;
     const F_MAX = 20000;
     const FREQ_GRID = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
@@ -146,19 +140,19 @@
             <RotateCcw size={13} /> Flat
         </button>
         {#if has_enable}
-            <span class="label">{enabled ? 'On' : 'Off'}</span>
+            <span class="label switch-label">{enabled ? 'On' : 'Off'}</span>
             <Toggle checked={enabled} label="Enable equalizer" onchange={checked => setting_edits.set('aud.eq.en', checked)} />
         {/if}
     {/snippet}
 
     {#if bands_meta.length}
-        <div class="plot" class:disabled={!enabled} bind:clientWidth={width} bind:clientHeight={height}>
+        <div class="plot glass" class:disabled={!enabled} bind:clientWidth={width} bind:clientHeight={height}>
             <svg bind:this={svg} {width} {height} role="group" aria-label="Equalizer response">
                 <defs>
                     <linearGradient id="eq-fill" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stop-color="var(--brand-primary)" stop-opacity="0.35" />
-                        <stop offset="50%" stop-color="var(--brand-primary)" stop-opacity="0.05" />
-                        <stop offset="100%" stop-color="var(--brand-primary)" stop-opacity="0.35" />
+                        <stop offset="0%" stop-color="var(--vfd)" stop-opacity="0.28" />
+                        <stop offset="50%" stop-color="var(--vfd)" stop-opacity="0.02" />
+                        <stop offset="100%" stop-color="var(--vfd)" stop-opacity="0.28" />
                     </linearGradient>
                 </defs>
 
@@ -196,9 +190,10 @@
                         ondblclick={() => set_band(meta, null, 0)}
                         onkeydown={event => on_key(event, meta, band)}
                     >
-                        <circle class="halo" r="14" />
-                        <circle class="dot" r="8" />
-                        <text class="num" y="3.5" text-anchor="middle">{i + 1}</text>
+                        <circle class="halo" r="15" />
+                        <circle class="cap" r="9" />
+                        <circle class="ring" r="9" />
+                        <text y="3.5" text-anchor="middle">{i + 1}</text>
                         {#if dragging === meta.index}
                             <text class="drag-label num" y="-16" text-anchor="middle">{format_hz(band.freq)} Hz · {gain_text(band.gain)}</text>
                         {/if}
@@ -211,7 +206,7 @@
             {#each bands_meta as meta, i (meta.index)}
                 {@const band = bands[i]}
                 <div class="band" style:--band={BAND_COLORS[i % BAND_COLORS.length]}>
-                    <div class="band-name"><span class="swatch">{i + 1}</span>{meta.name}</div>
+                    <div class="band-name"><span class="swatch" aria-hidden="true"></span>{meta.name}</div>
                     <NumberField
                         label="{meta.name} frequency"
                         value={band.freq}
@@ -243,21 +238,22 @@
 <style>
     .small {
         height: 26px;
-        padding: 0 8px;
-        font-size: 12px;
+        padding: 0 9px;
+        font-size: 11px;
+    }
+
+    .switch-label {
+        color: var(--text-muted);
     }
 
     .plot {
-        position: relative;
         flex: 1;
         min-height: 160px;
-        border-radius: var(--radius-sm);
-        background: var(--bg);
         transition: opacity 150ms;
     }
 
     .plot.disabled {
-        opacity: 0.4;
+        opacity: 0.45;
     }
 
     svg {
@@ -267,25 +263,31 @@
         touch-action: none;
     }
 
+    /* Scope graticule */
     .grid {
-        stroke: var(--border);
+        stroke: var(--vfd-faint);
         stroke-width: 1;
+        stroke-dasharray: 1 3;
     }
 
     .zero {
-        stroke: var(--border-strong);
+        stroke: var(--vfd-dim);
         stroke-width: 1;
+        stroke-dasharray: 2 2;
+        opacity: 0.6;
     }
 
     .axis {
-        fill: var(--text-muted);
+        fill: var(--vfd-dim);
+        font-family: var(--font-label);
         font-size: 10px;
+        letter-spacing: 0.05em;
     }
 
     .band-curve {
         fill: none;
         stroke-width: 1;
-        stroke-opacity: 0.45;
+        stroke-opacity: 0.4;
     }
 
     .fill {
@@ -294,9 +296,9 @@
 
     .total {
         fill: none;
-        stroke: var(--brand-primary);
-        stroke-width: 2.5;
-        filter: drop-shadow(0 0 6px color-mix(in srgb, var(--brand-primary) 60%, transparent));
+        stroke: var(--vfd);
+        stroke-width: 2.25;
+        filter: drop-shadow(0 0 4px var(--vfd));
     }
 
     .handle {
@@ -321,28 +323,38 @@
     .handle:hover .halo,
     .handle:focus-visible .halo,
     .handle.active .halo {
-        fill-opacity: 0.2;
+        fill-opacity: 0.18;
     }
 
-    .dot {
-        fill: var(--band);
-        stroke: var(--bg);
+    /* Knob cap with a colored index ring */
+    .cap {
+        fill: #2a2b31;
+        stroke: #08080a;
+        stroke-width: 1;
+    }
+
+    .ring {
+        fill: none;
+        stroke: var(--band);
         stroke-width: 2;
+        filter: drop-shadow(0 0 3px var(--band));
     }
 
     .handle text {
-        fill: #10111a;
-        font-size: 10px;
-        font-weight: 700;
+        fill: var(--band);
+        font-family: var(--font-seg7);
+        font-size: 8px;
         pointer-events: none;
     }
 
     .handle .drag-label {
-        fill: var(--text);
+        fill: var(--vfd);
+        font-family: var(--font-label);
         font-size: 11px;
         font-weight: 600;
+        letter-spacing: 0.05em;
         paint-order: stroke;
-        stroke: var(--bg);
+        stroke: var(--glass);
         stroke-width: 4px;
     }
 
@@ -364,22 +376,23 @@
         gap: 6px;
         overflow: hidden;
         color: var(--text-secondary);
-        font-size: 12px;
+        font-family: var(--font-label);
+        font-size: 11px;
         font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
         white-space: nowrap;
     }
 
+    /* Band indicator LED */
     .swatch {
-        display: grid;
-        place-items: center;
         flex: none;
-        width: 16px;
-        height: 16px;
+        width: 7px;
+        height: 7px;
         border-radius: 50%;
         background: var(--band);
-        color: #10111a;
-        font-size: 10px;
-        font-weight: 700;
+        box-shadow: 0 0 6px var(--band);
+        font-size: 0;
     }
 
     .empty {

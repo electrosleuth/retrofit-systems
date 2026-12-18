@@ -37,9 +37,9 @@
         {#each utilities.filter(u => u.visible) as utility (utility.id)}
             <Tooltip text={utility.description} align="start">
                 <button class="utility {utility.tone ?? ''}" disabled={!ready} onclick={() => (open = utility.id)}>
-                    <utility.icon size={18} />
+                    <utility.icon size={16} />
                     <span>{utility.label}</span>
-                    {#if utility.badge}<span class="badge num" title="{utility.badge} stored crash reports">{utility.badge}</span>{/if}
+                    {#if utility.badge}<span class="badge" title="{utility.badge} stored crash reports">{utility.badge}</span>{/if}
                 </button>
             </Tooltip>
         {/each}
@@ -62,31 +62,38 @@
         display: flex;
     }
 
+    /* Beveled push button */
     .utility {
         position: relative;
         display: flex;
         flex: 1;
         align-items: center;
-        gap: 8px;
-        height: 38px;
+        gap: 7px;
+        height: 40px;
         padding: 0 10px;
-        border: 1px solid var(--border);
+        border: 1px solid var(--panel-edge);
         border-radius: var(--radius-sm);
-        background: var(--surface-raised);
+        background: linear-gradient(180deg, #303138, #222328);
+        box-shadow:
+            inset 0 1px 0 rgb(255 255 255 / 0.09),
+            0 2px 3px rgb(0 0 0 / 0.45);
         color: var(--text-secondary);
+        font-family: var(--font-label);
+        font-size: 13px;
         font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
         cursor: pointer;
-        transition: border-color 120ms, color 120ms, background 120ms;
     }
 
     .utility:hover:not(:disabled) {
-        border-color: var(--brand-secondary);
-        background: var(--surface-hover);
         color: var(--text);
+        filter: brightness(1.12);
     }
 
-    .utility.danger:hover:not(:disabled) {
-        border-color: var(--danger);
+    .utility:active:not(:disabled) {
+        transform: translateY(1px);
+        box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.6);
     }
 
     .utility:disabled {
@@ -94,18 +101,25 @@
         cursor: not-allowed;
     }
 
+    .utility.danger:hover:not(:disabled) {
+        color: var(--led-red);
+    }
+
     .badge {
         position: absolute;
-        top: -6px;
+        top: -7px;
         right: -6px;
-        min-width: 18px;
+        min-width: 20px;
         height: 18px;
         padding: 0 5px;
-        border-radius: 9px;
-        background: var(--accent-orange);
-        color: #1a1208;
-        font-size: 11px;
-        font-weight: 700;
-        line-height: 18px;
+        border: 1px solid var(--glass-edge);
+        border-radius: 3px;
+        background: var(--glass);
+        color: var(--amber);
+        font-family: var(--font-seg7);
+        font-size: 10px;
+        line-height: 16px;
+        text-align: center;
+        text-shadow: 0 0 5px var(--amber);
     }
 </style>

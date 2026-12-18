@@ -1,6 +1,6 @@
 <script lang="ts">
-    import Timer from '@lucide/svelte/icons/timer';
     import Card from './ui/Card.svelte';
+    import Vfd from './ui/Vfd.svelte';
     import TempGauge from './TempGauge.svelte';
     import { app } from '../lib/app-state.svelte';
     import { centi_to_celsius, format_uptime } from '../lib/format';
@@ -19,6 +19,13 @@
     const rcu_temp = $derived(number_value('s.rtmp'));
     const pcb_temp = $derived(number_value('s.btmp'));
     const uptime = $derived(number_value('s.uptm'));
+    // "2d 04:12:09" -> days shown separately so the clock keeps a fixed width.
+    const uptime_parts = $derived.by(() => {
+        if (uptime === null) return { days: '', clock: '' };
+        const text = format_uptime(uptime);
+        const match = text.match(/^(\d+)d (.*)$/);
+        return match ? { days: match[1], clock: match[2] } : { days: '', clock: text };
+    });
 
     const other = $derived(
         Object.entries(status ?? {})
@@ -36,10 +43,14 @@
         <TempGauge label="RCU" celsius={rcu_temp === null ? null : centi_to_celsius(rcu_temp)} />
         <TempGauge label="Board" celsius={pcb_temp === null ? null : centi_to_celsius(pcb_temp)} />
     </div>
-    <div class="uptime">
-        <Timer size={14} />
+    <div class="uptime glass">
         <span class="label">Uptime</span>
-        <span class="num value">{uptime === null ? '—' : format_uptime(uptime)}</span>
+        <span class="clock">
+            {#if uptime_parts.days}
+                <Vfd text={uptime_parts.days} size={13} /><span class="unit label">d</span>
+            {/if}
+            <Vfd text={uptime_parts.clock} width={6} size={17} />
+        </span>
     </div>
     {#if other.length}
         <dl>
@@ -60,18 +71,24 @@
     .uptime {
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 8px 10px;
-        border-radius: var(--radius-sm);
-        background: var(--bg);
-        color: var(--text-muted);
+        justify-content: space-between;
+        padding: 9px 12px;
     }
 
-    .value {
-        margin-left: auto;
-        color: var(--text);
-        font-size: 15px;
-        font-weight: 600;
+    .uptime > .label {
+        color: var(--vfd-dim);
+        font-size: 10px;
+    }
+
+    .clock {
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+    }
+
+    .unit {
+        margin-right: 6px;
+        color: var(--vfd-dim);
     }
 
     dl {

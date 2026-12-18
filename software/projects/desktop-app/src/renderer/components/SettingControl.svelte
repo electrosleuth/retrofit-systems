@@ -1,6 +1,7 @@
 <script lang="ts">
     import Toggle from './ui/Toggle.svelte';
     import Slider from './ui/Slider.svelte';
+    import Vfd from './ui/Vfd.svelte';
     import { setting_edits } from '../lib/setting-edits.svelte';
     import { decimals_for_step } from '../lib/format';
     import type { Setting } from '../../shared/types';
@@ -42,34 +43,55 @@
             {step}
             oninput={set_number}
         />
-        <span class="readout num">{Number(value).toFixed(decimals)}{#if setting.unit}<small> {setting.unit}</small>{/if}</span>
+        <span class="readout glass">
+            <Vfd text={Number(value).toFixed(decimals)} width={3} size={12} />
+            {#if setting.unit}<small>{setting.unit}</small>{/if}
+        </span>
     </div>
 {/if}
 
 <style>
+    /* Band-select buttons (like FM/AM keys) with an indicator on the active one */
     .segmented {
         display: inline-flex;
-        padding: 2px;
-        border: 1px solid var(--border-strong);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
+        gap: 4px;
     }
 
     .segmented button {
-        height: 24px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 26px;
         padding: 0 10px;
-        border: 0;
+        border: 1px solid var(--panel-edge);
         border-radius: 4px;
-        background: none;
+        background: linear-gradient(180deg, #303138, #232429);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.45);
         color: var(--text-secondary);
-        font-size: 12px;
+        font-family: var(--font-label);
+        font-size: 11px;
         font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
         cursor: pointer;
     }
 
+    .segmented button::before {
+        content: '';
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #3a2a14;
+    }
+
     .segmented button[aria-checked='true'] {
-        background: var(--brand-secondary);
-        color: #0d1a1d;
+        color: var(--text);
+        box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.55);
+    }
+
+    .segmented button[aria-checked='true']::before {
+        background: var(--amber);
+        box-shadow: 0 0 6px var(--amber);
     }
 
     select.field {
@@ -81,17 +103,22 @@
         display: flex;
         align-items: center;
         gap: 10px;
-        width: 220px;
+        width: 240px;
     }
 
     .readout {
+        display: inline-flex;
         flex: none;
-        min-width: 56px;
-        font-weight: 600;
-        text-align: right;
+        align-items: baseline;
+        justify-content: flex-end;
+        gap: 4px;
+        min-width: 64px;
+        padding: 5px 7px;
     }
 
     small {
-        color: var(--text-muted);
+        color: var(--vfd-dim);
+        font-family: var(--font-label);
+        font-size: 10px;
     }
 </style>

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Vfd from './ui/Vfd.svelte';
+
     let { label, celsius, min = 0, max = 100, warn = 70, critical = 85 }: {
         label: string;
         celsius: number | null;
@@ -9,11 +11,12 @@
         critical?: number;
     } = $props();
 
-    // 240° arc opening at the bottom.
+    // 240° arc opening at the bottom, drawn as discrete segments.
     const SWEEP = 240;
     const R = 34;
     const CX = 40;
     const CY = 40;
+    const SEGMENTS = 24;
 
     function point(angle_deg: number) {
         const a = ((angle_deg - 90) * Math.PI) / 180;
@@ -28,72 +31,65 @@
     }
 
     const start = -SWEEP / 2;
+    const segment_deg = SWEEP / SEGMENTS;
     const fraction = $derived(celsius === null ? 0 : Math.min(1, Math.max(0, (celsius - min) / (max - min))));
+    const lit = $derived(Math.round(fraction * SEGMENTS));
     const tone = $derived(
-        celsius === null ? 'none' : celsius >= critical ? 'critical' : celsius >= warn ? 'warn' : 'ok'
+        celsius === null ? 'vfd' : celsius >= critical ? 'red' : celsius >= warn ? 'amber' : 'vfd'
     );
 </script>
 
 <div class="gauge {tone}">
     <svg viewBox="0 0 80 72" aria-hidden="true">
-        <path class="track" d={arc(start, start + SWEEP)} />
-        {#if fraction > 0}
-            <path class="value" d={arc(start, start + SWEEP * fraction)} />
-        {/if}
+        {#each { length: SEGMENTS } as _, i (i)}
+            <path class="segment" class:lit={i < lit} d={arc(start + i * segment_deg + 1.2, start + (i + 1) * segment_deg - 1.2)} />
+        {/each}
     </svg>
-    <div class="readout num">
-        {#if celsius === null}—{:else}{celsius.toFixed(1)}<small>°C</small>{/if}
+    <div class="readout">
+        <Vfd text={celsius === null ? '' : celsius.toFixed(1)} width={3} size={15} tone={tone} />
     </div>
-    <div class="caption label">{label}</div>
+    <div class="caption label">{label} <span class="unit">°C</span></div>
 </div>
 
 <style>
     .gauge {
-        --tone: var(--text-muted);
+        --tone: var(--vfd);
         position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
     }
 
-    .ok { --tone: var(--brand-secondary); }
-    .warn { --tone: var(--warn); }
-    .critical { --tone: var(--danger); }
+    .amber { --tone: var(--amber); }
+    .red { --tone: var(--led-red); }
 
     svg {
         width: 84px;
         height: 76px;
     }
 
-    path {
+    .segment {
         fill: none;
+        stroke: color-mix(in srgb, var(--tone) 10%, transparent);
         stroke-width: 6;
-        stroke-linecap: round;
     }
 
-    .track {
-        stroke: var(--border);
-    }
-
-    .value {
+    .segment.lit {
         stroke: var(--tone);
-        filter: drop-shadow(0 0 4px color-mix(in srgb, var(--tone) 50%, transparent));
-        transition: d 300ms ease-out;
+        filter: drop-shadow(0 0 2px color-mix(in srgb, var(--tone) 70%, transparent));
     }
 
     .readout {
         position: absolute;
-        top: 28px;
-        font-size: 17px;
-        font-weight: 600;
-    }
-
-    small {
-        color: var(--text-muted);
-        font-size: 11px;
+        top: 31px;
     }
 
     .caption {
         margin-top: -10px;
+    }
+
+    .unit {
+        letter-spacing: 0.02em;
+        text-transform: none;
     }
 </style>

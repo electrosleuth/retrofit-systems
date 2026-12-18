@@ -59,3 +59,11 @@ test('meter ballistics: instant attack, timed release, peak hold', async () => {
     assert.equal(db_to_fraction(0), 1);
     assert.equal(db_to_fraction(METER_MIN_DB - 20), 0);
 });
+
+test('segment readouts pad with blanks and ghost digits', async () => {
+    const { segment_text } = await import('../src/renderer/lib/segment.ts');
+    assert.deepEqual(segment_text('48.7', 3), { lit: '48.7', ghost: '88.8' });
+    assert.deepEqual(segment_text('7.5', 3), { lit: '!7.5', ghost: '88.8' });
+    assert.deepEqual(segment_text('00:59:42', 6), { lit: '00:59:42', ghost: '88:88:88' });
+    assert.deepEqual(segment_text('', 2), { lit: '!!', ghost: '88' });
+});

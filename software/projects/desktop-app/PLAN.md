@@ -186,6 +186,12 @@ Open, low priority:
       dialogs); host change now waits for the automatic restart, verifies the new host after
       reconnect, and reports hosts the RCU rejects (it rejects without restarting).
 
+- [x] Styling pass: subtle vintage audio/tech feel. Beveled, lightly brushed panels with
+      engraved title rules; recessed display windows; 7-segment readouts for temperatures and
+      uptime; segmented LED level meters and temperature arcs; knob-cap EQ handles; switches
+      with indicator LEDs; warm neutral text with amber accents. Deliberately no literal
+      car-radio motifs.
+
 ### Notes for review
 
 - Temperature gauge scale is 0–100 °C with warning at 70 °C and critical at 85 °C

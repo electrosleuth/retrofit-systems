@@ -48,17 +48,19 @@
 </label>
 
 <style>
+    /* Miniature display window with 7-segment digits */
     .number {
         display: flex;
         align-items: center;
-        height: 26px;
-        border: 1px solid var(--border);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
+        height: 28px;
+        border: 1px solid var(--glass-edge);
+        border-radius: 4px;
+        background: var(--glass);
+        box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.75), 0 1px 0 rgb(255 255 255 / 0.05);
     }
 
     .number:focus-within {
-        border-color: var(--brand-secondary);
+        border-color: color-mix(in srgb, var(--amber) 60%, transparent);
     }
 
     input {
@@ -67,16 +69,24 @@
         padding: 0 4px 0 8px;
         border: 0;
         background: none;
-        font-size: 13px;
-        font-weight: 600;
+        color: var(--vfd);
+        font-family: var(--font-seg7);
+        font-size: 12px;
         text-align: right;
+        text-shadow: 0 0 5px color-mix(in srgb, var(--vfd) 50%, transparent);
         outline: none;
         user-select: text;
     }
 
+    input:disabled {
+        opacity: 0.5;
+    }
+
     .unit {
         padding-right: 8px;
-        color: var(--text-muted);
-        font-size: 11px;
+        color: var(--vfd-dim);
+        font-family: var(--font-label);
+        font-size: 10px;
+        letter-spacing: 0.05em;
     }
 </style>
