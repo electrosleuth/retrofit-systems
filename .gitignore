@@ -92,3 +92,6 @@ fp-info-cache
 # CMake files
 **/CMakeFiles/
 **/CMakeCache.txt
+
+# .rsbin files
+**/*.rsbin

@@ -24,7 +24,6 @@ class Request_Handler
 {
 public:
 
-    static constexpr const char* LOGTAG = "RBCI";
 
     void init(App_Context* ctx) {
         _ctx = ctx;
@@ -39,7 +38,7 @@ public:
         assert(rsp_buffer_len >= 2); // at least two bytes for the opcode and error code
 
         if (opcode.is_response) {
-            etlogi("Received response message, but this handler only processes requests");
+            elogi(RBCI_LOG_TAG, "Received response message, but this handler only processes requests");
             return error_result(Error::invalid_reqrsp_flag);
         }
 
@@ -60,7 +59,7 @@ public:
             case Domain::integration:
                 return handle_rbci_integration_request(static_cast<rbci::Integration_Method>(opcode.method), args_start, args_len);
             default:
-                etlogw("Unhandled RBCI domain: {}", static_cast<int>(opcode.domain));
+                elogw(RBCI_LOG_TAG, "Unhandled RBCI domain: {}", static_cast<int>(opcode.domain));
                 return error_result(Error::invalid_domain);
         }
     }
@@ -92,23 +91,23 @@ private:
     void handle_rbci_transport_ctl_request(rbci::media::Transport_Ctl_Req_Args const* args) {
         switch (args->action) {
             case rbci::media::Transport_Ctl::play:
-                etlogi("PLAY cmd received");
+                elogi(RBCI_LOG_TAG, "PLAY cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Play()));
                 break;
             case rbci::media::Transport_Ctl::pause:
-                etlogi("PAUSE cmd received");
+                elogi(RBCI_LOG_TAG, "PAUSE cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Pause()));
                 break;
             case rbci::media::Transport_Ctl::next_track:
-                etlogi("NEXT TRACK cmd received");
+                elogi(RBCI_LOG_TAG, "NEXT TRACK cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Next()));
                 break;
             case rbci::media::Transport_Ctl::previous_track:
-                etlogi("PREVIOUS TRACK cmd received");
+                elogi(RBCI_LOG_TAG, "PREVIOUS TRACK cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Previous()));
                 break;
             default:
-                etlogw("Unhandled transport control action: {}", static_cast<int>(args->action));
+                elogw(RBCI_LOG_TAG, "Unhandled transport control action: {}", static_cast<int>(args->action));
                 break;
         }
     }
@@ -123,7 +122,7 @@ private:
                 return success_result(nullptr, 0);
             }
             default:
-                etlogw("Unhandled media method: {}", static_cast<int>(method));
+                elogw(RBCI_LOG_TAG, "Unhandled media method: {}", static_cast<int>(method));
                 return error_result(Error::invalid_method);
         }
     }
@@ -170,8 +169,7 @@ private:
                     offset += name_len;
 
                     auto const& host = supported_hosts.back();
-                    etlogi(
-                        "Supported host[{}]: 0x{:08X} ({})",
+                    elogi(RBCI_LOG_TAG, "Supported host[{}]: 0x{:08X} ({})",
                         i,
                         host.host_id.as_uint32(),
                         host.host_name
@@ -183,11 +181,11 @@ private:
                 }
 
                 _ctx->supported_hosts = std::move(supported_hosts);
-                etlogi("Received {} supported host(s)", num_hosts);
+                elogi(RBCI_LOG_TAG, "Received {} supported host(s)", num_hosts);
                 return success_result(nullptr, 0);
             }
             default:
-                etlogw("Unhandled integration method: {}", static_cast<int>(method));
+                elogw(RBCI_LOG_TAG, "Unhandled integration method: {}", static_cast<int>(method));
                 return error_result(Error::invalid_method);
         }
     }
@@ -202,9 +200,9 @@ private:
                 _ctx->host_id = args->host_id;
                 _ctx->rcu_fw_version = emio::format("{}.{}.{}", args->rcu_version_major, args->rcu_version_minor, args->rcu_version_patch);
                 _ctx->signal_rcu_checkin();
-                etlogi("RCU checked in:");
-                etlogi("    RCU version = {}. Host ID = 0x{:X}:0x{:X}", _ctx->rcu_fw_version, static_cast<uint16_t>(_ctx->host_id.vid), _ctx->host_id.mid);
-                etlogi("    BT name = {}. Host name = {}", args->bt_name, args->host_name);
+                elogi(RBCI_LOG_TAG, "RCU checked in:");
+                elogi(RBCI_LOG_TAG, "    RCU version = {}. Host ID = 0x{:X}:0x{:X}", _ctx->rcu_fw_version, static_cast<uint16_t>(_ctx->host_id.vid), _ctx->host_id.mid);
+                elogi(RBCI_LOG_TAG, "    BT name = {}. Host name = {}", args->bt_name, args->host_name);
                 
                 // Save changed Bluetooth and host names for the next startup.
                 std::string bt_name(args->bt_name);
@@ -230,7 +228,7 @@ private:
                 if (len < sizeof(rbci::system::Power_Down_Req_Args)) {
                     return error_result(Error::insufficient_args_len);
                 }
-                etlogi("Power down request received from host processor");
+                elogi(RBCI_LOG_TAG, "Power down request received from host processor");
 
                 // stop all media sources
                 es::media::stop();
@@ -245,7 +243,7 @@ private:
                 // pause shortly for asynchronous BT actions to take effect
                 vTaskDelay(pdMS_TO_TICKS(200));
 
-                etlogi("Power down preparation complete");
+                elogi(RBCI_LOG_TAG, "Power down preparation complete");
 
                 break;
             }
@@ -261,7 +259,7 @@ private:
                 break;
             }
             default:
-                etlogw("Unhandled system method: {}", static_cast<int>(method));
+                elogw(RBCI_LOG_TAG, "Unhandled system method: {}", static_cast<int>(method));
                 return error_result(Error::invalid_method);
         }
         return success_result(nullptr, 0);

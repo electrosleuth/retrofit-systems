@@ -5,13 +5,11 @@
 //
 
 #include "electrosleuth/utility/Timer.h"
-#include "electrosleuth/platform/elog.h"
 #include "RadioStateParser.h"
 #include <assert.h>
 
 using namespace std;
 
-#define LOGTAG "RADSP"
 
 struct TDA731x {
 

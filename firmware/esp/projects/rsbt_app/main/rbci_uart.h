@@ -13,7 +13,7 @@
 #include "electrosleuth/utility/serial_framer.h"
 #include "electrosleuth/bluetooth/rbci.h"
 #include "electrosleuth/platform/Platform.h"
-#include "electrosleuth/platform/elog.h"
+#include "app_statics.h"
 
 namespace rbci {
 
@@ -59,7 +59,7 @@ public:
 
         xTaskCreatePinnedToCore([](void* arg) {
             ((UART_Interface*)arg)->uart_task_run();
-        }, "host_uart", 3072, this, configMAX_PRIORITIES - 4, &_uart_task, 0);
+        }, "rcu_uart", 3072, this, configMAX_PRIORITIES - 4, &_uart_task, 0);
     }
 
     void close_uart() {
@@ -136,26 +136,26 @@ private:
                     }
                     //Event of HW FIFO overflow detected
                     case UART_FIFO_OVF:
-                        // etloge("hw fifo overflow");
+                        // eloge(RBCI_LOG_TAG, "hw fifo overflow");
                         break;
                     //Event of UART ring buffer full
                     case UART_BUFFER_FULL:
-                        // etloge("ring buffer full");
+                        // eloge(RBCI_LOG_TAG, "ring buffer full");
                         break;
                     //Event of UART RX break detected
                     case UART_BREAK:
-                        // etlogd("uart rx break");
+                        // elogd(RBCI_LOG_TAG, "uart rx break");
                         break;
                     //Event of UART parity check error
                     case UART_PARITY_ERR:
-                        // etloge("uart parity error");
+                        // eloge(RBCI_LOG_TAG, "uart parity error");
                         break;
                     //Event of UART frame error
                     case UART_FRAME_ERR:
-                        // etloge("uart frame error");
+                        // eloge(RBCI_LOG_TAG, "uart frame error");
                         break;
                     default:
-                        // etlogd("uart event type: {}", (int)event.type);
+                        // elogd(RBCI_LOG_TAG, "uart event type: {}", (int)event.type);
                         break;
                 }
             }
@@ -165,7 +165,7 @@ private:
     void framer_rx_msg_callback(es::Framer_Error error, uint8_t const* data, uint16_t len) {
 
         if (error != es::Framer_Error::none) {
-            eloge("Framer", "Framer error: {}", static_cast<int>(error));
+            eloge(FRAMER_LOG_TAG, "Framer error: {}", static_cast<int>(error));
             return;
         }
 

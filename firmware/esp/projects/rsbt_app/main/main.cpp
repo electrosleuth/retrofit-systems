@@ -15,7 +15,6 @@
 #include "RadioStateParser.h"
 #include "UISoundSource.h"
 
-#include "electrosleuth/platform/elog.h"
 #include "electrosleuth/utility/Timer.h"
 #include "electrosleuth/utility/PersistentStore.h"
 #include "electrosleuth/platform/GPIO.h"
@@ -49,7 +48,6 @@
 using namespace std;
 using namespace es;
 
-#define LOGTAG "RSBT"
 
 App_Context _ctx;
 rbci::Request_Handler _rbci_handler;
@@ -69,11 +67,11 @@ void wm8904_writeI2C(uint8_t regAddr, uint16_t regVal)
             break;
         }
         vTaskDelay(pdMS_TO_TICKS(30));
-        etlogw("WM8904 codec I2C write of value 0x{:X} to address 0x{:X} failed, retrying...", regVal, regAddr);
+        elogw("WM8904 codec I2C write of value 0x{:X} to address 0x{:X} failed, retrying...", regVal, regAddr);
         attempt++;
     }
     if (attempt >= MAX_ATTEMPTS) {
-        etloge("WM8904 codec I2C write failed after {} attempts", MAX_ATTEMPTS);
+        eloge("WM8904 codec I2C write failed after {} attempts", MAX_ATTEMPTS);
         esp_restart();
     }
 }
@@ -162,24 +160,24 @@ public:
         });
 
         // init logging after crash reporter runs - this blows away pre-crash logs in the ring buffer
-        log::init();
-        log::registerESPIDFRedirect();
+        elog::history::init();
+        elog::history::capture_esp_idf_logs();
 
         heap_caps_register_failed_alloc_callback([](size_t size, uint32_t caps, const char * functionName) {
             printf("##### Malloc failed in \"%s\" ! Size=%u Caps=0x%lX\n", functionName, size, caps);
         });
 
-        etlogi("|-------------- RETROFIT SYSTEM 1 APPLICATION LATE START --------------|");
+        elogi("|-------------- RETROFIT SYSTEM 1 APPLICATION LATE START --------------|");
         crash::runLateInit();
 
         auto const platInfo = platform::getDeviceInfo();
-        etlogi("Model: {}, Serial: {}, FW Version: {}", platInfo.model, platInfo.serialNumber, platInfo.firmwareVersion);
+        elogi("Model: {}, Serial: {}, FW Version: {}", platInfo.model, platInfo.serialNumber, platInfo.firmwareVersion);
 
         printRAMUsage("Late start");
 
         // if we're crash-looping, bring up the BLE service so hopefully we can grab diagnositcs or get an OTA update
         if (crash::getState().crashLoopDetected) {
-            etloge(" #### CRASH LOOP DETECTED, entering basic recovery mode");
+            eloge(" #### CRASH LOOP DETECTED, entering basic recovery mode");
             initBT();
             startBLEService();
             return;
@@ -214,7 +212,7 @@ public:
 
         // run the built-in self-test (BIST), and if it fails, enter a "recovery mode" where just the BLE server is active
         if (!runBIST()) {
-            etloge("BIST failed. Fatal hardware error.");
+            eloge("BIST failed. Fatal hardware error.");
             initBT();
             startBLEService();
             settings::registerBLEService();
@@ -318,13 +316,13 @@ public:
         } else {
             btnStrFinal = "None";
         }
-        etlogi(">>> RADIO STATE VECTOR UPDATED: Source = {}, Button(s) Pressed = {}", getRadioSourceString(rs.source), btnStrFinal);
-        etlogi(">>>     Volume (dB)={:.1f}, LF Att={:.1f}, RF Att={:.1f}, LR Att={:.1f}, RR Att={:.1f}, Bass={:.0f}, Treble={:.0f} ",
+        elogi(">>> RADIO STATE VECTOR UPDATED: Source = {}, Button(s) Pressed = {}", getRadioSourceString(rs.source), btnStrFinal);
+        elogi(">>>     Volume (dB)={:.1f}, LF Att={:.1f}, RF Att={:.1f}, LR Att={:.1f}, RR Att={:.1f}, Bass={:.0f}, Treble={:.0f} ",
                 rs.voldB, rs.attenLF, rs.attenRF, rs.attenLR, rs.attenRR, rs.bassdB, rs.trebledB);
 
         if (rs.source != RadioSource::unknown && rs.source != mLastRadioSource) {
             mLastRadioSource = rs.source;
-            etlogi("Updating NVS radio source to {}", getRadioSourceString(rs.source));
+            elogi("Updating NVS radio source to {}", getRadioSourceString(rs.source));
             _ctx.nvs->set(NVS_KEY_LAST_SRC_WAS_SHARED, rs.source == RadioSource::shared);
         }
 
@@ -334,7 +332,7 @@ public:
 
     void printRAMUsage(std::string checkpoint)
     {
-        etlogi("RAM Checkpoint: {}. Free Internal: {:.1f} kB, External: {:.1f} kB", checkpoint, (float)esp_get_free_internal_heap_size() / 1000.f,
+        elogi("RAM Checkpoint: {}. Free Internal: {:.1f} kB, External: {:.1f} kB", checkpoint, (float)esp_get_free_internal_heap_size() / 1000.f,
             (float)heap_caps_get_free_size( MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM ) / 1000.f);
     }
 
@@ -342,7 +340,7 @@ public:
     {
         auto devInfo = platform::getDeviceInfo();
 
-        etlogi("Starting Bluetooth PHY and stack...");
+        elogi("Starting Bluetooth PHY and stack...");
 
         // read the Bluetooth name from NVS if it exists
         string bt_name = "RS-1 Radio";
@@ -350,7 +348,7 @@ public:
         if (btNamePair.first == ESP_OK) {
             bt_name = btNamePair.second;
         }
-        etlogi("Using Bluetooth name: {}", bt_name);
+        elogi("Using Bluetooth name: {}", bt_name);
 
         // Startup the Bluetooth & Bluedroid stack
         ESP_ERROR_CHECK(platform::initBluetooth({
@@ -358,7 +356,7 @@ public:
             .deviceType = platform::BTConfig::DeviceType::carStereo,
             .useMaxTxPower = false
         }));
-        etlogi("Bluetooth initialized");
+        elogi("Bluetooth initialized");
     }
 
     void startBLEService()
@@ -501,10 +499,10 @@ public:
                 rcu_fw::Error err = _ctx.rcu_updater.doUpdate();
                 if (err != rcu_fw::Error::none) {
                     _ctx.cancel_rcu_checkin_wait();
-                    etloge("Failed to update RCU firmware. Error = {} (Code={})", magic_enum::enum_name(err), (int)err);
+                    eloge("Failed to update RCU firmware. Error = {} (Code={})", magic_enum::enum_name(err), (int)err);
                     return;
                 } else {
-                    etlogi("RCU firmware update successful.");
+                    elogi("RCU firmware update successful.");
                 }
 
                 _ctx.rcu_updater.close_uart();
@@ -514,12 +512,12 @@ public:
                 static constexpr uint32_t RCU_CHECKIN_TIMEOUT_MS = 1000;
                 if (!_ctx.wait_for_rcu_checkin(RCU_CHECKIN_TIMEOUT_MS)) {
                     _ctx.rcu_updater.fail_boot_confirmation();
-                    etloge("Timed out waiting for RCU check-in after firmware update.");
+                    eloge("Timed out waiting for RCU check-in after firmware update.");
                     return;
                 }
 
                 _ctx.rcu_updater.confirm_booted();
-                etlogi("RCU firmware update complete and check-in received.");
+                elogi("RCU firmware update complete and check-in received.");
             });
         });
 
@@ -530,7 +528,7 @@ public:
             enterUtilityMode();
         });
         factoryReset::registerHandler([this]() {
-            etlogi("Sending factory reset notification to RCU");
+            elogi("Sending factory reset notification to RCU");
             _ctx.rbci.factory_reset();
         });
         status::registerBLEService();
@@ -538,7 +536,7 @@ public:
 
     void enterUtilityMode()
     {
-        etlogi("Entering utility mode - stopping media");
+        elogi("Entering utility mode - stopping media");
 
         // stop all media sources
         media::stop();
@@ -565,12 +563,12 @@ public:
     {
         bool passed = true;
 
-        etlogi("Running built-in self-test...");
+        elogi("Running built-in self-test...");
 
         if (platform::i2cDeviceResponsinve(I2C_PORT, WM8904_I2C_ADDR)) {
-            etlogi("   WM8904 Codec ... OK");
+            elogi("   WM8904 Codec ... OK");
         } else {
-            etloge("  WM8904 Codec ... NOT DETECTED");
+            eloge("  WM8904 Codec ... NOT DETECTED");
             passed = false;
         }
 
@@ -627,7 +625,7 @@ private:
 
     void handleSettingsChange(std::string key, settings::SettingsValue value)
     {
-        // etlogd("Set settting key: {}", key);
+        // elogd("Set settting key: {}", key);
 
         using DSPParameter = sause::DSPParameter;
 
@@ -697,6 +695,8 @@ extern "C" {
 
 void app_main(void)
 {
+    elog::set_task_color(MAIN_TASK_LOG_COLOR);
+
     // start the app
     sApplication.start();
 }

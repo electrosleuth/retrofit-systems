@@ -12,6 +12,7 @@
 #include "hal/gpio_types.h"
 #include "driver/i2c_master.h"
 #include "driver/uart.h"
+#include "elog/elog.h"
 
 // ╔═══════════════════════════════════════════════════════════════════════════════════╗
 // ║                           PERIPHERAL RESOURCE ALLOCATION                          ║
@@ -53,7 +54,7 @@ namespace pin {
 // ║                                  APP OPTIONS                                      ║
 // ╚═══════════════════════════════════════════════════════════════════════════════════╝
 
-static constexpr bool DIAG_ENABLE_TASK_STATS_LOGS = false;
+static constexpr bool DIAG_ENABLE_TASK_STATS_LOGS = true;
 static constexpr bool AUDIO_ENABLE_OUTPUT_DSP_PLUGIN = true;
 
 static constexpr uint32_t DIAG_PRINT_TASK_STATS_PERIOD_MS = 5000;
@@ -82,3 +83,24 @@ static constexpr uint32_t RBCI_BAUD_RATE = 921600;
 static constexpr char NVS_KEY_LAST_SRC_WAS_SHARED[] = "rs1lsws";
 static constexpr char NVS_KEY_BT_NAME[] = "btname";
 static constexpr char NVS_KEY_HOST_NAME[] = "radioname";
+
+// ╔═══════════════════════════════════════════════════════════════════════════════════╗
+// ║                                  RTOS PARAMETERS                                  ║
+// ╚═══════════════════════════════════════════════════════════════════════════════════╝
+
+// ESP-IDF's "main" task, which runs app_main() through app startup
+inline constexpr const std::string_view& MAIN_TASK_LOG_COLOR = elog::ansi::green;
+
+// ╔═══════════════════════════════════════════════════════════════════════════════════╗
+// ║                                    LOG TAGS                                       ║
+// ╚═══════════════════════════════════════════════════════════════════════════════════╝
+
+// app-level elog labels shown in place of the task name (drawn with the color as background);
+// component tags live in each component's LogTags.h
+inline constexpr elog::Tag MAIN_LOG_TAG{"RSBT", elog::ansi::bright_white};
+inline constexpr elog::Tag MEDIA_LOG_TAG{"RS1MED", elog::ansi::bright_yellow};
+inline constexpr elog::Tag OE_AUDIO_LOG_TAG{"OEAUD", elog::ansi::white};
+inline constexpr elog::Tag RADIO_STATE_LOG_TAG{"RADSP", elog::ansi::bright_black};
+inline constexpr elog::Tag UI_SOUND_LOG_TAG{"UISND", elog::ansi::bright_cyan};
+inline constexpr elog::Tag RBCI_LOG_TAG{"RBCI", elog::ansi::yellow};
+inline constexpr elog::Tag FRAMER_LOG_TAG{"Framer", elog::ansi::bright_black};

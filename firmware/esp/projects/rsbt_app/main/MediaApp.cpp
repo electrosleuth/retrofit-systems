@@ -5,7 +5,7 @@
 //
 
 #include "MediaApp.h"
-#include "electrosleuth/platform/elog.h"
+#include "app_statics.h"
 #include "electrosleuth/bluetooth/A2DPApp.h"
 #include "electrosleuth/platform/GPIO.h"
 #include "electrosleuth/platform/Settings.h"
@@ -17,7 +17,6 @@ using namespace es;
 
 namespace es {
 
-#define LOGTAG "RS1MED"
 
 #define NVS_KEY_HIJACK_SHARED_SRC        "hijakshsrc"
 
@@ -73,7 +72,7 @@ void RSBTMediaApp::runLateInit(State_Change_Callback cb)
     mScrubExpectTimer = make_unique<Timer>(0.7f, false, [this]{
         if ((mA2DPScrubDir == ScrubDirection::forward && mCurrState.a2dp->transport != a2dp::State::Transport::fastForwarding) ||
             (mA2DPScrubDir == ScrubDirection::backward && mCurrState.a2dp->transport != a2dp::State::Transport::rewinding)) {
-                etlogw("Continuous scrubbing not implemented by current now-playing app");
+                elogw(MEDIA_LOG_TAG, "Continuous scrubbing not implemented by current now-playing app");
 
                 // in case of any funny business, still send an end-scrub command
                 if (mA2DPScrubDir == ScrubDirection::forward) {
@@ -89,7 +88,7 @@ void RSBTMediaApp::runLateInit(State_Change_Callback cb)
         string key = string(k);
         if (key == "med.uisnden") {
             mEnableUISounds = std::get<bool>(value);
-            etlogi("UI Sounds {}", mEnableUISounds ? "ENABLED" : "DISABLED");
+            elogi(MEDIA_LOG_TAG, "UI Sounds {}", mEnableUISounds ? "ENABLED" : "DISABLED");
         }
     });
 
@@ -235,7 +234,7 @@ void RSBTMediaApp::startUnmuteTimer(uint16_t period_ms)
     float period_secs = (float)period_ms / 1000.f;
     if (!mUnmuteTimer) {
         mUnmuteTimer = make_unique<Timer>(period_secs, false, [this]() {
-            etlogd("UNMUTING codec output");
+            elogd(MEDIA_LOG_TAG, "UNMUTING codec output");
             sause::server::setOutputMute(false);
         });
         mUnmuteTimer->start();
@@ -248,7 +247,7 @@ void RSBTMediaApp::muteCodecWithDelayedUnmute(uint16_t delay_ms)
 {
     // do nothing for a zero delay
     if (delay_ms > 0) {
-        etlogd("MUTING codec output for {} ms", delay_ms);
+        elogd(MEDIA_LOG_TAG, "MUTING codec output for {} ms", delay_ms);
         sause::server::setOutputMute(true);
         startUnmuteTimer(delay_ms);
     }
@@ -256,7 +255,7 @@ void RSBTMediaApp::muteCodecWithDelayedUnmute(uint16_t delay_ms)
 
 void RSBTMediaApp::issuePlayCommand()
 {
-    etlogd("Issuing A2DP transport command: PLAY");
+    elogd(MEDIA_LOG_TAG, "Issuing A2DP transport command: PLAY");
     media::execute(media::Command(media::cmd::Play()));
     mPendingA2DPPlaying = 1;
 }
@@ -264,7 +263,7 @@ void RSBTMediaApp::issuePlayCommand()
 void RSBTMediaApp::onPlayPauseButtonPress()
 {
     if (mCurrState.a2dp->transport == a2dp::State::Transport::playing || mPendingA2DPPlaying == 1) {
-        etlogd("Issuing A2DP transport command: PAUSE");
+        elogd(MEDIA_LOG_TAG, "Issuing A2DP transport command: PAUSE");
         media::execute(media::Command(media::cmd::Pause()));
         mPendingA2DPPlaying = 0;
         muteCodecWithDelayedUnmute(mRadioProps.playPauseMuteTimeMs);
@@ -297,13 +296,13 @@ void RSBTMediaApp::onPlayPauseButtonPress()
 void RSBTMediaApp::onPrevButtonPress()
 {
     if (!mRadioProps.prePrevCmdDelayMs) {
-        etlogd("Issuing A2DP transport command: PREVIOUS");
+        elogd(MEDIA_LOG_TAG, "Issuing A2DP transport command: PREVIOUS");
         media::execute(media::cmd::Previous());
     }
     else {
         if (!mPrevDelayTimer) {
             mPrevDelayTimer = make_unique<Timer>((uint32_t)mRadioProps.prePrevCmdDelayMs, false, [this]() {
-                etlogd("Issuing A2DP transport command: PREVIOUS");
+                elogd(MEDIA_LOG_TAG, "Issuing A2DP transport command: PREVIOUS");
                 media::execute(media::cmd::Previous());
             });
         }
@@ -314,13 +313,13 @@ void RSBTMediaApp::onPrevButtonPress()
 void RSBTMediaApp::onNextButtonPress()
 {
     if (!mRadioProps.preNextCmdDelayMs) {
-        etlogd("Issuing A2DP transport command: NEXT");
+        elogd(MEDIA_LOG_TAG, "Issuing A2DP transport command: NEXT");
         media::execute(media::cmd::Next());
     }
     else {
         if (!mNextDelayTimer) {
             mNextDelayTimer = make_unique<Timer>((uint32_t)mRadioProps.preNextCmdDelayMs, false, [this]() {
-                etlogd("Issuing A2DP transport command: NEXT");
+                elogd(MEDIA_LOG_TAG, "Issuing A2DP transport command: NEXT");
                 media::execute(media::cmd::Next());
             });
         }
@@ -379,7 +378,7 @@ void RSBTMediaApp::onFfButtonPress()
 void RSBTMediaApp::onSharedSourceTogglePress()
 {
     if (mRadioProps.shared_source_disabled) {
-        etlogw("Shared source toggle pressed, but shared source is disabled");
+        elogw(MEDIA_LOG_TAG, "Shared source toggle pressed, but shared source is disabled");
         return;
     }
 

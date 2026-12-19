@@ -6,14 +6,13 @@
 
 #include "UISoundSource.h"
 #include "main.h"
-#include "electrosleuth/platform/elog.h"
+#include "app_statics.h"
 #include "UISounds.h"
 
 #include <vector>
 
 namespace es {
 
-#define LOGTAG "UISND"
 
 using namespace es;
 using namespace std;
@@ -137,7 +136,7 @@ public:
         mSampleGainLin = pow10f(level_db / 20.f);
         mCurrSampleIdx = 0;
 
-        etlogi("Triggering UI sound {} at level: {:.1f} dBfs", (int)sound, level_db);
+        elogi(UI_SOUND_LOG_TAG, "Triggering UI sound {} at level: {:.1f} dBfs", (int)sound, level_db);
 
         switch (sound) {
             case UISOUND_BT_CONNECTED:

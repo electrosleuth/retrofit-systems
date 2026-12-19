@@ -195,22 +195,23 @@ inline void write_hex(emio::buffer& buf, std::span<const uint8_t> data) noexcept
     (void)emio::format_to(buf, "]");
 }
 
-// Writes the right-aligned task/tag label column. Alignment padding stays outside the color;
-// inverted tags get one space of padding inside the highlight on each side when it fits.
+// Writes the label column. Tags are drawn as a fixed-width highlighted box spanning the whole
+// column; task names use the same column without a highlight. Both are right-aligned with one
+// space before the column's right edge when the whole name still fits, so all names share the
+// same right edge.
 inline void write_label(emio::buffer& buf, std::string_view name, std::string_view color, bool inverted) noexcept
 {
     static constexpr size_t label_width = 8;
-    static constexpr std::string_view spaces = "         ";
-    const bool highlighted = inverted && !color.empty();
-    const std::string_view inner_pad = (highlighted && name.size() + 2 <= label_width) ? " " : "";
-    const size_t visible = name.size() + 2 * inner_pad.size();
-    const size_t pad = visible < label_width ? label_width - visible : 0;
-    (void)emio::format_to(buf, "{}", spaces.substr(0, pad + 1));
-    if (color.empty()) {
-        (void)emio::format_to(buf, "{}", name);
+    static constexpr std::string_view spaces = "        ";
+    const std::string_view trail = (name.size() + 1 <= label_width) ? " " : "";
+    const size_t used = name.size() + trail.size();
+    const std::string_view lead = spaces.substr(0, used < label_width ? label_width - used : 0);
+    if (inverted && !color.empty()) {
+        (void)emio::format_to(buf, " {}{}{}{}{}{}", color, ansi::inverse, lead, name, trail, ansi::reset);
+    } else if (!color.empty()) {
+        (void)emio::format_to(buf, " {}{}{}{}{}", lead, color, name, ansi::reset, trail);
     } else {
-        (void)emio::format_to(buf, "{}{}{}{}{}{}", color, highlighted ? ansi::inverse : std::string_view{},
-                              inner_pad, name, inner_pad, ansi::reset);
+        (void)emio::format_to(buf, " {}{}{}", lead, name, trail);
     }
 }
 

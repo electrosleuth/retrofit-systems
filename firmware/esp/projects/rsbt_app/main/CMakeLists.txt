@@ -6,7 +6,7 @@ idf_component_register(SRCS "main.cpp"
                             "MediaApp.cpp"
                             "UISoundSource.cpp"
                         PRIV_REQUIRES esp_driver_i2s esp_driver_gpio esp_psram
-                        REQUIRES "bt driver electrosleuth sause nlohmann-json esp_adc emio magic_enum"
+                        REQUIRES "bt driver electrosleuth sause elog nlohmann-json esp_adc emio magic_enum"
                         INCLUDE_DIRS "." )
 
 if(NOT "${PROJECT_VER}" MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
