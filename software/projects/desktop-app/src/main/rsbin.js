@@ -2,9 +2,8 @@
 //
 // .rsbin firmware package parsing. Format (see firmware/scripts/make-rsbin.py):
 //   [UTF-8 JSON header]['\0'][binary section]
-// Newer headers have a "bins" object of named images, each with an offset (relative to the
-// binary section), "len", and CRC32 "crc". Legacy headers have no "bins"; the whole binary
-// section is a single encrypted ESP32 image.
+// Headers have a "bins" object of named images, each with an offset (relative to the
+// binary section), "len", and CRC32 "crc".
 //
 
 const zlib = require('zlib');
@@ -13,7 +12,7 @@ const MAX_HEADER_BYTES = 64 * 1024;
 
 /**
  * @typedef {object} Rsbin_Image
- * @property {'rcu' | 'esp'} target
+ * @property {'ric' | 'barb'} target
  * @property {Uint8Array} data
  * @property {number | null} crc CRC32 from the header, null for legacy packages
  * @property {boolean} encrypted
@@ -23,7 +22,7 @@ const MAX_HEADER_BYTES = 64 * 1024;
  * @typedef {object} Rsbin
  * @property {string} compat
  * @property {string | undefined} version
- * @property {Rsbin_Image[]} images in install order: RCU first, then ESP32
+ * @property {Rsbin_Image[]} images in install order: RIC first, then BARB
  */
 
 class Rsbin_Error extends Error {
@@ -57,24 +56,13 @@ function parse_rsbin(file_bytes) {
 
     const binary_section = file_bytes.subarray(header_end + 1);
 
-    if (!('bins' in header)) {
-        if (binary_section.length === 0) {
-            throw new Rsbin_Error('Firmware package contains no firmware image');
-        }
-        return {
-            compat: header.compat,
-            version: header.version,
-            images: [{ target: 'esp', data: binary_section, crc: null, encrypted: true }],
-        };
-    }
-
-    if (header.bins === null || typeof header.bins !== 'object') {
+    if (!('bins' in header) || header.bins === null || typeof header.bins !== 'object') {
         throw new Rsbin_Error('Firmware package has an invalid "bins" section');
     }
 
     /** @type {Rsbin_Image[]} */
     const images = [];
-    for (const target of /** @type {const} */ (['rcu', 'esp'])) {
+    for (const target of /** @type {const} */ (['ric', 'barb'])) {
         const entry = header.bins[target];
         if (entry === undefined) {
             continue;
@@ -87,7 +75,7 @@ function parse_rsbin(file_bytes) {
         });
     }
     for (const name of Object.keys(header.bins)) {
-        if (name !== 'rcu' && name !== 'esp') {
+        if (name !== 'ric' && name !== 'barb') {
             console.warn(`Ignoring unknown firmware image "${name}" in .rsbin`);
         }
     }

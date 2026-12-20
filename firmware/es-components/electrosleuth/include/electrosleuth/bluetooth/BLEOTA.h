@@ -23,8 +23,8 @@ enum class Step {
     receiving,
     finished,
     rebooting,
-    rcuOTAReceiving,
-    rcuOTAInstalling,
+    ricOTAReceiving,
+    ricOTAInstalling,
 };
 
 struct State {
@@ -36,7 +36,7 @@ struct Config {
     uint8_t aesKey[16];
 };
 
-enum class RcuInstallPhase {
+enum class RicInstallPhase {
     idle,
     startingBootloader,
     writing,
@@ -45,21 +45,21 @@ enum class RcuInstallPhase {
     error,
 };
 
-static inline std::string getString(RcuInstallPhase phase)
+static inline std::string getString(RicInstallPhase phase)
 {
     switch (phase) {
-        case RcuInstallPhase::idle: return "idle";
-        case RcuInstallPhase::startingBootloader: return "startingBootloader";
-        case RcuInstallPhase::writing: return "writing";
-        case RcuInstallPhase::finalizing: return "finalizing";
-        case RcuInstallPhase::done: return "done";
-        case RcuInstallPhase::error: return "error";
+        case RicInstallPhase::idle: return "idle";
+        case RicInstallPhase::startingBootloader: return "startingBootloader";
+        case RicInstallPhase::writing: return "writing";
+        case RicInstallPhase::finalizing: return "finalizing";
+        case RicInstallPhase::done: return "done";
+        case RicInstallPhase::error: return "error";
         default: return "UNKNOWN";
     }
 }
 
-struct RcuInstallStatus {
-    RcuInstallPhase phase = RcuInstallPhase::idle;
+struct RicInstallStatus {
+    RicInstallPhase phase = RicInstallPhase::idle;
     uint32_t bytesWritten = 0;
     std::string error;
 };
@@ -72,11 +72,11 @@ void registerPreStartHook(PreStartHook hook);
 using StateChangeHandler = std::function<void(State const&)>;
 void registerStateChangeHandler(StateChangeHandler handler);
 
-using RcuFWRxHandler = std::function<void(uint8_t const* data, uint32_t len)>;
-void registerRcuFWRxHandler(RcuFWRxHandler handler);
+using RicFWRxHandler = std::function<void(uint8_t const* data, uint32_t len)>;
+void registerRicFWRxHandler(RicFWRxHandler handler);
 
-using RcuFWInstallStatusHandler = std::function<RcuInstallStatus()>;
-void registerRcuFWInstallStatusHandler(RcuFWInstallStatusHandler handler);
+using RicFWInstallStatusHandler = std::function<RicInstallStatus()>;
+void registerRicFWInstallStatusHandler(RicFWInstallStatusHandler handler);
 
 State getState();
 
@@ -88,8 +88,8 @@ static inline std::string getString(Step step)
         case Step::receiving: return "receiving";
         case Step::finished: return "finished";
         case Step::rebooting: return "rebooting";
-        case Step::rcuOTAReceiving: return "rcuOTAReceiving";
-        case Step::rcuOTAInstalling: return "rcuOTAInstalling";
+        case Step::ricOTAReceiving: return "ricOTAReceiving";
+        case Step::ricOTAInstalling: return "ricOTAInstalling";
         default: return "UNKNOWN";
     }
 }

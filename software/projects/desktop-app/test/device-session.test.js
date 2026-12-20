@@ -85,7 +85,7 @@ test('host change waits for the device to restart and verifies the new host', as
     let host_id = 1;
     const ref = {};
     const { store, session } = await connected_session({
-        // Like the RCU: accept, then restart the system shortly after replying.
+        // Like the RIC: accept, then restart the system shortly after replying.
         'rs1.setHost': params => {
             host_id = params.id;
             setTimeout(async () => {
@@ -138,27 +138,27 @@ test('only one long-running operation runs at a time', async () => {
     await first;
 });
 
-test('firmware update installs RCU then ESP, refreshing versions, and commits after reboot', async () => {
-    const rcu = Buffer.alloc(40, 1);
-    const esp = Buffer.alloc(50, 2);
-    const versions = { rcu: '0.2.1', esp: '0.2.0' };
+test('firmware update installs RIC then BARB, refreshing versions, and commits after reboot', async () => {
+    const ric = Buffer.alloc(40, 1);
+    const barb = Buffer.alloc(50, 2);
+    const versions = { ric: '0.2.1', barb: '0.2.0' };
     const ref = {};
     const { transport, store, session } = await connected_session({
         'device.getInfo': () => ({
-            serial: 'SN1', compat: 'es-rs1', rcuFwVer: versions.rcu, fwversion: versions.esp,
+            serial: 'SN1', compat: 'es-rs1', ricFwVer: versions.ric, barbFwVer: versions.barb,
         }),
-        'ota.startrcufwdl': () => ({ chunkSize: 16 }),
-        'ota.startrcufwinstall': () => ({}),
-        // Firmware reports done only after the new RCU image has checked in.
-        'ota.rcuinstprog': () => { versions.rcu = '0.3.1'; return { phase: 'done', bytesWritten: rcu.length }; },
+        'ota.startricfwdl': () => ({ chunkSize: 16 }),
+        'ota.startricfwinstall': () => ({}),
+        // Firmware reports done only after the new RIC image has checked in.
+        'ota.ricinstprog': () => { versions.ric = '0.3.1'; return { phase: 'done', bytesWritten: ric.length }; },
         'ota.start': () => {
-            ref.rcu_version_at_esp_start = ref.store.state.device.info.rcuFwVer;
+            ref.ric_version_at_barb_start = ref.store.state.device.info.ricFwVer;
             return { chunkSize: 32 };
         },
         'ota.finish': () => ({}),
         // The device reboots into the new image instead of replying.
         'ota.reboot': () => {
-            versions.esp = '0.3.0';
+            versions.barb = '0.3.0';
             setImmediate(() => ref.transport.disconnect());
             return NO_REPLY;
         },
@@ -166,12 +166,12 @@ test('firmware update installs RCU then ESP, refreshing versions, and commits af
     });
     ref.transport = transport;
     ref.store = store;
-    assert.equal(store.state.device.info.rcuFwVer, '0.2.1');
+    assert.equal(store.state.device.info.ricFwVer, '0.2.1');
 
-    const file = write_temp_rsbin('es-rs1', { rcu, esp });
+    const file = write_temp_rsbin('es-rs1', { ric, barb });
     await new Firmware_Updater(session).install(file);
 
-    assert.equal(ref.rcu_version_at_esp_start, '0.3.1');
+    assert.equal(ref.ric_version_at_barb_start, '0.3.1');
     assert.equal(store.state.firmware.stage, 'rebooting');
     const frames = transport.binary_frames;
     assert.deepEqual(frames.map(f => f[0]), [2, 2, 2, 0, 0]);
@@ -181,39 +181,39 @@ test('firmware update installs RCU then ESP, refreshing versions, and commits af
     reconnect(transport);
     await wait_for(() => store.state.device.ready);
     assert.equal(store.state.firmware.stage, 'complete');
-    assert.equal(store.state.device.info.fwversion, '0.3.0');
-    assert.equal(store.state.device.info.rcuFwVer, '0.3.1');
+    assert.equal(store.state.device.info.barbFwVer, '0.3.0');
+    assert.equal(store.state.device.info.ricFwVer, '0.3.1');
     assert.ok(transport.methods().includes('ota.commit'));
 });
 
-test('an RCU install error is reported instead of waiting for the timeout', async () => {
+test('a RIC install error is reported instead of waiting for the timeout', async () => {
     const { transport, store, session } = await connected_session({
-        'ota.startrcufwdl': () => ({ chunkSize: 16 }),
-        'ota.startrcufwinstall': () => ({}),
-        'ota.rcuinstprog': () => ({ phase: 'error', bytesWritten: 0, error: 'checkinTimeout' }),
+        'ota.startricfwdl': () => ({ chunkSize: 16 }),
+        'ota.startricfwinstall': () => ({}),
+        'ota.ricinstprog': () => ({ phase: 'error', bytesWritten: 0, error: 'checkinTimeout' }),
     });
-    const file = write_temp_rsbin('es-rs1', { rcu: Buffer.alloc(16), esp: Buffer.alloc(16) });
+    const file = write_temp_rsbin('es-rs1', { ric: Buffer.alloc(16), barb: Buffer.alloc(16) });
     await assert.rejects(new Firmware_Updater(session).install(file), /checkinTimeout/);
     assert.ok(!transport.methods().includes('ota.start'));
-    assert.equal(store.state.firmware.rcu_stage, 'idle');
+    assert.equal(store.state.firmware.ric_stage, 'idle');
 });
 
-test('RCU failure stops the update before the ESP image', async () => {
+test('RIC failure stops the update before the BARB image', async () => {
     const { transport, store, session } = await connected_session({
-        'ota.startrcufwdl': () => { throw new Error('rcu busy'); },
+        'ota.startricfwdl': () => { throw new Error('ric busy'); },
         'ota.start': () => ({ chunkSize: 32 }),
     });
-    const file = write_temp_rsbin('es-rs1', { rcu: Buffer.alloc(16), esp: Buffer.alloc(16) });
-    await assert.rejects(new Firmware_Updater(session).install(file), /rcu busy/);
+    const file = write_temp_rsbin('es-rs1', { ric: Buffer.alloc(16), barb: Buffer.alloc(16) });
+    await assert.rejects(new Firmware_Updater(session).install(file), /ric busy/);
     assert.ok(!transport.methods().includes('ota.start'));
-    assert.equal(store.state.firmware.rcu_stage, 'idle');
+    assert.equal(store.state.firmware.ric_stage, 'idle');
     assert.equal(store.state.firmware.stage, 'idle');
 });
 
 test('firmware for another product is rejected before touching the device', async () => {
     const { transport, session } = await connected_session();
     const before = transport.requests.length;
-    const file = write_temp_rsbin('other-product', { esp: Buffer.alloc(16) });
+    const file = write_temp_rsbin('other-product', { barb: Buffer.alloc(16) });
     await assert.rejects(new Firmware_Updater(session).install(file), User_Error);
     assert.equal(transport.requests.length, before);
 });

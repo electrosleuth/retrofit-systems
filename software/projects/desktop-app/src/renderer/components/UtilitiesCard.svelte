@@ -23,7 +23,7 @@
     const utilities = $derived<Array<{ id: Utility_Id; label: string; description: string; icon: Component; visible: boolean; badge?: number; tone?: string }>>([
         { id: 'firmware', label: 'Update', icon: HardDriveDownload, visible: true,
           description: 'Install new firmware from an .rsbin file to get new features and fixes.' },
-        { id: 'host', label: 'Host', icon: Car, visible: Boolean(info?.rcuFwVer),
+        { id: 'host', label: 'Host', icon: Car, visible: Boolean(info?.ricFwVer),
           description: 'Set or change the radio (host) this RS-1 is installed in.' },
         { id: 'diagnostics', label: 'Diagnostics', icon: Stethoscope, visible: true, badge: crash_count,
           description: 'Collect status, logs, and crash reports into a ZIP for support.' },

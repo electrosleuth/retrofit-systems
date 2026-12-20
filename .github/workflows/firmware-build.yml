@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   esp32:
-    name: ESP32 / rsbt_app
+    name: ESP32 / barb_app
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -51,14 +51,14 @@ jobs:
       - name: Install pinned ESP-IDF tools
         run: firmware/esp/esp-idf/install.sh esp32
 
-      - name: Build rsbt_app
-        working-directory: firmware/esp/projects/rsbt_app
+      - name: Build barb_app
+        working-directory: firmware/esp/projects/barb_app
         run: |
           . ../../esp-idf/export.sh
           idf.py build
 
   rp2040:
-    name: RP2040 / rs1_app
+    name: RP2040 / ric_app
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -80,20 +80,20 @@ jobs:
             ninja-build \
             python3
 
-      - name: Configure rs1_app
+      - name: Configure ric_app
         run: |
           cmake \
-            -S firmware/pico/projects/rs1_app \
-            -B firmware/pico/projects/rs1_app/build \
+            -S firmware/pico/projects/ric_app \
+            -B firmware/pico/projects/ric_app/build \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_BOOTLOADER_COMBINED=ON \
             -DRS1_HARDWARE_ID=RS1_HARDWARE_ID_CPN_A208_RS1_REVE \
             -DIRB_RADIO_ID=CR_RADIO_ID_GENERIC
 
-      - name: Build rs1_app
+      - name: Build ric_app
         run: |
           cmake \
-            --build firmware/pico/projects/rs1_app/build \
+            --build firmware/pico/projects/ric_app/build \
             --target all \
             --parallel 4

@@ -170,7 +170,7 @@ class Device_Session extends EventEmitter {
                 supported_hosts: hosts.ids,
                 ready: true,
             });
-            console.log(`Connected to ${info.model} ${info.serial} (firmware ${info.fwversion})`);
+            console.log(`Connected to ${info.model} ${info.serial} (BARB firmware ${info.barbFwVer})`);
             this._update_status_polling();
             this.emit('ready');
         } catch (error) {

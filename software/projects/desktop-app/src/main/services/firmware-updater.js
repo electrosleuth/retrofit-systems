@@ -1,21 +1,21 @@
 // @ts-check
 
 const fs = require('fs');
-const { METHOD, BINARY_DOMAIN, RCU_INSTALL_PHASE, OTA_OFFSET_UNIT } = require('../protocol');
+const { METHOD, BINARY_DOMAIN, RIC_INSTALL_PHASE, OTA_OFFSET_UNIT } = require('../protocol');
 const { encode_ota_frame } = require('../ble/binary-frames');
 const { parse_rsbin, Rsbin_Error } = require('../rsbin');
 const { User_Error } = require('../errors');
 
-const RCU_INSTALL_POLL_MS = 250;
-const RCU_INSTALL_TIMEOUT_MS = 5 * 60 * 1000;
+const RIC_INSTALL_POLL_MS = 250;
+const RIC_INSTALL_TIMEOUT_MS = 5 * 60 * 1000;
 
-const RCU_PHASE_TO_STATE = /** @type {const} */ ({
-    [RCU_INSTALL_PHASE.STARTING_BOOTLOADER]: 'bootloader',
-    [RCU_INSTALL_PHASE.WRITING]: 'installWriting',
-    [RCU_INSTALL_PHASE.FINALIZING]: 'finalizing',
+const RIC_PHASE_TO_STATE = /** @type {const} */ ({
+    [RIC_INSTALL_PHASE.STARTING_BOOTLOADER]: 'bootloader',
+    [RIC_INSTALL_PHASE.WRITING]: 'installWriting',
+    [RIC_INSTALL_PHASE.FINALIZING]: 'finalizing',
 });
 
-/** Installs .rsbin packages: RCU (RP2040) image first, then the ESP32 image. */
+/** Installs .rsbin packages: RIC image first, then the BARB image. */
 class Firmware_Updater {
     /** @param {import('../device-session').Device_Session} session */
     constructor(session) {
@@ -40,15 +40,15 @@ class Firmware_Updater {
             session.store.reset('firmware');
             try {
                 for (const image of package_info.images) {
-                    if (image.target === 'rcu') {
-                        await this._install_rcu(image.data, /** @type {number} */ (image.crc));
-                        console.log('RCU firmware update complete');
+                    if (image.target === 'ric') {
+                        await this._install_ric(image.data, /** @type {number} */ (image.crc));
+                        console.log('RIC firmware update complete');
                     } else {
-                        await this._install_esp(image.data, image.encrypted);
+                        await this._install_barb(image.data, image.encrypted);
                     }
                 }
-                // An ESP32 image finishes via reboot + commit in Device_Session; RCU-only is done now.
-                if (!package_info.images.some(image => image.target === 'esp')) {
+                // A BARB image finishes via reboot + commit in Device_Session; RIC-only is done now.
+                if (!package_info.images.some(image => image.target === 'barb')) {
                     session.store.update('firmware', { stage: 'complete' });
                 }
             } catch (error) {
@@ -92,7 +92,7 @@ class Firmware_Updater {
      * @param {Uint8Array} data
      * @param {boolean} encrypted
      */
-    async _install_esp(data, encrypted) {
+    async _install_barb(data, encrypted) {
         const session = this._session;
         const { rpc, store } = session;
 
@@ -103,7 +103,7 @@ class Firmware_Updater {
 
         store.update('firmware', { stage: 'updating' });
         await this._send_image(
-            encrypted ? BINARY_DOMAIN.ESP_OTA_ENCRYPTED : BINARY_DOMAIN.ESP_OTA_PLAIN,
+            encrypted ? BINARY_DOMAIN.BARB_OTA_ENCRYPTED : BINARY_DOMAIN.BARB_OTA_PLAIN,
             data,
             chunkSize
         );
@@ -123,23 +123,23 @@ class Firmware_Updater {
      * @param {Uint8Array} data
      * @param {number} crc
      */
-    async _install_rcu(data, crc) {
+    async _install_ric(data, crc) {
         const { rpc, store } = this._session;
 
-        store.update('firmware', { rcu_stage: 'preparing', progress: 0 });
-        const { chunkSize } = await rpc.call(METHOD.RCU_OTA_START, { size: data.length, crc });
-        console.log(`Starting RCU OTA for ${data.length} bytes with chunk size ${chunkSize}`);
+        store.update('firmware', { ric_stage: 'preparing', progress: 0 });
+        const { chunkSize } = await rpc.call(METHOD.RIC_OTA_START, { size: data.length, crc });
+        console.log(`Starting RIC OTA for ${data.length} bytes with chunk size ${chunkSize}`);
 
-        store.update('firmware', { rcu_stage: 'download' });
-        await this._send_image(BINARY_DOMAIN.RCU_OTA, data, chunkSize);
+        store.update('firmware', { ric_stage: 'download' });
+        await this._send_image(BINARY_DOMAIN.RIC_OTA, data, chunkSize);
 
         try {
-            await rpc.call(METHOD.RCU_OTA_INSTALL);
+            await rpc.call(METHOD.RIC_OTA_INSTALL);
         } catch (error) {
-            throw new User_Error(`RCU firmware validation failed. The firmware file may be corrupt. (${/** @type {Error} */ (error).message})`);
+            throw new User_Error(`RIC firmware validation failed. The firmware file may be corrupt. (${/** @type {Error} */ (error).message})`);
         }
 
-        await this._wait_for_rcu_install(data.length);
+        await this._wait_for_ric_install(data.length);
         await this._refresh_device_info();
     }
 
@@ -149,40 +149,40 @@ class Firmware_Updater {
         try {
             const info = await rpc.call(METHOD.DEVICE_GET_INFO);
             store.update('device', { info });
-            console.log(`Device now reports RCU ${info.rcuFwVer}, BTM ${info.fwversion}`);
+            console.log(`Device now reports RIC ${info.ricFwVer}, BARB ${info.barbFwVer}`);
         } catch (error) {
             console.error('Failed to refresh device info after update:', error);
         }
     }
 
     /** @param {number} image_length */
-    async _wait_for_rcu_install(image_length) {
+    async _wait_for_ric_install(image_length) {
         const { rpc, store } = this._session;
-        store.update('firmware', { rcu_stage: 'installStart', progress: 0 });
+        store.update('firmware', { ric_stage: 'installStart', progress: 0 });
 
-        const deadline = Date.now() + RCU_INSTALL_TIMEOUT_MS;
+        const deadline = Date.now() + RIC_INSTALL_TIMEOUT_MS;
         while (Date.now() < deadline) {
-            await new Promise(resolve => setTimeout(resolve, RCU_INSTALL_POLL_MS));
+            await new Promise(resolve => setTimeout(resolve, RIC_INSTALL_POLL_MS));
 
-            const { bytesWritten, phase, error } = await rpc.call(METHOD.RCU_OTA_PROGRESS);
-            if (phase === RCU_INSTALL_PHASE.DONE) {
-                console.log('RCU OTA reported done');
-                store.update('firmware', { rcu_stage: 'done' });
+            const { bytesWritten, phase, error } = await rpc.call(METHOD.RIC_OTA_PROGRESS);
+            if (phase === RIC_INSTALL_PHASE.DONE) {
+                console.log('RIC OTA reported done');
+                store.update('firmware', { ric_stage: 'done' });
                 return;
             }
-            if (phase === RCU_INSTALL_PHASE.ERROR) {
-                throw new User_Error(`RCU firmware install failed: ${error || 'unknown error'}`);
+            if (phase === RIC_INSTALL_PHASE.ERROR) {
+                throw new User_Error(`RIC firmware install failed: ${error || 'unknown error'}`);
             }
 
             /** @type {Partial<import('../../shared/types').Firmware_Section>} */
             const changes = { progress: 100 * bytesWritten / image_length };
-            const next_stage = RCU_PHASE_TO_STATE[/** @type {keyof typeof RCU_PHASE_TO_STATE} */ (phase)];
+            const next_stage = RIC_PHASE_TO_STATE[/** @type {keyof typeof RIC_PHASE_TO_STATE} */ (phase)];
             if (next_stage) {
-                changes.rcu_stage = next_stage;
+                changes.ric_stage = next_stage;
             }
             store.update('firmware', changes);
         }
-        throw new Error(`RCU firmware install did not finish within ${RCU_INSTALL_TIMEOUT_MS / 1000} seconds`);
+        throw new Error(`RIC firmware install did not finish within ${RIC_INSTALL_TIMEOUT_MS / 1000} seconds`);
     }
 }
 

@@ -16,7 +16,7 @@
         return entry && typeof entry.val === 'number' ? entry.val : null;
     }
 
-    const rcu_temp = $derived(number_value('s.rtmp'));
+    const ric_temp = $derived(number_value('s.rtmp'));
     const pcb_temp = $derived(number_value('s.btmp'));
     const uptime = $derived(number_value('s.uptm'));
     // "2d 04:12:09" -> days shown separately so the clock keeps a fixed width.
@@ -40,7 +40,7 @@
 
 <Card title="System">
     <div class="gauges">
-        <TempGauge label="RCU" celsius={rcu_temp === null ? null : centi_to_celsius(rcu_temp)} />
+        <TempGauge label="RIC" celsius={ric_temp === null ? null : centi_to_celsius(ric_temp)} />
         <TempGauge label="Board" celsius={pcb_temp === null ? null : centi_to_celsius(pcb_temp)} />
     </div>
     <div class="uptime glass">

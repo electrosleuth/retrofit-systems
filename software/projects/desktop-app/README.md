@@ -8,7 +8,7 @@ for configuring and maintaining an installation.
 ## Features
 
 - Discover and connect to an RS-1 over BLE
-- View device, host, RCU, and Bluetooth-module information
+- View device, host, RIC, and BARB information
 - Monitor live status and telemetry
 - Read and change supported device settings
 - Configure the equalizer and audio settings
@@ -68,7 +68,7 @@ follow `src/renderer/themes/README.md`.
 Settings are generated from the device's `settings.getAll` metadata, so new firmware settings
 appear without UI changes; add friendlier names and descriptions in
 `src/renderer/lib/setting-text.ts`. The EQ curve models the firmware's filters
-(`src/renderer/lib/eq.ts`); keep it in sync with `RSBTOutputPlugin.h` and `Biquad.cpp`.
+(`src/renderer/lib/eq.ts`); keep it in sync with `BARBOutputPlugin.h` and `Biquad.cpp`.
 
 ## Requirements
 
@@ -156,7 +156,7 @@ For first-party JavaScript, TypeScript, and Svelte:
   define them.
 - Keep BLE/JSON-RPC wire names compatible with the firmware. Rename protocol fields on both
   sides when deliberately changing a contract.
-- Use `host` for the hardware containing RS-1 and `RCU` for the RS-1 controller unit.
+- Use `host` for the hardware containing RS-1, `RIC` for the integration controller, and `BARB` for the Bluetooth audio processor.
 - Keep user-facing firmware, status, and error messages specific and actionable.
 
 When renaming a DOM ID or protocol method, update every declaration, lookup, and caller in the
@@ -185,10 +185,10 @@ part of the RS-1 protocol and must remain synchronized with firmware.
 
 From this directory, the other sides of the system are:
 
-- ESP32/Bluetooth module firmware: `../../../firmware/esp/projects/rsbt_app`
+- BARB firmware: `../../../firmware/esp/projects/barb_app`
 - Shared Electrosleuth ESP32 components, including BLE transport and OTA:
   `../../../firmware/es-components/electrosleuth`
-- RCU/RP2040 firmware: `../../../firmware/pico/projects/rs1_app`
+- RIC firmware: `../../../firmware/pico/projects/ric_app`
 - Firmware package and release helpers: `../../../firmware/scripts`
 
 When changing a JSON-RPC method, BLE characteristic behavior, binary protocol, host metadata,

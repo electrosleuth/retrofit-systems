@@ -39,7 +39,7 @@ src/main/
   ble/binary-frames.js  OTA frame encoding, core-dump frame decoding (pure)
   rsbin.js              .rsbin header parsing, bin slicing, validation (pure)
   device-session.js     startup exchange, reconnect, OTA commit after reboot
-  services/             ota, rcu-ota, diagnostics, status-poller, settings, host, factory-reset
+  services/             ota, ric-ota, diagnostics, status-poller, settings, host, factory-reset
   state-store.js        owns state, emits change events
 src/preload.js
 src/renderer/           html, ui-controller, vu-meter, styles, assets
@@ -52,14 +52,14 @@ src/renderer/           html, ui-controller, vu-meter, styles, assets
 - [x] Extract `rsbin.js` with validation: missing header terminator, bin bounds, CRC check,
       chunk size alignment for the `offset / 16` framing.
 - [x] Move each feature into a service and fix its error paths:
-  - [x] RCU OTA failure must stop the update and not continue to the ESP OTA.
+  - [x] RIC OTA failure must stop the update and not continue to the BARB OTA.
   - [x] OTA, diagnostics, host change, and factory reset always return to a recoverable state
         on failure and report a specific error instead of "Invalid .rsbin file".
   - [x] Host change checks the reply and refreshes `device_info`.
   - [x] Diagnostics can be cancelled from the Back button.
-  - [x] RCU install `error` phase fails the update immediately instead of waiting out the timeout.
-  - [x] Device info is re-read after the RCU install reports `done` (firmware reports `done` only
-        after the new RCU checks in), so the header shows the new RCU version before the ESP32
+  - [x] RIC install `error` phase fails the update immediately instead of waiting out the timeout.
+  - [x] Device info is re-read after the RIC install reports `done` (firmware reports `done` only
+        after the new RIC checks in), so the header shows the new RIC version before the BARB
         update starts. The ESP32 version refreshes through the startup exchange after reboot.
 - [x] Enforce one long-running operation at a time in the main process.
 - [x] Add JSON-RPC `id` matching so late replies cannot be attributed to the next request.
@@ -95,7 +95,7 @@ src/renderer/           html, ui-controller, vu-meter, styles, assets
 ## Follow-ups found during Phases 1–3 ✅
 
 - [x] Rebuild and flash firmware with the `id` echo (verified on RS-1 firmware 0.2.2).
-- [x] Hardware-test firmware update (RCU + ESP), diagnostics with crashes, host change, and
+- [x] Hardware-test firmware update (RIC + BARB), diagnostics with crashes, host change, and
       factory reset through the new services.
 - [x] Packaging: built and ran a Linux AppImage (`npm run dist:linux`) with electron-builder's
       default native rebuild; it connects to RS-1. The V8 sandbox crash from rebuilding noble
@@ -144,7 +144,7 @@ Open, low priority:
 
 - Layout: single screen, no tabs, default window 1200×760, scales down to about 1000×660.
   - Header: logo slot, wordmark, connection status pill.
-  - Left rail: device card (model, serial, host, BTM/RCU versions); system card with RCU and
+  - Left rail: device card (model, serial, host, BARB/RIC versions); system card with RIC and
     PCB temperature gauges and live uptime; utilities as compact icon buttons with hover
     descriptions, each opening a focused dialog.
   - Main: audio meters (stereo in/out, peak hold, dB scale) next to the 5-band EQ with a live
@@ -184,7 +184,7 @@ Open, low priority:
 
 - [x] Review fixes: host dialog selection reset by status polls (also in reset/diagnostics
       dialogs); host change now waits for the automatic restart, verifies the new host after
-      reconnect, and reports hosts the RCU rejects (it rejects without restarting).
+      reconnect, and reports hosts the RIC rejects (it rejects without restarting).
 
 - [x] Styling pass: subtle vintage audio/tech feel. Beveled, lightly brushed panels with
       engraved title rules; recessed display windows; 7-segment readouts for temperatures and

@@ -9,18 +9,18 @@
 
     let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
-    const RCU_STEPS: Partial<Record<Firmware_Section['rcu_stage'], [string, boolean]>> = {
-        preparing: ['Preparing controller (RCU) update', false],
-        download: ['Sending controller firmware', true],
-        installStart: ['Starting controller bootloader', false],
-        bootloader: ['Starting controller bootloader', false],
-        installWriting: ['Writing controller firmware', true],
-        finalizing: ['Verifying controller firmware', false],
-        done: ['Controller firmware installed', false],
+    const RIC_STEPS: Partial<Record<Firmware_Section['ric_stage'], [string, boolean]>> = {
+        preparing: ['Preparing RIC update', false],
+        download: ['Sending RIC firmware', true],
+        installStart: ['Starting RIC bootloader', false],
+        bootloader: ['Starting RIC bootloader', false],
+        installWriting: ['Writing RIC firmware', true],
+        finalizing: ['Verifying RIC firmware', false],
+        done: ['RIC firmware installed', false],
     };
-    const BTM_STEPS: Partial<Record<Firmware_Section['stage'], [string, boolean]>> = {
-        preparing: ['Preparing Bluetooth module update', false],
-        updating: ['Sending Bluetooth module firmware', true],
+    const BARB_STEPS: Partial<Record<Firmware_Section['stage'], [string, boolean]>> = {
+        preparing: ['Preparing BARB update', false],
+        updating: ['Sending BARB firmware', true],
         rebooting: ['Restarting device', false],
     };
 
@@ -34,7 +34,7 @@
     const complete = $derived(fw?.stage === 'complete');
     const step = $derived.by(() => {
         if (!fw) return null;
-        const entry = fw.stage !== 'idle' ? BTM_STEPS[fw.stage] : RCU_STEPS[fw.rcu_stage];
+        const entry = fw.stage !== 'idle' ? BARB_STEPS[fw.stage] : RIC_STEPS[fw.ric_stage];
         return entry ? { label: entry[0], progress: entry[1] ? fw.progress : null } : null;
     });
     const waiting_for_reconnect = $derived(fw?.stage === 'rebooting' && app.state?.connection !== 'connected');
@@ -72,7 +72,7 @@
 
     {#if show_complete}
         <Alert kind="success">
-            Update complete. Bluetooth module <b>{info?.fwversion ?? '—'}</b>{#if info?.rcuFwVer}, controller <b>{info.rcuFwVer}</b>{/if}.
+            Update complete. BARB <b>{info?.barbFwVer ?? '—'}</b>{#if info?.ricFwVer}, RIC <b>{info.ricFwVer}</b>{/if}.
         </Alert>
     {:else if step && in_progress && !error}
         <StepProgress label={step.label} progress={step.progress} />
@@ -82,7 +82,7 @@
             <p>Keep the device powered and nearby until the update finishes.</p>
         {/if}
     {:else}
-        <p>Choose an <code>.rsbin</code> firmware package. The controller (RCU) and Bluetooth module are updated in turn; the device restarts at the end.</p>
+        <p>Choose an <code>.rsbin</code> firmware package. RIC and BARB are updated in turn; the device restarts at the end.</p>
     {/if}
 
     {#snippet footer()}

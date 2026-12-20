@@ -5,7 +5,7 @@ const { Settings_Writer } = require('./settings-writer');
 const { User_Error } = require('../errors');
 
 const FACTORY_RESET_REBOOT_DELAY_MS = 1500;
-// The RCU saves the new host, checks in, waits ~1 s, then restarts the system. It rejects
+// The RIC saves the new host, checks in, waits ~1 s, then restarts the system. It rejects
 // unsupported hosts without restarting.
 const HOST_CHANGE_TIMEOUTS = { disconnect_timeout_ms: 8000, reconnect_timeout_ms: 45000 };
 

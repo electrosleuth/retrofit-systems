@@ -25,7 +25,7 @@
 [submodule "firmware/pico/FreeRTOS-Kernel"]
 	path = firmware/pico/FreeRTOS-Kernel
 	url = https://github.com/FreeRTOS/FreeRTOS-Kernel.git
-[submodule "firmware/pico/projects/rs1_app/rp2040-serial-bootloader"]
-	path = firmware/pico/projects/rs1_app/rp2040-serial-bootloader
+[submodule "firmware/pico/projects/ric_app/rp2040-serial-bootloader"]
+	path = firmware/pico/projects/ric_app/rp2040-serial-bootloader
 	url = ../rp2040-serial-bootloader.git
 	branch = es/rs1

@@ -8,8 +8,8 @@ export interface Device_Info {
     model: string;
     serial: string;
     compat: string;
-    fwversion: string;
-    rcuFwVer?: string;
+    barbFwVer: string;
+    ricFwVer?: string;
     hostId?: number;
     hostName?: string;
     crashTot?: number;
@@ -51,7 +51,7 @@ export interface Device_Section {
 
 export interface Firmware_Section {
     stage: 'idle' | 'preparing' | 'updating' | 'rebooting' | 'complete';
-    rcu_stage: 'idle' | 'preparing' | 'download' | 'installStart' | 'bootloader' | 'installWriting' | 'finalizing' | 'done';
+    ric_stage: 'idle' | 'preparing' | 'download' | 'installStart' | 'bootloader' | 'installWriting' | 'finalizing' | 'done';
     /** 0–100 for the current step. */
     progress: number;
 }

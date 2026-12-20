@@ -20,7 +20,7 @@ function initial_state() {
             status: null,
             supported_hosts: null,
         },
-        firmware: { stage: 'idle', rcu_stage: 'idle', progress: 0 },
+        firmware: { stage: 'idle', ric_stage: 'idle', progress: 0 },
         host_change: { stage: 'idle' },
         diagnostics: { stage: 'idle', description: '', progress: 0 },
         factory_reset: { stage: 'idle' },

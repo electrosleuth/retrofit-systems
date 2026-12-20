@@ -1,0 +1,21 @@
+ ===== CPU SNAPSHOT =====
+        Free Internal RAM: 78.6 kB, External RAM: 4082.3 kB, NumTasks: 18
+            Task   Core   Priority   MinStack
+         SauseRT      1         24       3016
+         Tmr Svc      0          1       2608
+           IDLE1      1          0        460
+           IDLE0      0          0        468
+          BGTask      0          5       3528
+            ipc0      0          1        356
+        SauseMsg      0         22       3296
+         MedCntr      0         22       3184
+        UISD_msg      0         22       2476
+            A2DP      0         21       2764
+       esp_timer      0         22       1952
+            hciT      0         22       1520
+        BTU_TASK      0         20       2200
+        BTC_TASK      0         19       4628
+       host_uart      0         21       1040
+    btController      0         23       1788
+        A2DP_msg      0         22       2472
+            ipc1      1         24        448

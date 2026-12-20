@@ -1,4 +1,4 @@
-// EQ response model matching the RS-1 firmware (RSBTOutputPlugin.h + Biquad.cpp + esp-dsp):
+// EQ response model matching the RS-1 firmware (BARBOutputPlugin.h + Biquad.cpp + esp-dsp):
 // band 0 low shelf, last band high shelf, others peaking; Q = 1/sqrt(2); 44.1 kHz.
 
 export const EQ_SAMPLE_RATE = 44100;

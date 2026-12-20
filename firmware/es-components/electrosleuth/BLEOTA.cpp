@@ -48,7 +48,7 @@ public:
             handleEncryptedWrite(data, len);
         });
         ble::addBinaryDataHandler(2, [this](uint8_t const* data, uint16_t len) {
-            handleRcuFWWrite(data, len);
+            handleRicFWWrite(data, len);
         });
     }
 
@@ -68,14 +68,14 @@ public:
         mStateChangeCBs.push_back(handler);
     }
 
-    void registerRcuFWRxHandler(RcuFWRxHandler handler)
+    void registerRicFWRxHandler(RicFWRxHandler handler)
     {
-        mRcuFWRxHandler = handler;
+        mRicFWRxHandler = handler;
     }
 
-    void registerRcuFWInstallStatusHandler(RcuFWInstallStatusHandler handler)
+    void registerRicFWInstallStatusHandler(RicFWInstallStatusHandler handler)
     {
-        mRcuInstallStatusHandler = handler;
+        mRicInstallStatusHandler = handler;
     }
 
 
@@ -183,11 +183,11 @@ private:
         mOTATimeoutTimer->start();
     }
 
-    void handleRcuFWWrite(uint8_t const* data, uint16_t len)
+    void handleRicFWWrite(uint8_t const* data, uint16_t len)
     {
         // validate that we are supposed to be receiveing update data
-        if (mState.step != Step::rcuOTAReceiving) {
-            elogw(kOTALogTag, "Received RCU firmware fragment when not expected");
+        if (mState.step != Step::ricOTAReceiving) {
+            elogw(kOTALogTag, "Received RIC firmware fragment when not expected");
             return;
         }
 
@@ -204,8 +204,8 @@ private:
             return;
         }
 
-        // Copy this new data into our RCU firmware receiving buffer.
-        memcpy(mRcuFWBuffer.data() + mOTAWriteOffset, data + 3, len - 3);
+        // Copy this new data into our RIC firmware receiving buffer.
+        memcpy(mRicFWBuffer.data() + mOTAWriteOffset, data + 3, len - 3);
 
         // increment our write offset and restart our timeout timer
         mOTAWriteOffset += (len - 3);
@@ -297,7 +297,7 @@ private:
                 }
             }
         }
-        else if (method == "startrcufwdl") {
+        else if (method == "startricfwdl") {
             if (mState.step != Step::idle) {
                 errorMsg = "OTA session already started";
                 errorCode = -1;
@@ -310,28 +310,28 @@ private:
                     errorCode = -1;
                 } else {
                     mOTAImageSize = params["size"].get<uint32_t>();
-                    mRcuImageCRC = params["crc"].get<uint32_t>();
+                    mRicImageCRC = params["crc"].get<uint32_t>();
 
-                    elogi(kOTALogTag, "Client requesting RCU OTA update for binary of size {} bytes with CRC = 0x{:X}", mOTAImageSize, mRcuImageCRC);
+                    elogi(kOTALogTag, "Client requesting RIC OTA update for binary of size {} bytes with CRC = 0x{:X}", mOTAImageSize, mRicImageCRC);
 
                     // round the image size up to the next multiple of 4k
-                    // The RCU firmware updater must write full flash pages, including the final partial page.
+                    // The RIC firmware updater must write full flash pages, including the final partial page.
                     // we'll probably have something less than a full page to write of firmware. This spare sspace allows the overrun to
                     // be into valid, zeroed memory. And it's external ram so we have plenty.
                     uint32_t bufferSize = (mOTAImageSize + 4095) & ~4095;
-                    mRcuFWBuffer.resize(bufferSize);
+                    mRicFWBuffer.resize(bufferSize);
 
                     // fill with zeros
-                    std::fill(mRcuFWBuffer.begin(), mRcuFWBuffer.end(), 0);
+                    std::fill(mRicFWBuffer.begin(), mRicFWBuffer.end(), 0);
 
-                    elogi(kOTALogTag, "Allocated RAM buffer to receive RCU firmware");
+                    elogi(kOTALogTag, "Allocated RAM buffer to receive RIC firmware");
 
                     mOTAWriteOffset = 0;
-                    setStep(Step::rcuOTAReceiving);
+                    setStep(Step::ricOTAReceiving);
 
                     mOTATimeoutTimer = make_unique<Timer>(1.f, false, [this]() {
                         setStep(Step::idle);
-                        elogi(kOTALogTag, "RCU OTA aborted due to timeout");
+                        elogi(kOTALogTag, "RIC OTA aborted due to timeout");
                     });
                     mOTATimeoutTimer->start();
 
@@ -343,7 +343,7 @@ private:
                     chunkSize = chunkSize - (chunkSize % 16);
 
                     result["chunkSize"] = chunkSize;
-                    elogi(kOTALogTag, "RCU OTA starting for image size {} with chunk size {}. Receiving RCU firmware image...", mOTAImageSize, chunkSize);
+                    elogi(kOTALogTag, "RIC OTA starting for image size {} with chunk size {}. Receiving RIC firmware image...", mOTAImageSize, chunkSize);
                 }
             }
         }
@@ -365,52 +365,52 @@ private:
                     elogi(kOTALogTag, "Finished OTA and updated boot partition!");
                 }
             }
-        } else if (method == "startrcufwinstall") {
-            if (mState.step != Step::rcuOTAReceiving) {
-                errorMsg = "RCU OTA session not started";
+        } else if (method == "startricfwinstall") {
+            if (mState.step != Step::ricOTAReceiving) {
+                errorMsg = "RIC OTA session not started";
                 errorCode = -1;
             } else if (mOTAWriteOffset != mOTAImageSize) {
                 errorMsg = emio::format("Expected to receive {} bytes but only received {}", mOTAImageSize, mOTAWriteOffset);
                 errorCode = -1;
             } else {
-                // The RCU installer handles rebooting into the new firmware.
+                // The RIC installer handles rebooting into the new firmware.
 
                 mOTATimeoutTimer = nullptr;
-                mState.step = Step::rcuOTAInstalling;
-                elogi(kOTALogTag, "Finished receiving RCU firmware image. Checking that CRC matches...");
+                mState.step = Step::ricOTAInstalling;
+                elogi(kOTALogTag, "Finished receiving RIC firmware image. Checking that CRC matches...");
 
-                uint32_t crc = calc_crc(mRcuFWBuffer.data(), mOTAImageSize);
-                if (crc != mRcuImageCRC) {
-                    eloge(kOTALogTag, "CRC mismatch! Expected 0x{:X} but calculated 0x{:X}", mRcuImageCRC, crc);
+                uint32_t crc = calc_crc(mRicFWBuffer.data(), mOTAImageSize);
+                if (crc != mRicImageCRC) {
+                    eloge(kOTALogTag, "CRC mismatch! Expected 0x{:X} but calculated 0x{:X}", mRicImageCRC, crc);
                     errorCode = -1;
-                    errorMsg = "CRC mismatch in received RCU firmware image";
+                    errorMsg = "CRC mismatch in received RIC firmware image";
                 } else {
                     elogi(kOTALogTag, "CRC matches! Calling out to client to handle.");
 
-                    if (mRcuFWRxHandler) {
-                        mRcuFWRxHandler(mRcuFWBuffer.data(), mOTAImageSize);
+                    if (mRicFWRxHandler) {
+                        mRicFWRxHandler(mRicFWBuffer.data(), mOTAImageSize);
                     }
                 }
             }
-        } else if (method == "rcuinstprog") {
+        } else if (method == "ricinstprog") {
             if (mState.step == Step::idle) {
                 result["phase"] = "idle";
                 result["bytesWritten"] = 0;
-            } else if (mState.step != Step::rcuOTAInstalling) {
-                errorMsg = "RCU OTA session not installing";
+            } else if (mState.step != Step::ricOTAInstalling) {
+                errorMsg = "RIC OTA session not installing";
                 errorCode = -1;
-            } else if (!mRcuInstallStatusHandler) {
-                errorMsg = "No RCU install status handler registered";
+            } else if (!mRicInstallStatusHandler) {
+                errorMsg = "No RIC install status handler registered";
                 errorCode = -1;
             } else {
-                auto status = mRcuInstallStatusHandler();
-                if (status.phase == RcuInstallPhase::done) {
-                    elogi(kOTALogTag, "RCU firmware install complete, marking BLE OTA state as idle");
+                auto status = mRicInstallStatusHandler();
+                if (status.phase == RicInstallPhase::done) {
+                    elogi(kOTALogTag, "RIC firmware install complete, marking BLE OTA state as idle");
                     mState.step = Step::idle;
                 }
                 result["phase"] = getString(status.phase);
                 result["bytesWritten"] = status.bytesWritten;
-                elogi(kOTALogTag, "RCU install progress: phase {}, bytes written {}", getString(status.phase), status.bytesWritten);
+                elogi(kOTALogTag, "RIC install progress: phase {}, bytes written {}", getString(status.phase), status.bytesWritten);
                 if (!status.error.empty()) {
                     result["error"] = status.error;
                 }
@@ -468,13 +468,13 @@ private:
     esp_partition_t const* mOTAWritingPart;
     uint32_t mOTAImageSize;
     uint32_t mOTAWriteOffset;
-    uint32_t mRcuImageCRC = 0;
-    std::vector<uint8_t> mRcuFWBuffer;
+    uint32_t mRicImageCRC = 0;
+    std::vector<uint8_t> mRicFWBuffer;
     std::unique_ptr<Timer> mOTATimeoutTimer;
     std::unique_ptr<Timer> mRebootTimer;
     uint8_t mAESIV[16];
-    RcuFWRxHandler mRcuFWRxHandler = nullptr;
-    RcuFWInstallStatusHandler mRcuInstallStatusHandler = nullptr;
+    RicFWRxHandler mRicFWRxHandler = nullptr;
+    RicFWInstallStatusHandler mRicInstallStatusHandler = nullptr;
 };
 
 unique_ptr<Core> sOTACore = nullptr;
@@ -497,16 +497,16 @@ void registerStateChangeHandler(StateChangeHandler handler)
     sOTACore->registerStateChangeHandler(handler);
 }
 
-void registerRcuFWRxHandler(RcuFWRxHandler handler)
+void registerRicFWRxHandler(RicFWRxHandler handler)
 {
     assert(sOTACore);
-    sOTACore->registerRcuFWRxHandler(handler);
+    sOTACore->registerRicFWRxHandler(handler);
 }
 
-void registerRcuFWInstallStatusHandler(RcuFWInstallStatusHandler handler)
+void registerRicFWInstallStatusHandler(RicFWInstallStatusHandler handler)
 {
     assert(sOTACore);
-    sOTACore->registerRcuFWInstallStatusHandler(handler);
+    sOTACore->registerRicFWInstallStatusHandler(handler);
 }
 
 State getState()

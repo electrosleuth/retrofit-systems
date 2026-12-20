@@ -21,14 +21,14 @@ def calc_crc32(data):
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
-    parser.add_argument('--pico-bin', "-r", type=str, required=False,
-      help="RP2040 binary file to use")
-    parser.add_argument('--pico-ver', type=str, required=False,
-      help="RP2040 binary version to include in header")
-    parser.add_argument('--esp-bin', "-e", type=str, required=False,
-      help="ESP32 binary file to use")
-    parser.add_argument('--esp-ver', type=str, required=False,
-      help="ESP32 binary version to include in header")
+    parser.add_argument('--ric-bin', "-r", type=str, required=False,
+      help="RIC binary file to use")
+    parser.add_argument('--ric-ver', type=str, required=False,
+      help="RIC binary version to include in header")
+    parser.add_argument('--barb-bin', "-b", type=str, required=False,
+      help="BARB binary file to use")
+    parser.add_argument('--barb-ver', type=str, required=False,
+      help="BARB binary version to include in header")
     parser.add_argument('--output', "-o", type=str, required=True,
       help="Path to output .rsbin file")
     parser.add_argument('--compat', "-c", type=str, required=True,
@@ -38,26 +38,23 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    if not args.pico_bin and not args.esp_bin:
-        print("You must specify at least one of --pico-bin or --esp-bin.")
+    if not args.ric_bin and not args.barb_bin:
+        print("You must specify at least one of --ric-bin or --barb-bin.")
         exit(1)
       
-    if args.pico_bin and not os.path.isfile(args.pico_bin):
-        print(f"Could not find file {args.pico_bin}")
+    if args.ric_bin and not os.path.isfile(args.ric_bin):
+        print(f"Could not find file {args.ric_bin}")
         exit(1)
-    if args.esp_bin and not os.path.isfile(args.esp_bin):
-        print(f"Could not find file {args.esp_bin}")
+    if args.barb_bin and not os.path.isfile(args.barb_bin):
+        print(f"Could not find file {args.barb_bin}")
         exit(1)
-    if args.esp_bin and not args.esp_ver:
-        print(f"ESP32 binary version is required when using --esp-bin")
+    if args.barb_bin and not args.barb_ver:
+        print(f"BARB binary version is required when using --barb-bin")
         exit(1)
-    if args.pico_bin and not args.pico_ver:
-        print(f"RP2040 binary version is required when using --pico-bin")
+    if args.ric_bin and not args.ric_ver:
+        print(f"RIC binary version is required when using --ric-bin")
         exit(1)
 
-    dirName = os.path.dirname(args.pico_bin)
-    filenameWExt = os.path.basename(args.pico_bin)
-    filename = os.path.splitext(filenameWExt)[0]
     rsBinFilePath = os.path.abspath(args.output)
 
     header = {
@@ -67,44 +64,44 @@ if __name__ == "__main__":
     }
 
     offset = 0
-    pico_bin_data = None
-    esp_bin_data = None
+    ric_bin_data = None
+    barb_bin_data = None
 
-    if args.pico_bin:
+    if args.ric_bin:
 
-      pico_bin_file = open(os.path.abspath(args.pico_bin), 'rb')
+      ric_bin_file = open(os.path.abspath(args.ric_bin), 'rb')
       # get the length of the file
-      pico_bin_file.seek(0, os.SEEK_END)
-      pico_bin_file_size = pico_bin_file.tell()
-      pico_bin_file.seek(0)
-      pico_bin_data = pico_bin_file.read()
-      pico_crc = calc_crc32(pico_bin_data)
+      ric_bin_file.seek(0, os.SEEK_END)
+      ric_bin_file_size = ric_bin_file.tell()
+      ric_bin_file.seek(0)
+      ric_bin_data = ric_bin_file.read()
+      ric_crc = calc_crc32(ric_bin_data)
 
-      header["bins"]["rcu"] = {
-          "ver": args.pico_ver,             # Version string of the binary
+      header["bins"]["ric"] = {
+          "ver": args.ric_ver,              # Version string of the binary
           "offset": offset,                 # Offset of the binary in the .rsbin file
-          "len": pico_bin_file_size,        # Length of the binary in bytes
-          "crc": pico_crc,                  # CRC32 of the binary
+          "len": ric_bin_file_size,         # Length of the binary in bytes
+          "crc": ric_crc,                   # CRC32 of the binary
       }
-      offset += pico_bin_file_size
+      offset += ric_bin_file_size
     
-    if args.esp_bin:
+    if args.barb_bin:
         
-      esp_bin_file = open(os.path.abspath(args.esp_bin), 'rb')
+      barb_bin_file = open(os.path.abspath(args.barb_bin), 'rb')
       # get the length of the file
-      esp_bin_file.seek(0, os.SEEK_END)
-      esp_bin_file_size = esp_bin_file.tell()
-      esp_bin_file.seek(0)
-      esp_bin_data = esp_bin_file.read()
-      esp_crc = calc_crc32(esp_bin_data)
+      barb_bin_file.seek(0, os.SEEK_END)
+      barb_bin_file_size = barb_bin_file.tell()
+      barb_bin_file.seek(0)
+      barb_bin_data = barb_bin_file.read()
+      barb_crc = calc_crc32(barb_bin_data)
 
-      header["bins"]["esp"] = {
-          "ver": args.esp_ver,             # Version string of the binary
+      header["bins"]["barb"] = {
+          "ver": args.barb_ver,             # Version string of the binary
           "offset": offset,                # Offset of the binary in the .rsbin file
-          "len": esp_bin_file_size,        # Length of the binary in bytes
-          "crc": esp_crc,                  # CRC32 of the binary
+          "len": barb_bin_file_size,       # Length of the binary in bytes
+          "crc": barb_crc,                 # CRC32 of the binary
       }
-      offset += esp_bin_file_size
+      offset += barb_bin_file_size
 
     headerStr = json.dumps(header, separators=(',', ':'))
 
@@ -112,10 +109,10 @@ if __name__ == "__main__":
     rsBinFile.write(bytes(headerStr, 'utf-8'))
     rsBinFile.write(b'\x00')
 
-    if args.pico_bin:
-      rsBinFile.write(pico_bin_data)
-    if args.esp_bin:
-      rsBinFile.write(esp_bin_data)
+    if args.ric_bin:
+      rsBinFile.write(ric_bin_data)
+    if args.barb_bin:
+      rsBinFile.write(barb_bin_data)
 
     rsBinFile.close()
 

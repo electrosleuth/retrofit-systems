@@ -40,7 +40,7 @@ enum class Device : uint8_t {
     ioxp2,
     ioxp3,
     shiftReg1,
-    rcu1,
+    ric1,
     invalid
 };
 

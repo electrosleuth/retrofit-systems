@@ -11,8 +11,8 @@
         { label: 'Model', value: info?.model },
         { label: 'Serial', value: info?.serial, copy: true },
         { label: 'Host', value: info?.hostName },
-        { label: 'Bluetooth FW', value: info?.fwversion },
-        { label: 'RCU FW', value: info?.rcuFwVer || (info ? 'N/A' : undefined) },
+        { label: 'BARB FW', value: info?.barbFwVer },
+        { label: 'RIC FW', value: info?.ricFwVer || (info ? 'N/A' : undefined) },
     ]);
 
     async function copy(text: string) {
