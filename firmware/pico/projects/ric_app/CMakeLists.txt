@@ -96,6 +96,7 @@ target_compile_definitions(ric_app PRIVATE
 # nlohmann::json instantiates std::map's ABI-sensitive iterator signatures and
 # emits GCC's legacy GCC-7.1 psABI-change note on ARM.
 target_compile_options(ric_app PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++20>
     $<$<COMPILE_LANGUAGE:CXX>:-Wno-psabi>
 )
 
