@@ -3,7 +3,9 @@
 
 # What CMake to start at
 cmake_minimum_required(VERSION 3.12)
- 
+
+set(APP_SRC_PATH "${CMAKE_CURRENT_LIST_DIR}/src")
+
 # Include the subsidiary .cmake file to get the SDK
 set(PICO_SDK_PATH ${CMAKE_CURRENT_LIST_DIR}/../../pico-sdk)
 include(cmake/pico_sdk_import.cmake)
@@ -11,7 +13,7 @@ include(cmake/pico_sdk_import.cmake)
 set(COMMON_SRC_PATH ${CMAKE_CURRENT_LIST_DIR}/../common)
 
 # Include the FreeRTOS Kernel
-include_directories(BEFORE ${CMAKE_CURRENT_LIST_DIR})
+include_directories(BEFORE ${APP_SRC_PATH})
 set(FREERTOS_KERNEL_PATH ${CMAKE_CURRENT_LIST_DIR}/../../FreeRTOS-Kernel)
 include(cmake/FreeRTOS_Kernel_import.cmake)
  
@@ -31,14 +33,14 @@ set(NLOHMANN_JSON_DIR ${ESCOMPONENTS_DIR}/nlohmann-json/git)
 
 # Setup variables for PIO pin definitions-setting prebuild script
 set(PREBUILD_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/../../scripts/prebuild.py")
-set(REBUILD_PLATOFRM_DEFS_FILE ${CMAKE_CURRENT_LIST_DIR}/app_statics.h)
+set(REBUILD_PLATFORM_DEFS_FILE "${APP_SRC_PATH}/app_statics.h")
 set(PREBUILD_PIO_FILES
     "${COMMON_SRC_PATH}/RadioStateWidgets.pio"
 )
 # Add a custom command that runs the prebuild script
 add_custom_command(
     OUTPUT ${CMAKE_BINARY_DIR}/prebuild_done # Dummy output to trigger this command
-    COMMAND ${Python3_EXECUTABLE} ${PREBUILD_SCRIPT} ${RS1_HARDWARE_ID} ${REBUILD_PLATOFRM_DEFS_FILE} ${PREBUILD_PIO_FILES}
+    COMMAND ${Python3_EXECUTABLE} ${PREBUILD_SCRIPT} ${RS1_HARDWARE_ID} ${REBUILD_PLATFORM_DEFS_FILE} ${PREBUILD_PIO_FILES}
     DEPENDS ${PREBUILD_SCRIPT} # Script dependency
     COMMENT "Running pre-build script"
 )
@@ -49,7 +51,7 @@ add_custom_target(prebuild ALL
  
 # Link the Project to a source file (step 4.6)
 add_executable(ric_app
-  main.cpp
+  ${APP_SRC_PATH}/main.cpp
   ${COMMON_SRC_PATH}/crp_platform.cpp
 #   ${COMMON_SRC_PATH}/RadioStateWidgets.cpp
   ${COMMON_SRC_PATH}/NVSOnboard.cpp
@@ -78,7 +80,8 @@ target_include_directories(ric_app PUBLIC
     ${NLOHMANN_JSON_DIR}/include
     ${FREERTOS_KERNEL_PATH}/include
     ${COMMON_SRC_PATH}
-    ${CMAKE_CURRENT_LIST_DIR}/integrations
+    ${APP_SRC_PATH}
+    ${APP_SRC_PATH}/integrations
 )
 
 target_compile_definitions(ric_app PRIVATE
