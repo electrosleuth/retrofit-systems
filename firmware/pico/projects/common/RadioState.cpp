@@ -6,7 +6,7 @@
 
 #include "app_statics.h"
 #include "RadioState.h"
-#include "crp_platform.h"
+#include "pico_platform.h"
 
 #include "pico/stdlib.h"
 #include "pico/multicore.h"

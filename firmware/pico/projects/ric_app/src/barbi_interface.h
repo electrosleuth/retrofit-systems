@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "crp_platform.h"
+#include "pico_platform.h"
 #include "elog/elog.h"
 #include "electrosleuth/platform/static_rtos.h"
 
@@ -464,7 +464,7 @@ private:
         _send_bytes_callback,
         es::generic_crc16,
         es::generic_crc32,
-        crp_get_time_ms
+        epp::get_time_ms
     > _framer;
 
     SBinary_Semaphore _semaphore;

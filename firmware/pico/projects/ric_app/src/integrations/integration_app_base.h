@@ -31,14 +31,17 @@ public:
         std::string title;
     };
 
+    Integration_App(App_Context* ctx)
+        : _ctx(ctx)
+    {}
+
     virtual bool start() { return true; }
 
     // optional callbacks to implement for async BT notifications
     virtual void bluetooth_boot_complete() {}
     virtual void a2dp_state_changed(A2DP_State const& state) {}
 
-    static void reboot()
-    {
+    static void reboot() {
         hw_clear_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_ENABLE_BITS);
         watchdog_hw->scratch[5] = 0;
         watchdog_hw->scratch[6] = 0;
@@ -51,21 +54,23 @@ public:
 
 protected:
 
-    static void esp32_enable(bool enable) {
+    void esp32_enable(bool enable) {
         elogi("Turning ESP32 {}", enable ? "ON" : "OFF");
         if (enable) {
-            crp_gpio_input_conf_t esp_en_input_conf = {
+            epp::GPIO_Input esp_en_input_conf = {
                 .pin = GPIO_ESP_EN,
-                .pull = crp_gpio_pull_t::none,
-                .edge = crp_gpio_trigger_edge_t::none
+                .pull = epp::GPIO_Pull::none,
+                .edge = epp::GPIO_Trigger::none
             };
-            crp_gpio_register_input(esp_en_input_conf);
+            _ctx->gpio.register_input(esp_en_input_conf);
         } else {
-            crp_gpio_output_conf_t esp_en_conf = {
+            epp::GPIO_Output esp_en_conf = {
                 .pin = GPIO_ESP_EN,
                 .initial_state = false
             };
-            crp_gpio_register_output(esp_en_conf);
+            _ctx->gpio.register_output(esp_en_conf);
         }
     }
+
+    App_Context* _ctx = nullptr;
 };

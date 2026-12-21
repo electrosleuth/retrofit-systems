@@ -79,7 +79,7 @@ public:
             .pull = crp_gpio_pull_t::none,
             .edge = crp_gpio_trigger_edge_t::falling,
             .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                uint64_t now_us = crp_get_time_us();
+                uint64_t now_us = epp::get_time_us();
                 if (_irq_kr2_rise_time_us) {
                     _irq_button_frame.kr2_high_to_ks1_low_us = now_us - _irq_kr2_rise_time_us;
 
@@ -120,7 +120,7 @@ public:
             .pull = crp_gpio_pull_t::none,
             .edge = crp_gpio_trigger_edge_t::both,
             .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                uint64_t now_us = crp_get_time_us();
+                uint64_t now_us = epp::get_time_us();
                 if (edge == crp_gpio_trigger_edge_t::rising) {
                     _irq_kr2_rise_time_us = now_us;
                 }
@@ -138,7 +138,7 @@ public:
             .pull = crp_gpio_pull_t::none,
             .edge = crp_gpio_trigger_edge_t::both,
             .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                uint64_t now_us = crp_get_time_us();
+                uint64_t now_us = epp::get_time_us();
                 if (edge == crp_gpio_trigger_edge_t::rising) {
                     _irq_kr3_rise_time_us = now_us;
                 }
@@ -156,7 +156,7 @@ public:
             .pull = crp_gpio_pull_t::none,
             .edge = crp_gpio_trigger_edge_t::both,
             .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                uint64_t now_us = crp_get_time_us();
+                uint64_t now_us = epp::get_time_us();
                 if (edge == crp_gpio_trigger_edge_t::rising) {
                     _irq_kr4_rise_time_us = now_us;
                 }

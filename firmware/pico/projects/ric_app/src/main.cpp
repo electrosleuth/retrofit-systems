@@ -18,7 +18,7 @@
 
 #include "app_statics.h"
 #include "elog/elog.h"
-#include "crp_platform.h"
+#include "pico_platform.h"
 #include "integrations.h"
 
 #include "FreeRTOSConfig.h"
@@ -165,11 +165,11 @@ void perform_graceful_reboot() {
     }
 
     // actually turn off the ESP32 by driving its enable pin low
-    crp_gpio_output_conf_t esp_en_conf = {
+    epp::GPIO_Output esp_en_output = {
         .pin = GPIO_ESP_EN,
         .initial_state = false
     };
-    crp_gpio_register_output(esp_en_conf);
+    _ctx.gpio.register_output(esp_en_output);
 
     elogi("Rebooting...");
 
@@ -321,15 +321,15 @@ void handle_main_task_event(Main_Task_Event const& event) {
 void main_task_run(void *arg) {
     elog::set_task_color(MAIN_TASK_LOG_COLOR);
 
-    crp_debug_uart_conf_t conf = {
+    epp::Debug_UART_Config conf = {
         .tx_pin = PLATPIN_UART_DEBUG_TX,
         .baud_rate = DBG_UART_BAUD_RATE
     };
-    crp_debug_uart_init(conf);
+    epp::debug_uart_init(conf);
 
     print_welcome();
 
-    crp_gpio_init();
+    _ctx.gpio.init();
 
     configure_internal_temp_sensor();
 
@@ -376,7 +376,7 @@ void main_task_run(void *arg) {
         // eloge("No integration registration for host: {}", _ctx.host_id.name());
     }
 
-    crp_gpio_start();
+    _ctx.gpio.start();
 
     _ctx.read_temps_timer.init(nullptr);
     _ctx.read_temps_timer.start();

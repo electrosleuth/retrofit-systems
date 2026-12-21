@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "main.h"
+
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
 #include "pico/i2c_slave.h"
@@ -15,7 +17,7 @@
 #include "hardware/adc.h"
 
 #include "elog/elog.h"
-#include "crp_platform.h"
+#include "pico_platform.h"
 #include "electrosleuth/utility/Timer.h"
 
 #include "FreeRTOS.h"
@@ -514,6 +516,8 @@ public:
 
     struct Config {
 
+        App_Context* ctx;
+
         // number of rows driven by the OE MCU in a round-robin fashion
         uint8_t numDriveRows;
 
@@ -552,27 +556,30 @@ public:
         assert(conf.numReadCols <= kMaxCols);
 
         // register interrupt for row 1 drive pin
-        crp_gpio_input_conf_t row1DriveConf = {
+        epp::GPIO_Input row1DriveConf = {
             .pin = conf.row1DrivePin,
-            .pull = crp_gpio_pull_t::none,
-            .edge = crp_gpio_trigger_edge_t::rising,
-            .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                mConfig.onGPIOIrq(crp_get_time_us(), true, -1);
+            .pull = epp::GPIO_Pull::none,
+            .edge = epp::GPIO_Trigger::rising,
+            .context = this,
+            .isr_callback = [](void* context, uint8_t pin, epp::GPIO_Trigger edge) {
+                static_cast<TSButtonMatrixSniffer*>(context)->mConfig.onGPIOIrq(epp::get_time_us(), true, -1);
             }
         };
-        crp_gpio_register_input(row1DriveConf);
+        conf.ctx->gpio.register_input(row1DriveConf);
 
         // regsiter interrupts for all column read pins
         for (uint8_t i = 0; i < conf.numReadCols; i++) {
-            crp_gpio_input_conf_t colReadConf = {
+            epp::GPIO_Input colReadConf = {
                 .pin = conf.colReadPins[i],
-                .pull = crp_gpio_pull_t::none,
-                .edge = crp_gpio_trigger_edge_t::rising,
-                .isr_callback = [this, i](crp_gpio_trigger_edge_t edge) {
-                    mConfig.onGPIOIrq(crp_get_time_us(), false, i);
+                .pull = epp::GPIO_Pull::none,
+                .edge = epp::GPIO_Trigger::rising,
+                .context = this,
+                .isr_callback = [](void* context, uint8_t pin, epp::GPIO_Trigger edge) {
+                    auto* self = static_cast<TSButtonMatrixSniffer*>(context);
+                    self->mConfig.onGPIOIrq(epp::get_time_us(), false, pin);
                 }
             };
-            crp_gpio_register_input(colReadConf);
+            conf.ctx->gpio.register_input(colReadConf);
         }
     }
 

@@ -50,6 +50,10 @@ struct App_Context {
         main_task_run
     > main_task;
 
+    epp::GPIO_Server<
+        0 // core 0
+    > gpio;
+
     barbi::Interface <
         BT_UART_IDX,
         BT_UART_BAUD_RATE,

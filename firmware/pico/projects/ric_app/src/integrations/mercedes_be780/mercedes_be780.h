@@ -589,9 +589,10 @@ public:
         dormant
     };
 
-    App(App_Context* ctx) {
+    App(App_Context* ctx)
+        : Integration_App(ctx)
+    {
         _instance = this;
-        _ctx = ctx;
     }
 
     virtual bool start() override {
@@ -922,18 +923,35 @@ private:
         // setup our OETAP_D7 GPIO to trigger on a change to know when we should enter/exit low-power mode
         // based on when the 12V_SW actually turns on (which will turn on the 5V rail connected to AMDET
         // that powers the OE MCU). Rising edge handling is done by a specific dormant-power-mode handler
-        crp_gpio_input_conf_t turn_on_det_conf = {
+        epp::GPIO_Input turn_on_det_input = {
             .pin = PLATPIN_AMDET,
-            .pull = crp_gpio_pull_t::none,
-            .edge = crp_gpio_trigger_edge_t::falling,
-            .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
+            .pull = epp::GPIO_Pull::none,
+            .edge = epp::GPIO_Trigger::falling,
+            .context = this,
+            .isr_callback = [](void* context, uint8_t pin, epp::GPIO_Trigger edge) {
+                auto* self = static_cast<App*>(context);
                 Event evt;
                 evt.type = Event::Type::ignition_on_signal_turned_off;
-                xQueueSendFromISR(_queue(), &evt, nullptr);
+                xQueueSendFromISR(self->_queue(), &evt, nullptr);
             }
         };
-        crp_gpio_register_input(turn_on_det_conf);
-        _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
+        _ctx->gpio.register_input(turn_on_det_input);
+
+        epp::GPIO_Input turn_on_det_conf = {
+            .pin = PLATPIN_AMDET,
+            .pull = epp::GPIO_Pull::none,
+            .edge = epp::GPIO_Trigger::falling,
+            .context = this,
+            .isr_callback = [](void* context, uint8_t pin, epp::GPIO_Trigger edge) {
+                auto* self = static_cast<App*>(context);
+                Event evt;
+                evt.type = Event::Type::ignition_on_signal_turned_off;
+                xQueueSendFromISR(self->_queue(), &evt, nullptr);
+            }
+        };
+        _ctx->gpio.register_input(turn_on_det_conf);
+
+        _prev_ign_on_signal = _ctx->gpio.read(PLATPIN_AMDET);
 
         if (_ctx->nvs->contains(NVS_KEY_BE780_LAST_SOURCE)) {
             uint8_t val = 0;
@@ -959,13 +977,13 @@ private:
         _audiosp_sniffer = make_unique<I2CSlaveSniffer>(i2c_conf);
 #else
         // if the 5V ignition signal is not on, enter dormant mode immediately
-        _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
+        _prev_ign_on_signal = _ctx->gpio.read(PLATPIN_AMDET);
 
         elogi("Initial ignition signal state: {}", _prev_ign_on_signal);
         if (!_prev_ign_on_signal) {
             esp32_enable(false);
-            crp_enter_dormant_until_gpio_level(PLATPIN_AMDET, true);
-            _prev_ign_on_signal = crp_gpio_get(PLATPIN_AMDET);
+            epp::enter_dormant_until_gpio_level(PLATPIN_AMDET, true);
+            _prev_ign_on_signal = _ctx->gpio.read(PLATPIN_AMDET);
             elogi("Woke from dormant power mode");
         }
 
@@ -992,7 +1010,7 @@ private:
             if (pdTRUE == xQueueReceive(_queue(), &evt, portMAX_DELAY)) {
                 switch (evt.type) {
                     case Event::Type::ignition_on_signal_turned_off: {
-                        bool new_val = crp_gpio_get(PLATPIN_AMDET);
+                        bool new_val = _ctx->gpio.read(PLATPIN_AMDET);
                         if (!new_val && _prev_ign_on_signal) {
                             _prev_ign_on_signal = new_val;
                             elogi("Ignition turned OFF");
@@ -1087,8 +1105,6 @@ private:
         false, // repeat
         power_on_det_delay_timer_fired
     > _power_on_det_delay_timer;
-
-    App_Context* _ctx = nullptr;
 
     std::unique_ptr<I2CSlaveSniffer> _audiosp_sniffer;
 

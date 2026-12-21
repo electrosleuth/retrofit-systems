@@ -8,7 +8,7 @@
 
 #include "integration_app_base.h"
 #include "app_statics.h"
-#include "crp_platform.h"
+#include "pico_platform.h"
 
 #include "electrosleuth/ui/font_14segment_ascii.h"
 

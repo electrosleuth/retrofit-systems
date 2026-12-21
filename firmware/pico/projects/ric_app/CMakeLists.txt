@@ -5,6 +5,7 @@
 cmake_minimum_required(VERSION 3.12)
 
 set(APP_SRC_PATH "${CMAKE_CURRENT_LIST_DIR}/src")
+set(INTEGRATIONS_PATH "${APP_SRC_PATH}/integrations")
 
 # Include the subsidiary .cmake file to get the SDK
 set(PICO_SDK_PATH ${CMAKE_CURRENT_LIST_DIR}/../../pico-sdk)
@@ -35,7 +36,7 @@ set(NLOHMANN_JSON_DIR ${ESCOMPONENTS_DIR}/nlohmann-json/git)
 set(PREBUILD_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/../../scripts/prebuild.py")
 set(REBUILD_PLATFORM_DEFS_FILE "${APP_SRC_PATH}/app_statics.h")
 set(PREBUILD_PIO_FILES
-    "${COMMON_SRC_PATH}/RadioStateWidgets.pio"
+    "${INTEGRATIONS_PATH}/common/RadioStateWidgets.pio"
 )
 # Add a custom command that runs the prebuild script
 add_custom_command(
@@ -52,8 +53,8 @@ add_custom_target(prebuild ALL
 # Link the Project to a source file (step 4.6)
 add_executable(ric_app
   ${APP_SRC_PATH}/main.cpp
-  ${COMMON_SRC_PATH}/crp_platform.cpp
-#   ${COMMON_SRC_PATH}/RadioStateWidgets.cpp
+  ${COMMON_SRC_PATH}/pico_platform.cpp
+#   ${INTEGRATIONS_PATH}/common/RadioStateWidgets.cpp
   ${COMMON_SRC_PATH}/NVSOnboard.cpp
   ${ESCOMPONENTS_DIR}/electrosleuth/Timer.cpp
 #   ${CMAKE_CURRENT_LIST_DIR}/rs_drivers/porsche_cr210.cpp
@@ -81,7 +82,8 @@ target_include_directories(ric_app PUBLIC
     ${FREERTOS_KERNEL_PATH}/include
     ${COMMON_SRC_PATH}
     ${APP_SRC_PATH}
-    ${APP_SRC_PATH}/integrations
+    ${INTEGRATIONS_PATH}
+    ${INTEGRATIONS_PATH}/common
 )
 
 target_compile_definitions(ric_app PRIVATE
@@ -118,7 +120,7 @@ target_link_libraries(ric_app
     FreeRTOS-Kernel-Heap4
 )
 
-pico_generate_pio_header(ric_app ${COMMON_SRC_PATH}/RadioStateWidgets.pio)
+pico_generate_pio_header(ric_app ${INTEGRATIONS_PATH}/common/RadioStateWidgets.pio)
 pico_generate_pio_header(ric_app ${COMMON_SRC_PATH}/i2c_sniffer.pio)
 
 pico_enable_stdio_uart(ric_app 1)
