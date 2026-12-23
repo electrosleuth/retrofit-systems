@@ -179,14 +179,14 @@ void BARBMediaApp::onRadioStateChange(RadioState const& rs)
             muteCodecWithDelayedUnmute(mRadioProps.sharedSrcToggleMuteTimeMs);
 
             if (mEnableUISounds) {
-                ui_sound_id_t oe_snd = UISOUND_SOURCE_AM;
+                UI_Sound oe_snd = UI_Sound::source_am;
                 switch (mRadioProps.sharedSource) {
-                    case SHARED_SOURCE_AM: oe_snd = UISOUND_SOURCE_AM; break;
-                    case SHARED_SOURCE_FM: oe_snd = UISOUND_SOURCE_FM; break;
-                    case SHARED_SOURCE_WB: oe_snd = UISOUND_SOURCE_WB; break;
+                    case SHARED_SOURCE_AM: oe_snd = UI_Sound::source_am; break;
+                    case SHARED_SOURCE_FM: oe_snd = UI_Sound::source_fm; break;
+                    case SHARED_SOURCE_WB: oe_snd = UI_Sound::source_wb; break;
                     default: break;
                 }
-                ui_sound_id_t nextSrcAnnounceSound = src == Source::a2dp ? UISOUND_SOURCE_BT : oe_snd;
+                UI_Sound nextSrcAnnounceSound = src == Source::a2dp ? UI_Sound::source_bt : oe_snd;
 
                 float srcAnnounceDelay_secs = (float)mRadioProps.preSrcAnnounceDelayMs / 1000.f;
 
@@ -218,12 +218,12 @@ void BARBMediaApp::handleMediaStateChange(media::State const& state)
         // if A2DP connects, trigger the BT connected ui sound
         if (mEnableUISounds && state.currentSource == media::Source::a2dp && state.a2dp->connected &&
             (!mCurrState.a2dp || !mCurrState.a2dp->connected)) {
-            uisound_trigger(UISOUND_BT_CONNECTED, -6);
+            uisound_trigger((UI_Sound::bt_connected), -6);
         }
         // if it disconnects, trigger the BT disconnected ui sound
         if (mEnableUISounds && state.currentSource == media::Source::a2dp && mCurrState.a2dp &&
             mCurrState.a2dp->connected && !state.a2dp->connected) {
-            uisound_trigger(UISOUND_BT_DISCONNECTED, -6);
+            uisound_trigger((UI_Sound::bt_disconnected), -6);
         }
     }
     mCurrState = state;

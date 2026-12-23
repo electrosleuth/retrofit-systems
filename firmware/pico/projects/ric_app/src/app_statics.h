@@ -53,8 +53,6 @@ constexpr uint8_t MAIN_TASK_QUEUE_DEPTH = 10;
 constexpr uint16_t MAIN_TASK_STACK_SIZE_WORDS = 512;
 constexpr uint8_t MAIN_TASK_PRIORITY = configMAX_PRIORITIES - 6;
 
-inline constexpr char READ_TEMPS_TIMER_NAME[] = "TEMPS";
-
 inline constexpr const std::string_view& INTEGRATION_TASK_LOG_COLOR = elog::ansi::blue;
 
 // ╔═══════════════════════════════════════════════════════════════════════════════════╗

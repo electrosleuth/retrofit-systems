@@ -125,7 +125,7 @@ public:
         mAudioClient = make_unique<sause::Client>(clientConf, callbacks, fmt);
     }
 
-    void triggerSound(ui_sound_id_t sound, float level_db = -40)
+    void triggerSound(UI_Sound sound, float level_db = -40)
     {
         // don't support interrupting already playing sounds
         if (mCurrSampleLen > 0) {
@@ -139,30 +139,32 @@ public:
         elogi(UI_SOUND_LOG_TAG, "Triggering UI sound {} at level: {:.1f} dBfs", (int)sound, level_db);
 
         switch (sound) {
-            case UISOUND_BT_CONNECTED:
+            case UI_Sound::bt_connected:
                 mCurrSampleDataPtr = UISND_DATA_CONNECT;
                 mCurrSampleLen = sizeof(UISND_DATA_CONNECT) / sizeof(int16_t);
                 break;
-            case UISOUND_BT_DISCONNECTED:
+            case UI_Sound::bt_disconnected:
                 mCurrSampleDataPtr = UISND_DATA_DISCONNECT;
                 mCurrSampleLen = sizeof(UISND_DATA_DISCONNECT) / sizeof(int16_t);
                 break;
-            case UISOUND_SOURCE_BT:
+            case UI_Sound::source_bt:
                 mCurrSampleDataPtr = UISND_DATA_BLUETOOTH;
                 mCurrSampleLen = sizeof(UISND_DATA_BLUETOOTH) / sizeof(int16_t);
                 break;
-            case UISOUND_SOURCE_FM:
+            case UI_Sound::source_fm:
                 mCurrSampleDataPtr = UISND_DATA_FM;
                 mCurrSampleLen = sizeof(UISND_DATA_FM) / sizeof(int16_t);
                 break;
-            case UISOUND_SOURCE_AM:
+            case UI_Sound::source_am:
                 mCurrSampleDataPtr = UISND_DATA_AM;
                 mCurrSampleLen = sizeof(UISND_DATA_AM) / sizeof(int16_t);
                 break;
-            case UISOUND_SOURCE_WB:
+            case UI_Sound::source_wb:
                 mCurrSampleDataPtr = UISND_DATA_WB;
                 mCurrSampleLen = sizeof(UISND_DATA_WB) / sizeof(int16_t);
                 break;
+            default:
+                return;
         }
     }
 
@@ -188,7 +190,7 @@ void uisound_init()
     sUISoundSource = make_unique<UISoundSource>(conf);
 }
 
-void uisound_trigger(ui_sound_id_t sound, float level_db)
+void uisound_trigger(UI_Sound sound, float level_db)
 {
     assert(sUISoundSource);
     sUISoundSource->triggerSound(sound, level_db);

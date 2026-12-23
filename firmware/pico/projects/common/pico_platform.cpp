@@ -100,145 +100,16 @@ void enter_dormant_until_gpio_level(uint8_t pin, bool wake_level)
     set_sys_clock_khz(sys_clock_khz, true);
 }
 
+void adc_initialize()
+{
+    adc_init();
 }
+
+}   // namespace epp
 
 namespace crp
 {
 
-// class GPIOServer;
-// GPIOServer* sGPIOServer_Core0 = nullptr;
-// GPIOServer* sGPIOServer_Core1 = nullptr;
-// class GPIOServer
-// {
-// public:
-
-//     GPIOServer(uint8_t core)
-//     {
-//         switch (core) {
-//             case 0:
-//                 sGPIOServer_Core0 = this;
-//                 gpio_set_irq_callback(sGPIOIRQHandler_Core0);
-//                 break;
-//             case 1:
-//                 sGPIOServer_Core1 = this;
-//                 gpio_set_irq_callback(sGPIOIRQHandler_Core1);
-//                 break;
-//             default: assert(0);
-//         }
-//     }
-
-//     uint8_t registerInput(crp_gpio_input_conf_t conf)
-//     {
-//         // registering a callback twice on one pin is an error
-//         assert(mCallbacks.find(conf.pin) == mCallbacks.end());
-
-//         gpio_init(conf.pin);
-//         gpio_set_dir(conf.pin, GPIO_IN);
-//         gpio_set_pulls(conf.pin, conf.pull == crp_gpio_pull_t::up, conf.pull == crp_gpio_pull_t::down);
-
-//         // setup the IRQ if a callback was given
-//         if (conf.isr_callback) {
-//             mCallbacks[conf.pin] = conf.isr_callback;
-//             uint32_t events = 0;
-//             switch (conf.edge) {
-//                 case crp_gpio_trigger_edge_t::rising:   events = GPIO_IRQ_EDGE_RISE; break;
-//                 case crp_gpio_trigger_edge_t::falling:  events = GPIO_IRQ_EDGE_FALL; break;
-//                 case crp_gpio_trigger_edge_t::both:     events = GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL; break;
-//                 default: break;
-//             }
-//             gpio_set_irq_enabled(conf.pin, events, true);
-//         }
-//         return 0;
-//     }
-
-//     void start()
-//     {
-//         irq_set_enabled(IO_IRQ_BANK0, true);
-//     }
-
-// private:
-
-//     static void sGPIOIRQHandler_Core0(uint gpio, uint32_t events)
-//     {
-//         if (sGPIOServer_Core0->mCallbacks.find(gpio) != sGPIOServer_Core0->mCallbacks.end()) {
-//             crp_gpio_trigger_edge_t edge = events & GPIO_IRQ_EDGE_RISE ? crp_gpio_trigger_edge_t::rising : crp_gpio_trigger_edge_t::falling;
-//             sGPIOServer_Core0->mCallbacks[gpio](edge);
-//         }
-//     }
-
-//     static void sGPIOIRQHandler_Core1(uint gpio, uint32_t events)
-//     {
-//         if (sGPIOServer_Core1->mCallbacks.find(gpio) != sGPIOServer_Core1->mCallbacks.end()) {
-//             crp_gpio_trigger_edge_t edge = events & GPIO_IRQ_EDGE_RISE ? crp_gpio_trigger_edge_t::rising : crp_gpio_trigger_edge_t::falling;
-//             sGPIOServer_Core1->mCallbacks[gpio](edge);
-//         }
-//     }
-
-//     map<uint8_t, crp_gpio_irq_callback_t> mCallbacks;
-// };
-
-}
-
-// void crp_gpio_init()
-// {
-//     // get the current CPU core we're executing on
-//     int core_num = get_core_num();
-//     new crp::GPIOServer(core_num);
-// }
-
-// uint8_t crp_gpio_register_input(crp_gpio_input_conf_t conf)
-// {
-//      int core_num = get_core_num();
-//      switch (core_num) {
-//             case 0:
-//                 assert(crp::sGPIOServer_Core0);
-//                 return crp::sGPIOServer_Core0->registerInput(conf);
-//             case 1:
-//                 assert(crp::sGPIOServer_Core1);
-//                 return crp::sGPIOServer_Core1->registerInput(conf);
-//             default:
-//                 assert(0);
-//                 return 1;
-//      }
-// }
-
-// bool crp_gpio_get(uint8_t pin)
-// {
-//     return gpio_get(pin);
-// }
-
-// uint8_t crp_gpio_register_output(crp_gpio_output_conf_t conf)
-// {
-//     gpio_init(conf.pin);
-//     gpio_put(conf.pin, conf.initial_state);
-//     gpio_set_dir(conf.pin, GPIO_OUT);
-//     return 0;
-// }
-
-// void crp_gpio_set(uint8_t pin, bool state)
-// {
-//     gpio_put(pin, state);
-// }
-
-// void crp_gpio_start()
-// {
-//     int core_num = get_core_num();
-//     switch (core_num) {
-//         case 0:
-//             assert(crp::sGPIOServer_Core0);
-//             crp::sGPIOServer_Core0->start();
-//             break;
-//         case 1:
-//             assert(crp::sGPIOServer_Core1);
-//             crp::sGPIOServer_Core1->start();
-//             break;
-//         default: assert(0);
-//     }
-// }
-
-void adc_init()
-{
-    adc_init();
 }
 
 void adc_setup_gpio(uint8_t gpio_num)

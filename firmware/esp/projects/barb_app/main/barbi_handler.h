@@ -12,6 +12,9 @@
 #include "electrosleuth/media/Endpoint.h"
 #include "electrosleuth/media/MediaCenter.h"
 #include "electrosleuth/platform/Platform.h"
+#include "electrosleuth/platform/static_rtos.h"
+#include "UISoundSource.h"
+#include "magic_enum/magic_enum.hpp"
 
 #include <cstddef>
 #include <cstring>
@@ -24,9 +27,9 @@ class Request_Handler
 {
 public:
 
-
     void init(App_Context* ctx) {
         _ctx = ctx;
+        _ui_sound_delay_timer.init("ui_snd_dly", this);
     }
 
     uint16_t handle_message(uint8_t const* payload, uint16_t payload_len, uint8_t* rsp_buffer, uint16_t rsp_buffer_len) {
@@ -88,26 +91,42 @@ private:
         return 2 + rsp_args_len; // 2 bytes for the opcode and error code, plus the length of the response args
     }
 
-    void handle_barbi_transport_ctl_request(barbi::media::Transport_Ctl_Req_Args const* args) {
-        switch (args->action) {
+    void issue_transport_ctl_cmd(barbi::media::Transport_Ctl action) {
+        switch (action) {
             case barbi::media::Transport_Ctl::play:
-                elogi(BARBI_LOG_TAG, "PLAY cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Play()));
                 break;
             case barbi::media::Transport_Ctl::pause:
-                elogi(BARBI_LOG_TAG, "PAUSE cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Pause()));
                 break;
             case barbi::media::Transport_Ctl::next_track:
-                elogi(BARBI_LOG_TAG, "NEXT TRACK cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Next()));
                 break;
             case barbi::media::Transport_Ctl::previous_track:
-                elogi(BARBI_LOG_TAG, "PREVIOUS TRACK cmd received");
                 es::media::execute(es::media::Command(es::media::cmd::Previous()));
                 break;
             default:
-                elogw(BARBI_LOG_TAG, "Unhandled transport control action: {}", static_cast<int>(args->action));
+                break;
+        }
+    }
+
+    void handle_barbi_transport_ctl_request(barbi::media::Transport_Ctl_Req_Args const* args) {
+
+        switch (args->action) {
+            case barbi::media::Transport_Ctl::play:
+            case barbi::media::Transport_Ctl::pause:
+            case barbi::media::Transport_Ctl::next_track:
+            case barbi::media::Transport_Ctl::previous_track:
+                if (args->pre_delay_ms > 0) {
+                    elogi("Transport ctl {} cmd received, pre-delay: {}ms", magic_enum::enum_name(args->action), args->pre_delay_ms);
+                    _next_transport_ctl = args->action;
+                    _transport_ctl_delay_timer.set_period_and_restart(args->pre_delay_ms);
+                } else {
+                    issue_transport_ctl_cmd(args->action);
+                }
+                break;
+            default:
+                elogw("Unhandled transport control action: {}", magic_enum::enum_name(args->action));
                 break;
         }
     }
@@ -115,10 +134,34 @@ private:
     uint16_t handle_barbi_media_request(barbi::Media_Method method, uint8_t const* data, uint16_t len) {
         switch (method) {
             case barbi::Media_Method::transport_ctl: {
-                if (len >= sizeof(barbi::media::Transport_Ctl_Req_Args)) {
-                    auto* args = reinterpret_cast<const barbi::media::Transport_Ctl_Req_Args*>(data);
-                    handle_barbi_transport_ctl_request(args);
+                if (len < sizeof(barbi::media::Transport_Ctl_Req_Args)) {
+                    return error_result(Error::insufficient_args_len);
                 }
+                auto* args = reinterpret_cast<const barbi::media::Transport_Ctl_Req_Args*>(data);
+                handle_barbi_transport_ctl_request(args);
+                return success_result(nullptr, 0);
+            }
+            case barbi::Media_Method::play_ui_sound: {
+                if (len < sizeof(barbi::media::Play_UI_Sound_Req_Args)) {
+                    return error_result(Error::insufficient_args_len);
+                }
+                auto* args = reinterpret_cast<const barbi::media::Play_UI_Sound_Req_Args*>(data);
+
+                if (static_cast<uint8_t>(args->sound_id) >= static_cast<uint8_t>(es::UI_Sound::_END)) {
+                    return error_result(Error::invalid_args);
+                }
+                _next_sound = static_cast<es::UI_Sound>(args->sound_id);
+                _next_sound_volume = args->gain_tenth_db / 10.0f;
+                _ui_sound_delay_timer.set_period_and_restart(args->pre_delay_ms);
+
+                return success_result(nullptr, 0);
+            }
+            case barbi::Media_Method::select_source: {
+                if (len < sizeof(barbi::media::Select_Source_Req_Args)) {
+                    return error_result(Error::insufficient_args_len);
+                }
+                auto* args = reinterpret_cast<const barbi::media::Select_Source_Req_Args*>(data);
+                es::media::selectSource(args->source);
                 return success_result(nullptr, 0);
             }
             default:
@@ -126,6 +169,7 @@ private:
                 return error_result(Error::invalid_method);
         }
     }
+
     uint16_t handle_barbi_integration_request(barbi::Integration_Method method, uint8_t const* data, uint16_t len) {
         switch (method) {
             case barbi::Integration_Method::report_supported_hosts: {
@@ -269,6 +313,41 @@ private:
     uint16_t _rsp_args_buffer_len = 0;
 
     App_Context* _ctx = nullptr;
+
+    void ui_sound_delay_timer_fired() {
+        es::uisound_trigger(_next_sound, _next_sound_volume);
+        _next_sound = es::UI_Sound::_END;
+    }
+
+    static void _ui_sound_delay_timer_fired(void* arg) {
+        static_cast<Request_Handler*>(arg)->ui_sound_delay_timer_fired();
+    }
+
+    STimer <
+        500,    // delay in milliseconds, we'll change this later
+        false,  // repeat
+        _ui_sound_delay_timer_fired
+    > _ui_sound_delay_timer;
+
+    es::UI_Sound _next_sound = es::UI_Sound::_END;
+    float _next_sound_volume = 0.0f;
+
+    void transport_ctl_delay_timer_fired() {
+        elogi("Issuing delayed transport ctl: {}", magic_enum::enum_name(_next_transport_ctl));
+        issue_transport_ctl_cmd(_next_transport_ctl);
+        _next_transport_ctl = barbi::media::Transport_Ctl::none;
+    }
+    static void _transport_ctl_delay_timer_fired(void* arg) {
+        static_cast<Request_Handler*>(arg)->transport_ctl_delay_timer_fired();
+    }
+
+    STimer <
+        500,    // delay in milliseconds, we'll change this later
+        false,  // repeat
+        _transport_ctl_delay_timer_fired
+    > _transport_ctl_delay_timer;
+
+    barbi::media::Transport_Ctl _next_transport_ctl = barbi::media::Transport_Ctl::none;
 };
 
 }   // namespace barbi

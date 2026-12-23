@@ -9,6 +9,7 @@
 #include "pico_platform.h"
 #include "elog/elog.h"
 #include "electrosleuth/platform/static_rtos.h"
+#include "electrosleuth/media/MediaCenter.h"
 
 #include <hardware/uart.h>
 #include <cstddef>
@@ -130,20 +131,20 @@ public:
         return rsp.error;
     }
 
-    Error play() {
-        return send_transport_ctl(barbi::media::Transport_Ctl::play);
+    Error play(uint16_t pre_delay_ms = 0) {
+        return send_transport_ctl(barbi::media::Transport_Ctl::play, pre_delay_ms);
     }
 
-    Error pause() {
-        return send_transport_ctl(barbi::media::Transport_Ctl::pause);
+    Error pause(uint16_t pre_delay_ms = 0) {
+        return send_transport_ctl(barbi::media::Transport_Ctl::pause, pre_delay_ms);
     }
 
-    Error next_track() {
-        return send_transport_ctl(barbi::media::Transport_Ctl::next_track);
+    Error next_track(uint16_t pre_delay_ms = 0) {
+        return send_transport_ctl(barbi::media::Transport_Ctl::next_track, pre_delay_ms);
     }
 
-    Error previous_track() {
-        return send_transport_ctl(barbi::media::Transport_Ctl::previous_track);
+    Error previous_track(uint16_t pre_delay_ms = 0) {
+        return send_transport_ctl(barbi::media::Transport_Ctl::previous_track, pre_delay_ms);
     }
 
     Error power_down() {
@@ -152,6 +153,33 @@ public:
         };
         BARBI_Response rsp = send_barbi_request_sync(barbi::Domain::system, static_cast<uint8_t>(barbi::System_Method::power_down),
             reinterpret_cast<uint8_t*>(&args), sizeof(args), 500);
+        return rsp.error;
+    }
+
+    Error play_ui_sound(es::UI_Sound sound_id, uint16_t pre_delay_ms = 0) {
+        barbi::media::Play_UI_Sound_Req_Args args = {
+            .sound_id = sound_id,
+            .pre_delay_ms = pre_delay_ms
+        };
+        BARBI_Response rsp = send_barbi_request_sync(
+            barbi::Domain::media,
+            static_cast<uint8_t>(barbi::Media_Method::play_ui_sound),
+            reinterpret_cast<uint8_t*>(&args),
+            sizeof(args)
+        );
+        return rsp.error;
+    }
+
+    Error select_source(es::media::Source source) {
+        barbi::media::Select_Source_Req_Args args = {
+            .source = source
+        };
+        BARBI_Response rsp = send_barbi_request_sync(
+            barbi::Domain::media,
+            static_cast<uint8_t>(barbi::Media_Method::select_source),
+            reinterpret_cast<uint8_t*>(&args),
+            sizeof(args)
+        );
         return rsp.error;
     }
 
@@ -325,9 +353,10 @@ private:
         }
     }
 
-    Error send_transport_ctl(barbi::media::Transport_Ctl action, uint8_t arg = 0) {
+    Error send_transport_ctl(barbi::media::Transport_Ctl action, uint16_t pre_delay_ms = 0, uint8_t arg = 0) {
         barbi::media::Transport_Ctl_Req_Args args = {
             .action = action,
+            .pre_delay_ms = pre_delay_ms,
             .arg = arg
         };
 

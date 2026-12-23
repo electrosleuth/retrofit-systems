@@ -65,7 +65,6 @@ struct App_Context {
     > bt;
 
     STimer <
-        READ_TEMPS_TIMER_NAME,
         500, // poll interval in milliseconds
         true, // repeat
         temp_sensor_timer_cb

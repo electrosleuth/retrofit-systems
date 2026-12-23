@@ -157,25 +157,25 @@ inline void write_out(std::string_view chunk) noexcept
 // tasks' output; longer lines are written in chunks instead of being truncated or failing.
 class Line_Buffer final : public emio::buffer {
 public:
-    Line_Buffer() noexcept { set_write_area(cache_); }
+    Line_Buffer() noexcept { set_write_area(_cache); }
 
     void flush() noexcept
     {
         if (const size_t used = get_used_count(); used > 0) {
-            write_out({cache_.data(), used});
+            write_out({_cache.data(), used});
         }
-        set_write_area(cache_);
+        set_write_area(_cache);
     }
 
 protected:
     emio::result<std::span<char>> request_write_area(const size_t /*used*/, const size_t size) noexcept override
     {
         flush();
-        return std::span<char>{cache_}.subspan(0, std::min(size, cache_.size()));
+        return std::span<char>{_cache}.subspan(0, std::min(size, _cache.size()));
     }
 
 private:
-    std::array<char, ELOG_LINE_BUFFER_SIZE> cache_;
+    std::array<char, ELOG_LINE_BUFFER_SIZE> _cache;
 };
 
 // Writes " len=N: [ XX XX ... ]" without a format call per byte.

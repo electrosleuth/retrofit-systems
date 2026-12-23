@@ -76,7 +76,7 @@ void print_welcome()
 void configure_internal_temp_sensor()
 {
     // Initialize ADC
-    adc_init();
+    epp::adc_initialize();
 
     // Enable temperature sensor
     adc_set_temp_sensor_enabled(true);
@@ -371,14 +371,14 @@ void main_task_run(void *arg) {
         if (!_integration_app->start())
             eloge("Failed to start integration app");
     } else if (find_integration_registration(_ctx.host_id) != nullptr) {
-        // elogi("Host selected with no integration app: {}", _ctx.host_id.name());
+        elogi("Host selected with no integration app: {}", _ctx.host_id.name());
     } else {
-        // eloge("No integration registration for host: {}", _ctx.host_id.name());
+        eloge("No integration registration for host: {}", _ctx.host_id.name());
     }
 
     _ctx.gpio.start();
 
-    _ctx.read_temps_timer.init(nullptr);
+    _ctx.read_temps_timer.init("temps", nullptr);
     _ctx.read_temps_timer.start();
 
     barbi::system::Checkin_Rsp_Args rsp;
@@ -387,7 +387,6 @@ void main_task_run(void *arg) {
     elogi("Boot checkin {}", err == barbi::Error::none ? "ACKNOWLEDGED" : "no response");
     if (err == barbi::Error::none) {
         elogi("BARB Version: {}.{}.{}", _ctx.barb_version_major, _ctx.barb_version_minor, _ctx.barb_version_patch);
-
         _ctx.bt.report_supported_integrations(INTEGRATION_REGISTRATIONS);
     }
 

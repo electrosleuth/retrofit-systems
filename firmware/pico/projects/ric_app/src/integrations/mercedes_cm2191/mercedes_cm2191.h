@@ -7,6 +7,9 @@
 #pragma once
 
 #include "integration_app_base.h"
+#include "electrosleuth/platform/static_rtos.h"
+
+namespace cm2191 {
 
 /*
     Driver for the Mercedes Benz CM2191 radio, made by Alpine.
@@ -32,16 +35,9 @@
     See the CM2191_ButtonPresses.sal file in Radios/CM2191/Logic Captures/ for a visual of these differences, with buttons
     annotated.
 */
-template<
-    void (*on_state_change)(uint8_t* state_vector, uint16_t len)
->
-class RS_Driver_Mercedes_CM2191 : public RS_Driver
+class App : public Integration_App
 {
 public:
-
-    using CRSV_Type = crsv_mercedes_cm2191_t;
-    static constexpr uint32_t RADIO_ID = CR_RADIO_ID_MB_CM2191;
-    static constexpr uint16_t STATE_VECTOR_LEN = sizeof(CRSV_Type);
 
     // we tap the key scan 1 column
     static constexpr uint8_t PIN_KS1 = PLATPIN_OETAP_D0;
@@ -51,134 +47,15 @@ public:
     static constexpr uint8_t PIN_KR3 = PLATPIN_OETAP_D2;
     static constexpr uint8_t PIN_KR4 = PLATPIN_OETAP_D3;
 
-    RS_Driver_Mercedes_CM2191()
-    {
-        _queue = xQueueCreate(20, sizeof(Event));
+    App(App_Context* ctx)
+        : Integration_App(ctx)
+    {}
 
-        // setup our AMDET GPIO to trigger on a change
-        crp_gpio_input_conf_t amdetConf = {
-            .pin = PLATPIN_AMDET,
-            .pull = crp_gpio_pull_t::none,
-            .edge = crp_gpio_trigger_edge_t::both,
-            .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                Event evt;
-                evt.type = Event::Type::am_det_change;
-                xQueueSendFromISR(_queue, &evt, nullptr);
-            }
-        };
-        crp_gpio_register_input(amdetConf);
-
-        // do an initial read of the AMDET state
-        _state_vector.shsrc_selected = crp_gpio_get(PLATPIN_AMDET);
-
-        // BUTTON SETUP
-
-        // register interrupt for key scan (column) 1, labeled KS1 on PCB
-        crp_gpio_input_conf_t ks1_tap_conf = {
-            .pin = PIN_KS1,
-            .pull = crp_gpio_pull_t::none,
-            .edge = crp_gpio_trigger_edge_t::falling,
-            .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                uint64_t now_us = epp::get_time_us();
-                if (_irq_kr2_rise_time_us) {
-                    _irq_button_frame.kr2_high_to_ks1_low_us = now_us - _irq_kr2_rise_time_us;
-
-                    // since the falling edge of KS1 and one of the KRx lines can be close together in time, we handle the race where we get an interrupt for KS1
-                    // going low before we do for the KRx row. It will be the same as the KRx high to KS1 low time
-                    // if (!_irq_button_frame.kr2_high_time_us) {
-                    //     _irq_button_frame.kr2_high_time_us = _irq_button_frame.kr2_high_to_ks1_low_us;
-                    // }
-                }
-                if (_irq_kr3_rise_time_us) {
-                    _irq_button_frame.kr3_high_to_ks1_low_us = now_us - _irq_kr3_rise_time_us;
-
-                    // since the falling edge of KS1 and one of the KRx lines can be close together in time, we handle the race where we get an interrupt for KS1
-                    // going low before we do for the KRx row. It will be the same as the KRx high to KS1 low time
-                    // if (!_irq_button_frame.kr3_high_time_us) {
-                    //     _irq_button_frame.kr3_high_time_us = _irq_button_frame.kr3_high_to_ks1_low_us;
-                    // }
-                }
-                if (_irq_kr4_rise_time_us) {
-                    _irq_button_frame.kr4_high_to_ks1_low_us = now_us - _irq_kr4_rise_time_us;
-                }
-                Event evt;
-                evt.type = Event::Type::button_frame;
-                evt.button_frame = _irq_button_frame;
-                xQueueSendFromISR(_queue, &evt, nullptr);
-
-                _irq_button_frame = {0};
-                _irq_kr2_rise_time_us = 0;
-                _irq_kr3_rise_time_us = 0;
-                _irq_kr4_rise_time_us = 0;
-            }
-        };
-        crp_gpio_register_input(ks1_tap_conf);
-
-        // register input with interrupt for key read row 2, labeled KR2 on PCB
-        crp_gpio_input_conf_t kr2_tap_conf = {
-            .pin = PIN_KR2,
-            .pull = crp_gpio_pull_t::none,
-            .edge = crp_gpio_trigger_edge_t::both,
-            .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                uint64_t now_us = epp::get_time_us();
-                if (edge == crp_gpio_trigger_edge_t::rising) {
-                    _irq_kr2_rise_time_us = now_us;
-                }
-                // condition on having a non-zero rise time. If the race conditon discussed in the KS1 interrupt occurs, we will not have a rise time here, ignore it
-                else if (edge == crp_gpio_trigger_edge_t::falling && _irq_kr2_rise_time_us) {
-                    _irq_button_frame.kr2_high_time_us = now_us - _irq_kr2_rise_time_us;
-                }
-            }
-        };
-        crp_gpio_register_input(kr2_tap_conf);
-
-        // register input with interrupt for key read row 3, labeled KR3 on PCB
-        crp_gpio_input_conf_t kr3_tap_conf = {
-            .pin = PIN_KR3,
-            .pull = crp_gpio_pull_t::none,
-            .edge = crp_gpio_trigger_edge_t::both,
-            .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                uint64_t now_us = epp::get_time_us();
-                if (edge == crp_gpio_trigger_edge_t::rising) {
-                    _irq_kr3_rise_time_us = now_us;
-                }
-                // condition on having a non-zero rise time. If the race conditon discussed in the KS1 interrupt occurs, we will not have a rise time here, ignore it
-                else if (edge == crp_gpio_trigger_edge_t::falling && _irq_kr3_rise_time_us) {
-                    _irq_button_frame.kr3_high_time_us = now_us - _irq_kr3_rise_time_us;
-                }
-            }
-        };
-        crp_gpio_register_input(kr3_tap_conf);
-
-        // register input with interrupt for key read row 4, labeled KR4 on PCB
-        crp_gpio_input_conf_t kr4_tap_conf = {
-            .pin = PIN_KR4,
-            .pull = crp_gpio_pull_t::none,
-            .edge = crp_gpio_trigger_edge_t::both,
-            .isr_callback = [this](crp_gpio_trigger_edge_t edge) {
-                uint64_t now_us = epp::get_time_us();
-                if (edge == crp_gpio_trigger_edge_t::rising) {
-                    _irq_kr4_rise_time_us = now_us;
-                }
-                // condition on having a non-zero rise time. If the race conditon discussed in the KS1 interrupt occurs, we will not have a rise time here, ignore it
-                else if (edge == crp_gpio_trigger_edge_t::falling && _irq_kr4_rise_time_us) {
-                    _irq_button_frame.kr4_high_time_us = now_us - _irq_kr4_rise_time_us;
-                }
-            }
-        };
-        crp_gpio_register_input(kr4_tap_conf);
-
-        xTaskCreate([](void* arg) {
-            ((RS_Driver_Mercedes_CM2191*)arg)->runTask();
-        }, "RSNIFF", 4096, this, configMAX_PRIORITIES - 3, NULL);
+    virtual bool start() override {
+        _queue.init();
+        _task.init(this);
+        return true;
     }
-
-    virtual std::pair<uint8_t const*, uint16_t> get_state_vector() override
-    {
-        return { (uint8_t*)&_state_vector, STATE_VECTOR_LEN };
-    }
-
-    virtual QueueHandle_t get_queue() override { return _queue; }
 
 private:
 
@@ -194,7 +71,6 @@ private:
     };
 
     struct Event {
-
         enum class Type {
             am_det_change,
             button_frame,
@@ -206,18 +82,159 @@ private:
         };
     };
 
-    void runTask()
-    {
+    void ks1_isr() {
+        uint64_t now_us = epp::get_time_us();
+        if (_irq_kr2_rise_time_us) {
+            _irq_button_frame.kr2_high_to_ks1_low_us = now_us - _irq_kr2_rise_time_us;
+
+            // since the falling edge of KS1 and one of the KRx lines can be close together in time, we handle the race where we get an interrupt for KS1
+            // going low before we do for the KRx row. It will be the same as the KRx high to KS1 low time
+            // if (!_irq_button_frame.kr2_high_time_us) {
+            //     _irq_button_frame.kr2_high_time_us = _irq_button_frame.kr2_high_to_ks1_low_us;
+            // }
+        }
+        if (_irq_kr3_rise_time_us) {
+            _irq_button_frame.kr3_high_to_ks1_low_us = now_us - _irq_kr3_rise_time_us;
+
+            // since the falling edge of KS1 and one of the KRx lines can be close together in time, we handle the race where we get an interrupt for KS1
+            // going low before we do for the KRx row. It will be the same as the KRx high to KS1 low time
+            // if (!_irq_button_frame.kr3_high_time_us) {
+            //     _irq_button_frame.kr3_high_time_us = _irq_button_frame.kr3_high_to_ks1_low_us;
+            // }
+        }
+        if (_irq_kr4_rise_time_us) {
+            _irq_button_frame.kr4_high_to_ks1_low_us = now_us - _irq_kr4_rise_time_us;
+        }
+        Event evt;
+        evt.type = Event::Type::button_frame;
+        evt.button_frame = _irq_button_frame;
+        xQueueSendFromISR(_queue(), &evt, nullptr);
+
+        _irq_button_frame = {0};
+        _irq_kr2_rise_time_us = 0;
+        _irq_kr3_rise_time_us = 0;
+        _irq_kr4_rise_time_us = 0;
+    }
+
+    void kr2_isr(epp::GPIO_Trigger edge) {
+        uint64_t now_us = epp::get_time_us();
+        if (edge == epp::GPIO_Trigger::rising) {
+            _irq_kr2_rise_time_us = now_us;
+        }
+        // condition on having a non-zero rise time. If the race conditon discussed in the KS1 interrupt occurs, we will not have a rise time here, ignore it
+        else if (edge == epp::GPIO_Trigger::falling && _irq_kr2_rise_time_us) {
+            _irq_button_frame.kr2_high_time_us = now_us - _irq_kr2_rise_time_us;
+        }
+    }
+
+    void kr3_isr(epp::GPIO_Trigger edge) {
+        uint64_t now_us = epp::get_time_us();
+        if (edge == epp::GPIO_Trigger::rising) {
+            _irq_kr3_rise_time_us = now_us;
+        }
+        // condition on having a non-zero rise time. If the race conditon discussed in the KS1 interrupt occurs, we will not have a rise time here, ignore it
+        else if (edge == epp::GPIO_Trigger::falling && _irq_kr3_rise_time_us) {
+            _irq_button_frame.kr3_high_time_us = now_us - _irq_kr3_rise_time_us;
+        }
+    }
+
+    void kr4_isr(epp::GPIO_Trigger edge) {
+        uint64_t now_us = epp::get_time_us();
+        if (edge == epp::GPIO_Trigger::rising) {
+            _irq_kr4_rise_time_us = now_us;
+        }
+        // condition on having a non-zero rise time. If the race conditon discussed in the KS1 interrupt occurs, we will not have a rise time here, ignore it
+        else if (edge == epp::GPIO_Trigger::falling && _irq_kr4_rise_time_us) {
+            _irq_button_frame.kr4_high_time_us = now_us - _irq_kr4_rise_time_us;
+        }
+    }
+
+    void setup() {
+
+        // setup our AMDET GPIO to trigger on a change
+        epp::GPIO_Input am_det_conf = {
+            .pin = PLATPIN_AMDET,
+            .pull = epp::GPIO_Pull::none,
+            .edge = epp::GPIO_Trigger::both,
+            .context = this,
+            .isr_callback = [](void* context, uint8_t pin, epp::GPIO_Trigger edge) {
+                Event evt;
+                evt.type = Event::Type::am_det_change;
+                xQueueSendFromISR(static_cast<App*>(context)->_queue(), &evt, nullptr);
+            }
+        };
+        _ctx->gpio.register_input(am_det_conf);
+
+        // do an initial read of the AMDET state
+        _prev_radio_state.shared_src_selected = _ctx->gpio.read(PLATPIN_AMDET);
+        _prev_radio_state.button_bitfield = 0;
+
+        // BUTTON SETUP
+
+        // register interrupt for key scan (column) 1, labeled KS1 on PCB
+        epp::GPIO_Input ks1_tap_conf = {
+            .pin = PIN_KS1,
+            .pull = epp::GPIO_Pull::none,
+            .edge = epp::GPIO_Trigger::falling,
+            .context = this,
+            .isr_callback = [](void* context, uint8_t pin, epp::GPIO_Trigger edge) {
+                static_cast<App*>(context)->ks1_isr();
+            }
+        };
+        _ctx->gpio.register_input(ks1_tap_conf);
+
+        // register input with interrupt for key read row 2, labeled KR2 on PCB
+        epp::GPIO_Input kr2_tap_conf = {
+            .pin = PIN_KR2,
+            .pull = epp::GPIO_Pull::none,
+            .edge = epp::GPIO_Trigger::both,
+            .context = this,
+            .isr_callback = [](void* context, uint8_t pin, epp::GPIO_Trigger edge) {
+                static_cast<App*>(context)->kr2_isr(edge);
+            }
+        };
+        _ctx->gpio.register_input(kr2_tap_conf);
+
+        // register input with interrupt for key read row 3, labeled KR3 on PCB
+        epp::GPIO_Input kr3_tap_conf = {
+            .pin = PIN_KR3,
+            .pull = epp::GPIO_Pull::none,
+            .edge = epp::GPIO_Trigger::both,
+            .context = this,
+            .isr_callback = [](void* context, uint8_t pin, epp::GPIO_Trigger edge) {
+                static_cast<App*>(context)->kr3_isr(edge);
+            }
+        };
+        _ctx->gpio.register_input(kr3_tap_conf);
+
+        // register input with interrupt for key read row 4, labeled KR4 on PCB
+        epp::GPIO_Input kr4_tap_conf = {
+            .pin = PIN_KR4,
+            .pull = epp::GPIO_Pull::none,
+            .edge = epp::GPIO_Trigger::both,
+            .context = this,
+            .isr_callback = [](void* context, uint8_t pin, epp::GPIO_Trigger edge) {
+                static_cast<App*>(context)->kr4_isr(edge);
+            }
+        };
+        _ctx->gpio.register_input(kr4_tap_conf);
+    }
+
+    void task_run() {
+
+        setup();
+
         Event evt;
         for (;;) {
-            if (pdTRUE == xQueueReceive(_queue, &evt, portMAX_DELAY)) {
+            if (pdTRUE == xQueueReceive(_queue(), &evt, portMAX_DELAY)) {
                 switch (evt.type) {
-                    case Event::Type::am_det_change:
-                    {
-                        bool new_val = crp_gpio_get(PLATPIN_AMDET);
-                        if (new_val != _state_vector.shsrc_selected) {
-                            _state_vector.shsrc_selected = new_val;
-                            notify_state_update();
+                    case Event::Type::am_det_change: {
+                        bool new_val = _ctx->gpio.read(PLATPIN_AMDET);
+                        if (new_val != _prev_radio_state.shared_src_selected) {
+                            Radio_State state = _prev_radio_state;
+                            state.shared_src_selected = new_val;
+                            state_changed(state);
+                            _prev_radio_state = state;
                         }
                         break;
                     }
@@ -229,19 +246,34 @@ private:
         }
     }
 
+    enum {
+        BTNMASK_MINUS           = 1 << 0,
+        BTNMASK_PLUS            = 1 << 1,
+        BTNMASK_STAR            = 1 << 2,
+        BTNMASK_NUM_2           = 1 << 3,
+        BTNMASK_NUM_3           = 1 << 4,
+        BTNMASK_NUM_4           = 1 << 5,
+    };
+
+    struct Radio_State {
+        bool shared_src_selected = false;
+        uint16_t button_bitfield = 0;
+    };
+
     void process_button_frame(Button_Frame const& frame)
     {
         uint8_t button_bitfield = 0;
+
         // filter out Seek left and right that have very short KR2 high times (<2us realistically)
         if (frame.kr2_high_time_us > 25) {
             // elogd("CM2191: KR2 high time {} us", frame.kr2_high_time_us);
             if (frame.kr2_high_to_ks1_low_us < 150) {
                 // Number 4 - KR2 pulse is about as long as KS1 pulse, ~50us
-                button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_NUM_4;
+                button_bitfield |= BTNMASK_NUM_4;
                 // elogd("CM2191: Number 4 button pressed");
             } else {
                 // Minus - KS1 pulse is ~300us in total length, with KR2 high time to KS1 low time of ~250us
-                button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_MINUS;
+                button_bitfield |= BTNMASK_MINUS;
                 // elogd("CM2191: Minus button pressed");
             }
         }
@@ -249,48 +281,60 @@ private:
         if (frame.kr3_high_time_us > 25) {
             if (frame.kr3_high_to_ks1_low_us < 150) {
                 // Number 3 - KR3 pulse is about as long as KS1 pulse, ~50us
-                button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_NUM_3;
+                button_bitfield |= BTNMASK_NUM_3;
                 // elogd("CM2191: Number 3 button pressed");
             } else {
                 // Plus - KS1 pulse is ~300us in total length, with KR3 high time to KS1 low time of ~250us
-                button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_PLUS;
+                button_bitfield |= BTNMASK_PLUS;
                 // elogd("CM2191: Plus button pressed");
             }
         }
         if (frame.kr4_high_time_us > 25) {
             if (frame.kr4_high_to_ks1_low_us < 150) {
                 // Number 3 - KR3 pulse is about as long as KS1 pulse, ~50us
-                button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_NUM_2;
+                button_bitfield |= BTNMASK_NUM_2;
                 // elogd("CM2191: Number 2 button pressed");
             } else {
                 // Plus - KS1 pulse is ~300us in total length, with KR3 high time to KS1 low time of ~250us
-                button_bitfield |= crsv_mercedes_cm2191_t::BTNMASK_STAR;
+                button_bitfield |= BTNMASK_STAR;
                 // elogd("CM2191: Star button pressed");
             }
         }
 
         // notify if the button state has changed
-        if (button_bitfield != _prev_button_bitfield) {
-            _state_vector.btn_bitfield = button_bitfield;
-            notify_state_update();
-            _prev_button_bitfield = button_bitfield;
+        if (button_bitfield != _prev_radio_state.button_bitfield) {
+            Radio_State state = _prev_radio_state;
+            state.button_bitfield = button_bitfield;
+            state_changed(state);
+            _prev_radio_state = state;
         }
     }
 
-    void notify_state_update()
-    {
-        elogd_buf((uint8_t*)&_state_vector, STATE_VECTOR_LEN, "RS UPDATE");
-        on_state_change((uint8_t*)&_state_vector, STATE_VECTOR_LEN);
+    void state_changed(Radio_State const& state) {
+
     }
 
-    QueueHandle_t _queue;
-    CRSV_Type _state_vector = {0};
-    std::unique_ptr<TSButtonMatrixSniffer> _btn_matrix_sniffer;
+    static constexpr char TASK_NAME[] = "CM2191";
+    SQueue<
+        20,
+        sizeof(Event)
+    > _queue;
 
-    uint16_t _prev_button_bitfield = 0;
+    STask<
+        TASK_NAME,
+        1024,
+        configMAX_PRIORITIES - 3,
+        [](void *arg) {
+            static_cast<App*>(arg)->task_run();
+        }
+    > _task;
 
     Button_Frame _irq_button_frame = {0};
     uint64_t _irq_kr2_rise_time_us = 0;
     uint64_t _irq_kr3_rise_time_us = 0;
     uint64_t _irq_kr4_rise_time_us = 0;
+
+    Radio_State _prev_radio_state;
 };
+
+} // namespace cm2191

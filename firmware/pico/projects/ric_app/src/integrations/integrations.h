@@ -9,14 +9,8 @@
 #include <array>
 #include <memory>
 
-// #include "generic.h"
-// #include "bmw_c33.h"
-// #include "bmw_c43.h"
-// #include "bmw_cm5903l.h"
-// #include "mercedes_cm2191.h"
-// #include "mercedes_cm1910.h"
+#include "mercedes_cm2191/mercedes_cm2191.h"
 #include "mercedes_be780/mercedes_be780.h"
-// #include "porsche_cr210.h"
 
 using Integration_App_Factory = std::unique_ptr<Integration_App> (*)(App_Context*);
 struct Integration_Registration {
@@ -29,9 +23,10 @@ std::unique_ptr<Integration_App> create_integration_app(App_Context* ctx) {
 }
 
 // Add supported integrations here
-inline constexpr std::array<Integration_Registration, 2> INTEGRATION_REGISTRATIONS{{
+inline constexpr std::array<Integration_Registration, 3> INTEGRATION_REGISTRATIONS{{
     {rhid::Id(rhid::Special_Model::none), nullptr},
     {rhid::Id(rhid::Becker_Model::be780), &create_integration_app<be780::App>},
+    {rhid::Id(rhid::Mercedes_Model::cm2191), &create_integration_app<cm2191::App>},
 }};
 
 inline Integration_Registration const* find_integration_registration(rhid::Id host_id) {

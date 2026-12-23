@@ -22,14 +22,6 @@ namespace es {
 
 void uisound_init();
 
-enum ui_sound_id_t {
-    UISOUND_BT_CONNECTED,
-    UISOUND_BT_DISCONNECTED,
-    UISOUND_SOURCE_FM,
-    UISOUND_SOURCE_AM,
-    UISOUND_SOURCE_WB,
-    UISOUND_SOURCE_BT
-};
-void uisound_trigger(ui_sound_id_t sound, float level_db);
+void uisound_trigger(UI_Sound sound, float level_db);
 
 }

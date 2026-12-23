@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include <array>
 #include "electrosleuth/platform/host_id.h"
+#include "electrosleuth/media/MediaCenter.h"
 
 // Bluetooth Audio Retrofit Bridge Interface (BARBI)
 // Defines the messages sent between the RIC (RP2040) and BARB (ESP32)
@@ -49,7 +50,9 @@ enum class Integration_Method : uint8_t {
 
 enum class Media_Method : uint8_t {
     transport_ctl,
-    a2dp_state_change
+    a2dp_state_change,
+    play_ui_sound,
+    select_source
 };
 
 // An opcode byte is composed of: [ 4 bit domain | 3 bit method | 1 bit request/response ]
@@ -121,7 +124,7 @@ namespace integration {
 namespace media {
 
     enum class Transport_Ctl : uint8_t {
-        reserved,
+        none,
         play,
         pause,
         next_track,
@@ -130,6 +133,9 @@ namespace media {
 
     struct Transport_Ctl_Req_Args {
         Transport_Ctl action;
+
+        // Pre-delay before executing the transport control action, in milliseconds
+        uint16_t pre_delay_ms;
         uint8_t arg;
     } __attribute__((packed));
 
@@ -151,6 +157,16 @@ namespace media {
         // followed by artist, album, and track strings of the specified lengths
         char strings[1];
 
+    } __attribute__((packed));
+
+    struct Play_UI_Sound_Req_Args {
+        es::UI_Sound sound_id;
+        uint16_t pre_delay_ms;
+        int16_t gain_tenth_db;
+    } __attribute__((packed));
+
+    struct Select_Source_Req_Args {
+        es::media::Source source;
     } __attribute__((packed));
 }
 

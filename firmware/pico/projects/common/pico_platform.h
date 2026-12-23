@@ -164,7 +164,7 @@ void enter_dormant_until_gpio_level(uint8_t pin, bool wake_level);
 
 // ============================ ADC ============================
 
-void adc_init();
+void adc_initialize();
 
 void adc_setup_gpio(uint8_t pin);
 

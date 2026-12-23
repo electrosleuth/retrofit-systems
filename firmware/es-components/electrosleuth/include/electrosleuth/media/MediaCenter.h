@@ -15,6 +15,17 @@
 #include <array>
 
 namespace es {
+
+enum class UI_Sound {
+    bt_connected,
+    bt_disconnected,
+    source_fm,
+    source_am,
+    source_wb,
+    source_bt,
+    _END
+};
+
 namespace media {
 
 enum class ScrubDirection {

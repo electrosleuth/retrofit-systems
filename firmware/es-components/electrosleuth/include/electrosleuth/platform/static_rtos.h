@@ -99,7 +99,6 @@ private:
 
 // TIMER
 template<
-    const char* NAME,
     std::size_t tPeriod_ms,
     bool tRepeat,
     void (*tCallback)(void* arg)
@@ -108,10 +107,10 @@ class STimer
 {
 public:
 
-    void init(void* arg = nullptr)
+    void init(char const* name, void* arg = nullptr)
     {
         mCallbackArg = arg;
-        mTimer = xTimerCreateStatic(NAME, pdMS_TO_TICKS(tPeriod_ms), tRepeat ? pdTRUE : pdFALSE, this, s_timer_callback, &mTimerBuffer);
+        mTimer = xTimerCreateStatic(name, pdMS_TO_TICKS(tPeriod_ms), tRepeat ? pdTRUE : pdFALSE, this, s_timer_callback, &mTimerBuffer);
     }
 
     void start()

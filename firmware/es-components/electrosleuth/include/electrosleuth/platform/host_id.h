@@ -29,7 +29,7 @@ enum class Vendor : uint16_t {
     land_rover,
     lexus,
     mazda,
-    mercedes_benz,
+    mercedes,
     nissan,
     porsche,
     saab,
@@ -45,6 +45,11 @@ enum class Special_Model : uint16_t {
 enum class Becker_Model : uint16_t {
     unknown,
     be780
+};
+
+enum class Mercedes_Model : uint16_t {
+    unknown,
+    cm2191
 };
 
 namespace detail {
@@ -75,6 +80,12 @@ template <>
 struct model_vendor<Special_Model> {
     static const bool defined = true;
     static constexpr Vendor value() { return Vendor::special; }
+};
+
+template <>
+struct model_vendor<Mercedes_Model> {
+    static const bool defined = true;
+    static constexpr Vendor value() { return Vendor::mercedes; }
 };
 
 struct Id {
@@ -117,6 +128,14 @@ struct Id {
                         return "Becker BE780";
                     default:
                         return "Becker Unknown Model";
+                }
+                break;
+            case Vendor::mercedes:
+                switch (static_cast<Mercedes_Model>(mid)) {
+                    case Mercedes_Model::cm2191:
+                        return "Mercedes CM2191";
+                    default:
+                        return "Mercedes Unknown Model";
                 }
                 break;
             default:
