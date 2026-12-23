@@ -1,0 +1,34 @@
+{
+  "appId": "com.electrosleuth.factory",
+  "productName": "RS-1 Factory",
+  "directories": {
+    "output": "dist"
+  },
+  "files": [
+    "src/main/**/*",
+    "src/shared/**/*",
+    "src/preload.js",
+    "build/renderer/**/*",
+    "package.json"
+  ],
+  "extraResources": [
+    {
+      "from": "tools/dist",
+      "to": "tools",
+      "filter": [
+        "espefuse",
+        "espefuse.exe"
+      ]
+    }
+  ],
+  "mac": {
+    "target": "dmg"
+  },
+  "win": {
+    "target": "nsis"
+  },
+  "linux": {
+    "target": "AppImage",
+    "category": "Utility"
+  }
+}

@@ -1,0 +1,2 @@
+bitstring==4.2.3
+esptool==4.8.1

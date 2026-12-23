@@ -1,0 +1,44 @@
+{
+  "name": "rs1-factory-app",
+  "version": "0.1.0",
+  "description": "Program and finalize RS-1 factory units",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "vite build && electron .",
+    "test": "node --test \"test/**/*.test.js\"",
+    "lint": "eslint .",
+    "typecheck": "tsc -p jsconfig.json && svelte-check --tsconfig src/renderer/tsconfig.json --fail-on-warnings",
+    "build": "vite build",
+    "dev": "node scripts/dev.mjs",
+    "dist": "npm run build && npm run tools:bundle && electron-builder",
+    "tools:install": "python -m pip install -r tools/requirements.txt",
+    "tools:install-build": "python -m pip install -r tools/requirements-build.txt",
+    "tools:bundle": "python -m PyInstaller --clean --noconfirm --onefile --collect-data espefuse --name espefuse --distpath tools/dist tools/espefuse_entry.py"
+  },
+  "author": "Jay Coggin",
+  "license": "ISC",
+  "dependencies": {
+    "serialport": "^12.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@lucide/svelte": "^1.94.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
+    "@types/node": "^22.20.8",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4"
+  },
+  "allowScripts": {
+    "@serialport/bindings-cpp@12.0.1": true,
+    "electron-winstaller@5.4.0": true
+  }
+}
