@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 # Example usage:
-#     ./scripts/create-rs1-release.py --version r2 --output ../fw_release/rs1
+#     ./scripts/build-rs1-fw-package.py --release r2 --output ../fw_release/rs1
 
 import argparse
 import os
@@ -15,13 +15,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', "-o", type=str, required=True,
       help="Path where output files will be written")
-    parser.add_argument('--version', "-v", type=str, required=True,
-      help="Top-level version string to include in header")
+    parser.add_argument('--release', "-r", type=str, required=True,
+      help="Top-level release string to include in header")
 
     args = parser.parse_args()
 
-    ric_assets_path = f"{args.output}/{args.version}/ric"
-    barb_assets_path = f"{args.output}/{args.version}/barb"
+    release_folder_path = f"{args.output}/rs1_fw_{args.release}"
+    ric_assets_path = f"{release_folder_path}/ric"
+    barb_assets_path = f"{release_folder_path}/barb"
 
     # build the RIC firmware and copy assets to our output folder
     subprocess.run([
@@ -43,7 +44,7 @@ if __name__ == "__main__":
     ric_files = os.listdir(ric_assets_path)
     ric_fw_file = None
     for file in ric_files:
-        if file.startswith("ric_fw_only_") and file.endswith(".bin"):
+        if file.startswith("ric_fw_app_only_v") and file.endswith(".bin"):
             ric_fw_file = file
             break
     if not ric_fw_file:
@@ -57,24 +58,24 @@ if __name__ == "__main__":
     barb_files = os.listdir(barb_assets_path)
     barb_fw_file = None
     for file in barb_files:
-        if file.startswith("ES-barb_fw_App_") and file.endswith(".bin"):
+        if file.startswith("barb_fw_app_v") and file.endswith(".bin"):
             barb_fw_file = file
             break
     if not barb_fw_file:
         print(f"Could not find BARB app firmware file in {barb_assets_path}")
         raise SystemExit(1)
     
-    # Extract the version from the BARB release filename
+    # Extract the BARB version from the release filename
     barb_ver = barb_fw_file.rsplit("_v", 1)[1][:-4]
 
     subprocess.run([
         sys.executable,
         f"{script_dir}/make-rsbin.py",
         "--compat", "es-rs1",
-        "--version", args.version,
+        "--version", args.release,
         "--ric-bin", f"{ric_assets_path}/{ric_fw_file}",
         "--ric-ver", ric_ver,
         "--barb-bin", f"{barb_assets_path}/{barb_fw_file}",
         "--barb-ver", barb_ver,
-        "--output", f"{args.output}/{args.version}/rs1_ota_firmware_{args.version}.rsbin",
+        "--output", f"{release_folder_path}/rs1_ota_fw_{args.release}.rsbin",
     ], check=True)
