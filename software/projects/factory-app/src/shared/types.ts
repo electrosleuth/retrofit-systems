@@ -39,9 +39,76 @@ export interface Factory_State {
     updated_at: string | null;
 }
 
+export interface Product_Definition {
+    id: string;
+    name: string;
+    model: string;
+    product_id: number;
+    fw_project_name: string;
+    initial_defaults: {
+        hw_variant: string;
+        hw_revision: string;
+        cm_id: string;
+        sequence: number;
+    };
+}
+
+export interface Serial_Fields {
+    hw_variant: string;
+    hw_revision: string;
+    cm_id: string;
+    week: string;
+    year: string;
+    sequence: string;
+}
+
+export interface Firmware_Package {
+    path: string;
+    name: string;
+    valid: boolean;
+    errors: string[];
+    ric: {
+        version: string | null;
+        combined_elf: string | null;
+    };
+    barb: {
+        version: string | null;
+        app: string | null;
+        bootloader: string | null;
+        partition_table: string | null;
+        ota_data: string | null;
+    };
+}
+
+export interface Preparation_Steps {
+    write_barb_otp: boolean;
+    program_barb: boolean;
+    program_ric: boolean;
+    execute_tests: boolean;
+}
+
+export interface Preparation_State {
+    products: Product_Definition[];
+    selected_product: Product_Definition;
+    serial_fields: Serial_Fields;
+    serial_preview: string | null;
+    field_errors: Partial<Record<keyof Serial_Fields, string>>;
+    firmware_package: Firmware_Package | null;
+    steps: Preparation_Steps;
+    ready: boolean;
+    database_path: string;
+    execution_available: boolean;
+    execution_message: string;
+}
+
 export interface Factory_Bridge {
     get_state(): Promise<Factory_State>;
     refresh(): Promise<Factory_State>;
     read_barb_otp(): Promise<Factory_State>;
+    get_preparation(): Promise<Preparation_State>;
+    select_product(product_id: string): Promise<Preparation_State>;
+    update_serial(fields: Partial<Serial_Fields>): Promise<Preparation_State>;
+    choose_firmware_package(): Promise<Preparation_State | null>;
+    update_steps(steps: Partial<Preparation_Steps>): Promise<Preparation_State>;
     on_state_changed(callback: (state: Factory_State) => void): () => void;
 }

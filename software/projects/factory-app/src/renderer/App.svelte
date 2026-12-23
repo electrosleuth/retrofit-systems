@@ -2,12 +2,22 @@
     import Cable from '@lucide/svelte/icons/cable';
     import Check from '@lucide/svelte/icons/check';
     import Chip from '@lucide/svelte/icons/cpu';
+    import FolderOpen from '@lucide/svelte/icons/folder-open';
+    import Play from '@lucide/svelte/icons/play';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+    import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
     import Usb from '@lucide/svelte/icons/usb';
-    import type { Factory_State, Programmer_State } from '../shared/types';
+    import type {
+        Factory_State,
+        Preparation_State,
+        Preparation_Steps,
+        Programmer_State,
+        Serial_Fields,
+    } from '../shared/types';
     import { error_message, factory } from './lib/bridge';
 
     let app_state = $state<Factory_State | null>(null);
+    let preparation = $state<Preparation_State | null>(null);
     let action_error = $state<string | null>(null);
     let refreshing = $state(false);
 
@@ -17,10 +27,22 @@
     factory.get_state().then(snapshot => {
         app_state ??= snapshot;
     });
+    factory.get_preparation().then(snapshot => {
+        preparation = snapshot;
+    });
 
     const programmers = $derived(app_state ? [app_state.programmers.barb, app_state.programmers.ric] : []);
     const both_resolved = $derived(programmers.length === 2
         && programmers.every(programmer => programmer.connection === 'resolved'));
+    const otp_conflicts = $derived(Boolean(
+        preparation?.steps.write_barb_otp
+        && app_state?.barb_otp.state === 'ready',
+    ));
+    const setup_ready = $derived(Boolean(
+        both_resolved
+        && preparation?.ready
+        && !otp_conflicts,
+    ));
 
     async function refresh() {
         refreshing = true;
@@ -38,6 +60,54 @@
         action_error = null;
         try {
             app_state = await factory.read_barb_otp();
+        } catch (error) {
+            action_error = error_message(error);
+        }
+    }
+
+    async function select_product(event: Event) {
+        action_error = null;
+        try {
+            preparation = await factory.select_product((event.currentTarget as HTMLSelectElement).value);
+        } catch (error) {
+            action_error = error_message(error);
+        }
+    }
+
+    async function update_serial(key: keyof Serial_Fields, value: string) {
+        if (!preparation) return;
+        const next_value = key === 'week' || key === 'year' || key === 'sequence'
+            ? value.replace(/\D/g, '')
+            : value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1);
+        preparation = {
+            ...preparation,
+            serial_fields: { ...preparation.serial_fields, [key]: next_value },
+        };
+        try {
+            preparation = await factory.update_serial({ [key]: next_value });
+        } catch (error) {
+            action_error = error_message(error);
+        }
+    }
+
+    async function choose_package() {
+        action_error = null;
+        try {
+            const selected = await factory.choose_firmware_package();
+            if (selected) preparation = selected;
+        } catch (error) {
+            action_error = error_message(error);
+        }
+    }
+
+    async function update_step(key: keyof Preparation_Steps, checked: boolean) {
+        if (!preparation) return;
+        preparation = {
+            ...preparation,
+            steps: { ...preparation.steps, [key]: checked },
+        };
+        try {
+            preparation = await factory.update_steps({ [key]: checked });
         } catch (error) {
             action_error = error_message(error);
         }
@@ -68,14 +138,14 @@
     <aside>
         <div class="aside-title label">Factory workflow</div>
         <ol>
-            <li class="active"><span>01</span><div><strong>Connect</strong><small>Resolve programmers</small></div><Check size={15} /></li>
-            <li><span>02</span><div><strong>Identity</strong><small>BARB OTP values</small></div></li>
+            <li><span>01</span><div><strong>Connect</strong><small>Resolve programmers</small></div><Check size={15} /></li>
+            <li class="active"><span>02</span><div><strong>Prepare</strong><small>Identity and firmware</small></div></li>
             <li><span>03</span><div><strong>Program</strong><small>BARB and RIC</small></div></li>
             <li><span>04</span><div><strong>Validate</strong><small>Factory self-test</small></div></li>
         </ol>
         <div class="scope-note">
             <div class="label">Current scope</div>
-            <p>Detection, port resolution, and BARB OTP inspection only. Programming actions will be added after this workflow is validated.</p>
+            <p>Configure identity and select firmware assets. Programming remains disabled until its pipeline is implemented and validated.</p>
         </div>
     </aside>
 
@@ -155,6 +225,122 @@
                     {#if app_state?.barb_otp.error}<small>{app_state.barb_otp.error}</small>{/if}
                 </div>
             </div>
+        </section>
+
+        <section class="panel preparation">
+            <div class="section-heading">
+                <div>
+                    <div class="label">Finalization setup</div>
+                    <h2>New unit configuration</h2>
+                </div>
+                <span class={`readiness ${setup_ready ? 'ready' : ''}`}>
+                    <span class="led"></span>
+                    {setup_ready ? 'Setup ready' : 'Setup incomplete'}
+                </span>
+            </div>
+
+            {#if preparation}
+                <div class="preparation-grid">
+                    <div class="identity-form">
+                        <label class="form-field product-field">
+                            <span class="label">Product</span>
+                            <select class="field" value={preparation.selected_product.id} onchange={select_product}>
+                                {#each preparation.products as product (product.id)}
+                                    <option value={product.id}>{product.name} / {product.model} / ID {product.product_id}</option>
+                                {/each}
+                            </select>
+                        </label>
+
+                        <div class="serial-fields">
+                            <label class="form-field">
+                                <span class="label">HW variant</span>
+                                <input class="field" maxlength="1" value={preparation.serial_fields.hw_variant} oninput={event => update_serial('hw_variant', event.currentTarget.value)} />
+                                {#if preparation.field_errors.hw_variant}<small>{preparation.field_errors.hw_variant}</small>{/if}
+                            </label>
+                            <label class="form-field">
+                                <span class="label">HW revision</span>
+                                <input class="field" maxlength="1" value={preparation.serial_fields.hw_revision} oninput={event => update_serial('hw_revision', event.currentTarget.value)} />
+                                {#if preparation.field_errors.hw_revision}<small>{preparation.field_errors.hw_revision}</small>{/if}
+                            </label>
+                            <label class="form-field">
+                                <span class="label">CM ID</span>
+                                <input class="field" maxlength="1" value={preparation.serial_fields.cm_id} oninput={event => update_serial('cm_id', event.currentTarget.value)} />
+                                {#if preparation.field_errors.cm_id}<small>{preparation.field_errors.cm_id}</small>{/if}
+                            </label>
+                            <label class="form-field">
+                                <span class="label">Week</span>
+                                <input class="field" maxlength="2" inputmode="numeric" value={preparation.serial_fields.week} oninput={event => update_serial('week', event.currentTarget.value)} />
+                                {#if preparation.field_errors.week}<small>{preparation.field_errors.week}</small>{/if}
+                            </label>
+                            <label class="form-field">
+                                <span class="label">Year</span>
+                                <input class="field" maxlength="2" inputmode="numeric" value={preparation.serial_fields.year} oninput={event => update_serial('year', event.currentTarget.value)} />
+                                {#if preparation.field_errors.year}<small>{preparation.field_errors.year}</small>{/if}
+                            </label>
+                            <label class="form-field">
+                                <span class="label">Sequence</span>
+                                <input class="field" maxlength="4" inputmode="numeric" value={preparation.serial_fields.sequence} oninput={event => update_serial('sequence', event.currentTarget.value)} />
+                                {#if preparation.field_errors.sequence}<small>{preparation.field_errors.sequence}</small>{/if}
+                            </label>
+                        </div>
+
+                        <div class="serial-preview glass">
+                            <span class="label">Serial preview</span>
+                            <strong>{preparation.serial_preview ?? 'INCOMPLETE'}</strong>
+                        </div>
+                    </div>
+
+                    <div class="package-config">
+                        <div class="subheading">
+                            <span class="label">Firmware package</span>
+                            <button class="btn" onclick={choose_package}><FolderOpen size={15} />Choose folder</button>
+                        </div>
+                        <div class={`package-card glass ${preparation.firmware_package?.valid ? 'valid' : ''}`}>
+                            {#if preparation.firmware_package}
+                                <strong>{preparation.firmware_package.name}</strong>
+                                <code>{preparation.firmware_package.path}</code>
+                                <div class="package-versions">
+                                    <span>RIC <b>{preparation.firmware_package.ric.version ?? 'missing'}</b></span>
+                                    <span>BARB <b>{preparation.firmware_package.barb.version ?? 'missing'}</b></span>
+                                </div>
+                                {#each preparation.firmware_package.errors as package_error}
+                                    <small><TriangleAlert size={13} />{package_error}</small>
+                                {/each}
+                            {:else}
+                                <strong>No firmware package selected</strong>
+                                <p>Choose the top-level <code>rs1_fw_...</code> directory containing <code>ric</code> and <code>barb</code>.</p>
+                            {/if}
+                        </div>
+
+                        <div class="steps">
+                            <span class="label">Operations to include</span>
+                            <label><input type="checkbox" checked={preparation.steps.write_barb_otp} onchange={event => update_step('write_barb_otp', event.currentTarget.checked)} /><span><b>Write BARB OTP</b><small>Burn the prepared product ID and serial</small></span></label>
+                            <label><input type="checkbox" checked={preparation.steps.program_barb} onchange={event => update_step('program_barb', event.currentTarget.checked)} /><span><b>Program BARB</b><small>Bootloader, partition table, OTA data, and app</small></span></label>
+                            <label><input type="checkbox" checked={preparation.steps.program_ric} onchange={event => update_step('program_ric', event.currentTarget.checked)} /><span><b>Program RIC</b><small>Combined RIC firmware ELF over SWD</small></span></label>
+                            <label><input type="checkbox" checked={preparation.steps.execute_tests} onchange={event => update_step('execute_tests', event.currentTarget.checked)} /><span><b>Execute tests</b><small>Reserved for the later self-test workflow</small></span></label>
+                        </div>
+                    </div>
+                </div>
+
+                {#if otp_conflicts}
+                    <div class="warning-banner"><TriangleAlert size={16} />BARB already has an OTP identity. Disable “Write BARB OTP” or use a different DUT before finalization.</div>
+                {/if}
+
+                <div class="launch-row">
+                    <div>
+                        <strong>{setup_ready ? 'Configuration is ready for the programming milestone.' : 'Complete the required fields and select a valid firmware package.'}</strong>
+                        <small>{preparation.execution_message}</small>
+                    </div>
+                    <button class="btn primary launch" disabled title={preparation.execution_message}>
+                        <Play size={15} />Start finalization
+                    </button>
+                </div>
+                <div class="database-note">
+                    <span class="label">Local factory database</span>
+                    <code>{preparation.database_path}</code>
+                    <span>Defaults and finalized-unit history stay outside the repository.</span>
+                </div>
+            {/if}
         </section>
     </main>
 </div>
@@ -291,6 +477,56 @@
     .otp-status.ready strong { color: var(--ok); }
     .otp-status small { margin-top: 6px; color: var(--danger); line-height: 1.35; }
 
+    .preparation { margin-top: 16px; padding: 20px; }
+    .section-heading, .subheading, .readiness, .launch-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .readiness {
+        gap: 8px;
+        color: var(--text-muted);
+        font-family: var(--font-label);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+    .readiness.ready { color: var(--ok); }
+    .readiness.ready .led { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .preparation-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(350px, 0.9fr); gap: 24px; margin-top: 20px; }
+    .identity-form, .package-config { min-width: 0; }
+    .form-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+    .form-field small { color: var(--danger); font-size: 11px; line-height: 1.3; }
+    .product-field { max-width: 350px; }
+    .serial-fields { display: grid; grid-template-columns: repeat(6, minmax(70px, 1fr)); gap: 10px; margin-top: 16px; }
+    .serial-fields .field { width: 100%; text-align: center; text-transform: uppercase; }
+    .serial-preview { display: flex; flex-direction: column; gap: 7px; margin-top: 16px; padding: 13px 16px; }
+    .serial-preview strong { color: var(--display); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 25px; letter-spacing: 0.055em; overflow-wrap: anywhere; }
+    .subheading { gap: 14px; }
+    .package-card { margin-top: 10px; padding: 14px; }
+    .package-card.valid { border-color: color-mix(in srgb, var(--ok) 35%, var(--glass-edge)); }
+    .package-card > strong, .package-card > code { display: block; }
+    .package-card > code { margin-top: 4px; color: var(--text-muted); font-size: 11px; overflow-wrap: anywhere; }
+    .package-card p { margin: 7px 0 0; color: var(--text-muted); }
+    .package-card > small { display: flex; align-items: center; gap: 5px; margin-top: 7px; color: var(--danger); }
+    .package-versions { display: flex; gap: 18px; margin-top: 13px; color: var(--text-muted); }
+    .package-versions b { color: var(--text-secondary); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .steps { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+    .steps > label { display: flex; align-items: flex-start; gap: 9px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: rgb(0 0 0 / 0.1); }
+    .steps input { margin-top: 3px; accent-color: var(--accent); }
+    .steps b, .steps small { display: block; }
+    .steps b { color: var(--text-secondary); font-weight: 500; }
+    .steps small { margin-top: 2px; color: var(--text-muted); }
+    .warning-banner { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 11px 13px; border: 1px solid color-mix(in srgb, #ffad33 45%, transparent); border-radius: var(--radius-sm); background: rgb(255 173 51 / 0.07); color: #ffd18a; }
+    .launch-row { gap: 20px; margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--border); }
+    .launch-row strong, .launch-row small { display: block; }
+    .launch-row small { margin-top: 4px; color: var(--text-muted); }
+    .launch { min-width: 170px; }
+    .database-note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin-top: 15px; color: var(--text-muted); font-size: 11px; }
+    .database-note code { overflow-wrap: anywhere; }
+    .database-note > span:last-child { grid-column: 1 / -1; }
+
     .led {
         display: inline-block;
         width: 8px;
@@ -309,5 +545,6 @@
     @media (max-width: 1150px) {
         .identity-readouts { grid-template-columns: 1fr 1.5fr; }
         .otp-status { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--border); }
+        .preparation-grid { grid-template-columns: 1fr; }
     }
 </style>

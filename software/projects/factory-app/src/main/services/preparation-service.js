@@ -1,0 +1,90 @@
+// @ts-check
+
+const fs = require('fs');
+const { PRODUCTS, get_product } = require('../config/products');
+const { format_serial, validate_serial } = require('../serial');
+const { inspect_firmware_package } = require('../firmware-package');
+
+const DEFAULT_STEPS = {
+    write_barb_otp: true,
+    program_barb: true,
+    program_ric: true,
+    execute_tests: true,
+};
+
+class Preparation_Service {
+    /**
+     * @param {import('./factory-database').Factory_Database} database
+     */
+    constructor(database) {
+        this._database = database;
+        const preferred_product = database.get_preference('product');
+        this._product = PRODUCTS.find(product => product.id === preferred_product) ?? PRODUCTS[0];
+        this._serial = database.serial_defaults(this._product);
+        this._package = null;
+        this._steps = { ...DEFAULT_STEPS };
+        const last_package = database.get_preference('firmware_package');
+        if (last_package && fs.existsSync(last_package)) {
+            this._package = inspect_firmware_package(last_package);
+        }
+    }
+
+    snapshot() {
+        const field_errors = validate_serial(this._serial, this._product.model);
+        const serial = Object.keys(field_errors).length === 0
+            ? format_serial(this._serial, this._product.model)
+            : null;
+        const duplicate = Boolean(serial && this._database.serial_exists(serial));
+        if (serial && duplicate) {
+            field_errors.sequence = 'Serial number is already finalized';
+        }
+        const missing_programming = this._steps.write_barb_otp || this._steps.program_barb
+            || this._steps.program_ric || this._steps.execute_tests;
+        return {
+            products: PRODUCTS,
+            selected_product: this._product,
+            serial_fields: structuredClone(this._serial),
+            serial_preview: serial,
+            field_errors,
+            firmware_package: structuredClone(this._package),
+            steps: { ...this._steps },
+            ready: Boolean(serial && this._package?.valid && !duplicate),
+            database_path: this._database.database_path(),
+            execution_available: false,
+            execution_message: missing_programming
+                ? 'Execution is intentionally disabled until the programming pipeline is implemented.'
+                : 'Select at least one programming step before execution can be enabled.',
+        };
+    }
+
+    /** @param {string} product_id */
+    select_product(product_id) {
+        this._product = get_product(product_id);
+        this._serial = this._database.serial_defaults(this._product);
+        this._database.set_preference('product', this._product.id);
+        return this.snapshot();
+    }
+
+    /** @param {Partial<import('../../shared/types').Serial_Fields>} fields */
+    update_serial(fields) {
+        this._serial = { ...this._serial, ...fields };
+        return this.snapshot();
+    }
+
+    /** @param {string} package_path */
+    select_package(package_path) {
+        this._package = inspect_firmware_package(package_path);
+        if (this._package.valid) {
+            this._database.set_preference('firmware_package', this._package.path);
+        }
+        return this.snapshot();
+    }
+
+    /** @param {Partial<import('../../shared/types').Preparation_Steps>} steps */
+    update_steps(steps) {
+        this._steps = { ...this._steps, ...steps };
+        return this.snapshot();
+    }
+}
+
+module.exports = { DEFAULT_STEPS, Preparation_Service };

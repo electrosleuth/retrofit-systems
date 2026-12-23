@@ -61,16 +61,28 @@ Otherwise I'm open to whatever is the most clear and useful organization for the
 * [x] Add unit coverage for USB matching, port ordering, OTP parsing, and text/JSON command fallback
 * [x] Pin development tool dependencies and automatically discover `espefuse` from the repository venv or an active ESP-IDF environment
 * [x] Provide a PyInstaller build for a standalone `espefuse` helper and bundle it into packaged Electron applications
-* [ ] Validate the read flow on physical hardware and confirm the ESP-PROG interface/OTP output on the target workstation
+* [x] Validate the read flow on physical hardware and confirm the ESP-PROG interface/OTP output on the target workstation
 
-This milestone intentionally does not expose fuse-writing, RIC or BARB firmware programming, UART monitoring, self-test, product/serial input, firmware package selection, or database work. Those remain deferred until the hardware read path has been validated.
+The physical read was validated with the attached programmers and an RS-1 DUT.
+
+### Milestone 2: Finalization preparation
+
+* [x] Define new RS-1 product allocations as model `B001` / product ID `10`
+* [x] Continue to read legacy `A208` / product ID `208` identities without exposing them for new allocation
+* [x] Add editable serial fields with live preview and validation
+* [x] Store product defaults and finalized-unit history in a local SQLite database under Electron `userData`
+* [x] Select and validate top-level release or development package directories
+* [x] Expose operation checkboxes and a readiness summary without enabling destructive execution
+* [ ] Commit a serial allocation transactionally after successful finalization
+
+The local database is intentionally single-workstation for now. Product definitions and serial formatting are independent of the storage implementation, so a future shared database can be introduced without changing the OTP or release-package workflow.
 
 ## Open Questions / Need Help
 * We used to rely on a `session.json` file to set all the fields of the serial number (product ID, CM code, week and year of manufacture, sequence, etc.). Then we used a very lazy `serial_database.json` file to store info about units that had been allocated and finalized. I want to improve this system with these goals:
-  * Going to some more formal type of database is fine and probably (?) a good idea, but I'm kinda clueless about all that and what's the easiest path to host the database for this open-source project with only development builds of hardware at this point. But I recognize it's probably not good to store our database as a json file just in the repo
+  * A local SQLite database is used for the current development/factory-workstation scale. It is stored in Electron `userData`, not in the repository, and does not require a hosted service.
   * The user should be able to select from a list of products to finalize, each tied to a product ID. Currently, we'd just have `RS-1`, and that maps to product ID 10. At that point, all the selectors for the various serial number in put fields (`hw_variant`, `hw_revision`, `cm_id`, `week`, `year`, and `sequence`) should auto-populate the last used values for that product, with the sequence number incremented by 1 (the next open value).
   * Each value can be changed though, since this could be a new revision, different build batch, etc. Here is roughly how things should map:
-  * Product Name -> `product_id` and `fw_proj_name` (select from a dropdown list of products, that tells you the product ID and project name from a declarative list/map in the code)
+  * Product Name -> `product_id` and `fw_proj_name` (implemented as a declarative list in `src/main/config/products.js`; current RS-1 uses model `B001` and product ID `10`)
   * HW Variant -> `hw_variant` (a single character text input)
   * HW Revision -> `hw_revision` (a single character text input)
   * CM ID -> `cm_id` (a single character text input)

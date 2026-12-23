@@ -5,12 +5,20 @@ const path = require('path');
 const { SerialPort } = require('serialport');
 const { register_ipc_handlers } = require('./ipc');
 const { Hardware_Service } = require('./services/hardware-service');
+const { Factory_Database } = require('./services/factory-database');
+const { Preparation_Service } = require('./services/preparation-service');
 
 const RENDERER_DEV_URL = process.env.RS_RENDERER_DEV_URL || null;
 const RENDERER_INDEX = path.join(__dirname, '..', '..', 'build', 'renderer', 'index.html');
 
 /** @type {BrowserWindow | null} */
 let main_window = null;
+/** @type {Factory_Database | null} */
+let factory_database = null;
+
+function get_window() {
+    return main_window && !main_window.isDestroyed() ? main_window : null;
+}
 
 /** @param {string} channel @param {...any} args */
 function send_to_window(channel, ...args) {
@@ -60,7 +68,6 @@ if (!app.requestSingleInstanceLock()) {
 } else {
     const hardware = new Hardware_Service({ list_ports: () => SerialPort.list() });
     hardware.on('change', state => send_to_window('hardware:state-changed', state));
-    register_ipc_handlers({ is_trusted_url, hardware });
 
     app.on('second-instance', () => {
         if (main_window) {
@@ -72,6 +79,9 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     app.whenReady().then(() => {
+        factory_database = new Factory_Database(path.join(app.getPath('userData'), 'factory.sqlite'));
+        const preparation = new Preparation_Service(factory_database);
+        register_ipc_handlers({ is_trusted_url, hardware, preparation, get_window });
         hardware.start();
         create_window();
         app.on('activate', () => {
@@ -81,7 +91,11 @@ if (!app.requestSingleInstanceLock()) {
         });
     });
 
-    app.on('before-quit', () => hardware.stop());
+    app.on('before-quit', () => {
+        hardware.stop();
+        factory_database?.close();
+        factory_database = null;
+    });
     app.on('window-all-closed', () => {
         if (process.platform !== 'darwin') {
             app.quit();

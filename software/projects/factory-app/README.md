@@ -4,7 +4,11 @@ Electron utility for resolving RS-1 factory programmers, reading BARB identity v
 
 ## Development
 
+Use an isolated Python environment for the factory tooling. The repository's existing `.venv` is
+the preferred option:
+
 ```bash
+source .venv/bin/activate
 npm install
 npm run tools:install
 npm run dev
@@ -24,18 +28,42 @@ globally.
 
 ## Packaging
 
-Production packages should not require Python or an ESP-IDF checkout. Before `npm run dist`, build
-the standalone helper in an isolated environment:
+Production packages do not require Python or an ESP-IDF checkout. Build the standalone helper and
+Electron distribution with:
 
 ```bash
+source .venv/bin/activate
 npm run tools:install-build
-npm run tools:bundle
 npm run dist
 ```
+
+`npm run dist` rebuilds the bundled `espefuse` helper before packaging, so it fails if the helper
+cannot be created rather than silently producing an incomplete installer.
 
 PyInstaller and serial-native binaries must be built on their target OS. Release CI should therefore
 run this sequence separately on Linux, macOS, and Windows. `electron-builder` copies the generated
 helper from `tools/dist/` into the app's resources, and the runtime prefers that bundled executable.
+
+## Finalization Data
+
+New units use the declarative RS-1 product definition with model `B001` and product ID `10`. The
+app can still read and display legacy `A208` / product ID `208` units, but does not offer that old
+identity for new allocation.
+
+Product defaults and finalized-unit history use SQLite at the platform-specific Electron `userData`
+path (shown in the app). This avoids a hosted database and keeps operational factory records outside
+the repository. A serial is not reserved merely by opening the app or editing fields; it should only
+be committed after a successful finalization step. For multiple factory workstations, a future export
+or centrally hosted database can be added without changing the product or serial model.
+
+The preparation screen validates the current release package layout:
+
+- `ric/ric_fw_combined_v*.elf`
+- `ric/ric_fw_app_only_v*.bin`
+- `barb/barb_fw_app_v*.bin`
+- `barb/barb_fw_bootloader_v*.bin`
+- `barb/barb_fw_partition_table_v*.bin`
+- `barb/barb_fw_ota_data_v*.bin`
 
 ## Validation
 
@@ -46,4 +74,6 @@ npm run typecheck
 npm run build
 ```
 
-The current milestone intentionally stops after programmer detection/port resolution and BARB OTP inspection. It does not write fuses, flash RIC/BARB, or run DUT tests.
+The current milestone stops after programmer detection, BARB OTP inspection, serial preparation,
+and firmware-package validation. It does not yet write fuses, flash RIC/BARB, reserve serials, or run
+DUT tests.
