@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 # Example usage:
-#     ./scripts/build-rs1-fw-package.py --release r2 --output ../fw_release/rs1
+#     ./scripts/build-rs1-fw-package.py --release r2 --output firmware/release
 
 import argparse
 import os
@@ -9,7 +9,6 @@ import subprocess
 import sys
 
 if __name__ == "__main__":
-    
     script_dir = os.path.dirname(os.path.realpath(__file__))
 
     parser = argparse.ArgumentParser()
@@ -20,14 +19,20 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    release_folder_path = f"{args.output}/rs1_fw_{args.release}"
-    ric_assets_path = f"{release_folder_path}/ric"
-    barb_assets_path = f"{release_folder_path}/barb"
+    output_path = os.path.abspath(args.output)
+    release_folder_path = os.path.join(output_path, f"rs1_fw_{args.release}")
+    ric_assets_path = os.path.join(release_folder_path, "ric")
+    barb_assets_path = os.path.join(release_folder_path, "barb")
+    ric_tmp_path = os.path.join(
+        script_dir, "../pico/projects/ric_fw/build_release"
+    )
 
     # build the RIC firmware and copy assets to our output folder
     subprocess.run([
         sys.executable,
         f"{script_dir}/../pico/projects/ric_fw/scripts/make-release.py",
+        "--tmp",
+        ric_tmp_path,
         "--output",
         ric_assets_path,
     ], check=True)
@@ -50,10 +55,10 @@ if __name__ == "__main__":
     if not ric_fw_file:
         print(f"Could not find RIC app firmware file in {ric_assets_path}")
         raise SystemExit(1)
-    
+
     # Extract the version from the filename, which uses "ric_fw_only_vX.Y.bin"
     ric_ver = ric_fw_file.rsplit("_v", 1)[1][:-4]
-      
+
     # Find the BARB firmware file
     barb_files = os.listdir(barb_assets_path)
     barb_fw_file = None
@@ -64,7 +69,7 @@ if __name__ == "__main__":
     if not barb_fw_file:
         print(f"Could not find BARB app firmware file in {barb_assets_path}")
         raise SystemExit(1)
-    
+
     # Extract the BARB version from the release filename
     barb_ver = barb_fw_file.rsplit("_v", 1)[1][:-4]
 

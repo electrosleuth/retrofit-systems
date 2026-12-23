@@ -17,6 +17,8 @@ Hardware and firmware for the Electrosleuth RS-1 platform used to retrofit Bluet
 
 ## Continuous integration
 
-GitHub Actions builds the ESP32 and RP2040 firmware on every push and pull request. The workflow checks out all recursive submodules, uses each repository-pinned SDK, and reports a separate pass/fail result for each application. The build uses GitHub-hosted Ubuntu runners.
+GitHub Actions builds the combined RS-1 firmware package on every push and pull request. The workflow checks out all recursive submodules and calls `firmware/scripts/build-rs1-fw-package.py`, the same packaging path used for local builds. Branch build packages use the short commit SHA as their release identifier and remain available as workflow artifacts for 14 days.
+
+To create a firmware release, update the top-level `release` value in `versions.json`, commit it, and run `firmware/scripts/create-release-tag.py`. The script creates and pushes `rs1_fw_{release}`. The resulting tag build validates the tag against `versions.json`, creates the firmware archive, and publishes it as a GitHub release with the same name.
 
 A second workflow validates the desktop app (`software/projects/desktop-app`) on pushes and pull requests that touch it: lint, type checking, unit tests (including session flows against a simulated RS-1), a production renderer build, and an unpacked Linux package. It does not launch the app or use Bluetooth, so no hardware is needed.
