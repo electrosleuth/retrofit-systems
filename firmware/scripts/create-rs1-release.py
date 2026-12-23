@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 
 # Example usage:
-#     ./scripts/create-rs1-release.py --version r2 --output ../fw_release/a208 
+#     ./scripts/create-rs1-release.py --version r2 --output ../fw_release/rs1
 
-import json
 import argparse
 import os
+import subprocess
+import sys
 
 if __name__ == "__main__":
     
@@ -19,43 +20,61 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    copro_assets_path = f"{args.output}/{args.version}/copro"
-    esp_assets_path = f"{args.output}/{args.version}/esp"
+    ric_assets_path = f"{args.output}/{args.version}/ric"
+    barb_assets_path = f"{args.output}/{args.version}/barb"
 
-    # build the coprocessor firmware and copy assets to our output folder
-    os.system(f"python3 {script_dir}/../pico/projects/ric_app/scripts/make-release.py --output {copro_assets_path}")
+    # build the RIC firmware and copy assets to our output folder
+    subprocess.run([
+        sys.executable,
+        f"{script_dir}/../pico/projects/ric_fw/scripts/make-release.py",
+        "--output",
+        ric_assets_path,
+    ], check=True)
 
-    # build the ESP32 firmware and copy its aaets to our output folder
-    os.system(f"python3 {script_dir}/../esp/projects/barb_app/scripts/create-fw-release.py --output {esp_assets_path}")
+    # build the BARB firmware and copy its assets to our output folder
+    subprocess.run([
+        sys.executable,
+        f"{script_dir}/../esp/projects/barb_fw/scripts/create-fw-release.py",
+        "--output",
+        barb_assets_path,
+    ], check=True)
 
     # Find the RIC firmware file
-    copro_files = os.listdir(copro_assets_path)
-    copro_app_file = None
-    for file in copro_files:
-        if file.startswith("ric_app_only_") and file.endswith(".bin"):
-            copro_app_file = file
+    ric_files = os.listdir(ric_assets_path)
+    ric_fw_file = None
+    for file in ric_files:
+        if file.startswith("ric_fw_only_") and file.endswith(".bin"):
+            ric_fw_file = file
             break
-    if not copro_app_file:
-        print(f"Could not find coprocessor app firmware file in {copro_assets_path}")
-        exit(1)
+    if not ric_fw_file:
+        print(f"Could not find RIC app firmware file in {ric_assets_path}")
+        raise SystemExit(1)
     
-    # Extract the version from the filename, which uses "ric_app_only_vX.Y.bin"
-    copro_ver = copro_app_file.rsplit("_v", 1)[1][:-4]
+    # Extract the version from the filename, which uses "ric_fw_only_vX.Y.bin"
+    ric_ver = ric_fw_file.rsplit("_v", 1)[1][:-4]
       
     # Find the BARB firmware file
-    esp_files = os.listdir(esp_assets_path)
-    esp_app_file = None
-    for file in esp_files:
-        if file.startswith("ES-barb_app_App_") and file.endswith(".bin"):
-            esp_app_file = file
+    barb_files = os.listdir(barb_assets_path)
+    barb_fw_file = None
+    for file in barb_files:
+        if file.startswith("ES-barb_fw_App_") and file.endswith(".bin"):
+            barb_fw_file = file
             break
-    if not esp_app_file:
-        print(f"Could not find ESP32 app firmware file in {esp_assets_path}")
-        exit(1)
+    if not barb_fw_file:
+        print(f"Could not find BARB app firmware file in {barb_assets_path}")
+        raise SystemExit(1)
     
     # Extract the version from the BARB release filename
-    esp_ver = esp_app_file.rsplit("_v", 1)[1][:-4]
+    barb_ver = barb_fw_file.rsplit("_v", 1)[1][:-4]
 
-    os.system(f"python3 {script_dir}/make-rsbin.py --compat es-rs1 --version {args.version} "
-              f"--ric-bin {copro_assets_path}/{copro_app_file} --ric-ver {copro_ver} --barb-bin {esp_assets_path}/{esp_app_file} --barb-ver {esp_ver} "
-              f"--output {args.output}/{args.version}/rs1_ota_firmware_{args.version}.rsbin")
+    subprocess.run([
+        sys.executable,
+        f"{script_dir}/make-rsbin.py",
+        "--compat", "es-rs1",
+        "--version", args.version,
+        "--ric-bin", f"{ric_assets_path}/{ric_fw_file}",
+        "--ric-ver", ric_ver,
+        "--barb-bin", f"{barb_assets_path}/{barb_fw_file}",
+        "--barb-ver", barb_ver,
+        "--output", f"{args.output}/{args.version}/rs1_ota_firmware_{args.version}.rsbin",
+    ], check=True)

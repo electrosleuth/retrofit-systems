@@ -2,7 +2,7 @@
 //
 // RS-1 BLE protocol constants. These must stay synchronized with the firmware:
 //   firmware/es-components/electrosleuth/BLEServer.cpp (transport, JSON-RPC framing)
-//   firmware/esp/projects/barb_app and firmware/pico/projects/ric_app (method handlers)
+//   firmware/esp/projects/barb_fw and firmware/pico/projects/ric_fw (method handlers)
 //
 
 const SERVICE_UUID = 'a9c5887f-6dfb-4821-8a44-7c76efe3b97a';

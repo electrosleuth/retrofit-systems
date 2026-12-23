@@ -185,10 +185,10 @@ part of the RS-1 protocol and must remain synchronized with firmware.
 
 From this directory, the other sides of the system are:
 
-- BARB firmware: `../../../firmware/esp/projects/barb_app`
+- BARB firmware: `../../../firmware/esp/projects/barb_fw`
 - Shared Electrosleuth ESP32 components, including BLE transport and OTA:
   `../../../firmware/es-components/electrosleuth`
-- RIC firmware: `../../../firmware/pico/projects/ric_app`
+- RIC firmware: `../../../firmware/pico/projects/ric_fw`
 - Firmware package and release helpers: `../../../firmware/scripts`
 
 When changing a JSON-RPC method, BLE characteristic behavior, binary protocol, host metadata,

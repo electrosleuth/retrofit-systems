@@ -117,8 +117,8 @@ if __name__ == "__main__":
     assets_path = os.path.abspath(session["assets_folder"])
     print(f'\n=================================== FINALIZING UNIT: {serial} WITH ASSETS IN {assets_path} ===================================')
     fw_release = os.path.basename(assets_path)
-    esp_assets_path = f'{assets_path}/esp'
-    copro_assets_path = f'{assets_path}/copro'
+    barb_assets_path = f'{assets_path}/esp'
+    ric_assets_path = f'{assets_path}/copro'
 
     if not args.skip_fuses:
         # burn the fuses
@@ -152,18 +152,18 @@ if __name__ == "__main__":
             json.dump(session, session_file, indent=2)
 
     # Find the RIC firmware ELF
-    copro_files = os.listdir(copro_assets_path)
+    copro_files = os.listdir(ric_assets_path)
     copro_firmware_file = None
     for file in copro_files:
-        if file.startswith("ric_app_combined_") and file.endswith(".elf"):
+        if file.startswith("ric_fw_combined_") and file.endswith(".elf"):
             copro_firmware_file = file
             break
     if not copro_firmware_file:
-        print("Could not find RIC firmware file starting with 'ric_app_combined_'")
+        print("Could not find RIC firmware file starting with 'ric_fw_combined_'")
         exit(1)
 
     # We need to extract the ESP32 firmware version from the app firmware file
-    esp_files = os.listdir(esp_assets_path)
+    esp_files = os.listdir(barb_assets_path)
     esp_firmware_file = None
     for file in esp_files:
         if file.startswith("ES-" + session["fw_proj_name"] + "_App") and file.endswith(".bin"):
@@ -174,7 +174,7 @@ if __name__ == "__main__":
     esp_fw_ver = esp_firmware_file.rsplit("_v", 1)[1][:-4]
 
     # flash the combined bootloader + app firmware to the coprocessor
-    copro_flash_cmd = f'{script_dir}/../../../../../pico/scripts/flash-elf.sh {copro_assets_path}/{copro_firmware_file}'
+    copro_flash_cmd = f'{script_dir}/../../../../../pico/scripts/flash-elf.sh {ric_assets_path}/{copro_firmware_file}'
     return_code = os.system(copro_flash_cmd)
     if return_code != 0:
         print("Coprocessor firmware flashing failed!")
@@ -184,10 +184,10 @@ if __name__ == "__main__":
     # upate offsets if partition table is ever changed
     flash_cmd = f'''esptool.py -c esp32 -p {session["serial_device"]} -b 921600 --before=default_reset \
             --after=no_reset write_flash --flash_mode dio --flash_freq 80m --flash_size 8MB \
-            0x1000 {esp_assets_path}/ES-{session["fw_proj_name"]}_Bootloader_{esp_fw_ver}.bin \
-            0xe0000 {esp_assets_path}/ES-{session["fw_proj_name"]}_App_{esp_fw_ver}.bin \
-            0xb000 {esp_assets_path}/ES-{session["fw_proj_name"]}_PartitionTable_{esp_fw_ver}.bin \
-            0xc000 {esp_assets_path}/ES-{session["fw_proj_name"]}_OTAData_{esp_fw_ver}.bin'''
+            0x1000 {barb_assets_path}/ES-{session["fw_proj_name"]}_Bootloader_{esp_fw_ver}.bin \
+            0xe0000 {barb_assets_path}/ES-{session["fw_proj_name"]}_App_{esp_fw_ver}.bin \
+            0xb000 {barb_assets_path}/ES-{session["fw_proj_name"]}_PartitionTable_{esp_fw_ver}.bin \
+            0xc000 {barb_assets_path}/ES-{session["fw_proj_name"]}_OTAData_{esp_fw_ver}.bin'''
 
     return_code = os.system(flash_cmd)
     if return_code != 0:
@@ -196,7 +196,7 @@ if __name__ == "__main__":
 
     # restart and monitor
     monitor_cmd = f'''idf_monitor.py -p {session["serial_device"]} -b 921600 --toolchain-prefix xtensa-esp32-elf- --target esp32 \
-        {esp_assets_path}/ES-{session["fw_proj_name"]}_App_{esp_fw_ver}.elf'''
+        {barb_assets_path}/ES-{session["fw_proj_name"]}_App_{esp_fw_ver}.elf'''
     return_code = os.system(monitor_cmd)
 
     print(f'Finished flashing procedure for serial: {serial}')

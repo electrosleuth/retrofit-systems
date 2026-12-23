@@ -5,14 +5,14 @@ system.
 
 ## Development setup
 
-Open `barb_app.code-workspace` in VS Code and initialize the repository's
+Open `barb_fw.code-workspace` in VS Code and initialize the repository's
 submodules recursively. Use the ESP-IDF Installation Manager to register the
 existing checkout at `../../esp-idf` and install or reuse its toolchain. Then run
 **ESP-IDF: Select Current ESP-IDF Version** and choose that checkout.
 
 The ESP-IDF extension stores the selected setup in `.vscode/settings.json`.
 That file is machine-specific and ignored; shared project settings are stored
-in `barb_app.code-workspace`.
+in `barb_fw.code-workspace`.
 
 ## License
 

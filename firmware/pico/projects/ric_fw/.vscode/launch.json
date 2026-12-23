@@ -6,7 +6,7 @@
       "gdbPath": "arm-none-eabi-gdb",
       "cwd": "${workspaceFolder}",
       // "executable": "${command:cmake.launchTargetPath}",
-      "executable": "build/ric_app_combined.elf",
+      "executable": "build/ric_fw_combined.elf",
       "request": "launch",
       "type": "cortex-debug",
       "preLaunchTask": "CMake: build",

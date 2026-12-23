@@ -11,4 +11,4 @@ set(PROJECT_VER "0.2.2" STRING "Project version")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 set(COMPONENTS main)
-project(barb_app)
+project(barb_fw)

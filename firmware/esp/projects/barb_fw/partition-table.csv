@@ -1,4 +1,4 @@
-# barb_app Partition Table
+# barb_fw Partition Table
 # Name,   Type, SubType,  Offset,   Size,  Flags
 otadata,  data, ota,      0xC000,   8K,
 phy_init, data, phy,      ,         4K,

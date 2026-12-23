@@ -69,9 +69,9 @@ if __name__ == "__main__":
     print(f"Firmware version: {version}")
 
     # copy the combined RIC ELF into the release directory
-    shutil.copy("ric_app_combined.elf", f"{output_dir}/ric_app_combined_v{version}.elf")
+    shutil.copy("ric_fw_combined.elf", f"{output_dir}/ric_fw_combined_v{version}.elf")
 
-    shutil.copy("ric_app_app.bin", f"{output_dir}/ric_app_only_v{version}.bin")
+    shutil.copy("ric_fw_app.bin", f"{output_dir}/ric_fw_app_only_v{version}.bin")
 
     # change back to original directory (equivalent to popd)
     os.chdir(original_dir)

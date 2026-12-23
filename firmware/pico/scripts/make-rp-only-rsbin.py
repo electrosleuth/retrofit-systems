@@ -4,7 +4,7 @@ import json
 import argparse
 import os
 
-# Example: ./scripts/make-rp-only-rsbin.py --input projects/ric_app/build/ric_app.bin --compat es-a208 --version 0.0.5 --output projects/ric_app/build/ric_app.rsbin
+# Example: ./scripts/make-rp-only-rsbin.py --input projects/ric_fw/build/ric_fw.bin --compat es-a208 --version 0.0.5 --output projects/ric_fw/build/ric_fw.rsbin
 
 if __name__ == "__main__":
 

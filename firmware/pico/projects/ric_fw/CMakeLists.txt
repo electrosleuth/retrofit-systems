@@ -19,7 +19,7 @@ set(FREERTOS_KERNEL_PATH ${CMAKE_CURRENT_LIST_DIR}/../../FreeRTOS-Kernel)
 include(cmake/FreeRTOS_Kernel_import.cmake)
  
 # Set the name and version of the project
-project(ric_app VERSION 0.2.3)
+project(ric_fw VERSION 0.2.3)
 
 # Initalise the SDK
 pico_sdk_init()
@@ -51,7 +51,7 @@ add_custom_target(prebuild ALL
 )
  
 # Link the Project to a source file (step 4.6)
-add_executable(ric_app
+add_executable(ric_fw
   ${APP_SRC_PATH}/main.cpp
   ${COMMON_SRC_PATH}/pico_platform.cpp
 #   ${INTEGRATIONS_PATH}/common/RadioStateWidgets.cpp
@@ -61,17 +61,17 @@ add_executable(ric_app
 )
 
 # Link the prebuild target to your main target to ensure the prebuild runs first
-add_dependencies(ric_app prebuild)
+add_dependencies(ric_fw prebuild)
 
 # The combined-image linker script replaces the Pico SDK script, which normally
 # supplies this no-op DSO handle for libstdc++ startup registration.
-target_link_options(ric_app PRIVATE "LINKER:--defsym=__dso_handle=0")
+target_link_options(ric_fw PRIVATE "LINKER:--defsym=__dso_handle=0")
 
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O2")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2")
 set(CMAKE_BUILD_TYPE Release)
 
-target_include_directories(ric_app PUBLIC
+target_include_directories(ric_fw PUBLIC
     ${ESCOMPONENTS_DIR}
     ${ESCOMPONENTS_DIR}/electrosleuth/include
     ${ESCOMPONENTS_DIR}/elog/include
@@ -86,7 +86,7 @@ target_include_directories(ric_app PUBLIC
     ${INTEGRATIONS_PATH}/common
 )
 
-target_compile_definitions(ric_app PRIVATE
+target_compile_definitions(ric_fw PRIVATE
     PICO_DEFAULT_I2C_SDA_PIN=20
     PICO_DEFAULT_I2C_SCL_PIN=21
     CRC8_FAST_CALCULATION=1
@@ -100,13 +100,13 @@ target_compile_definitions(ric_app PRIVATE
 
 # nlohmann::json instantiates std::map's ABI-sensitive iterator signatures and
 # emits GCC's legacy GCC-7.1 psABI-change note on ARM.
-target_compile_options(ric_app PRIVATE
+target_compile_options(ric_fw PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++20>
     $<$<COMPILE_LANGUAGE:CXX>:-Wno-psabi>
 )
 
 # Link the Project to an extra library (pico_stdlib)
-target_link_libraries(ric_app
+target_link_libraries(ric_fw
     pico_stdlib
     pico_stdio
     pico_i2c_slave
@@ -120,23 +120,23 @@ target_link_libraries(ric_app
     FreeRTOS-Kernel-Heap4
 )
 
-pico_generate_pio_header(ric_app ${INTEGRATIONS_PATH}/common/RadioStateWidgets.pio)
-pico_generate_pio_header(ric_app ${COMMON_SRC_PATH}/i2c_sniffer.pio)
+pico_generate_pio_header(ric_fw ${INTEGRATIONS_PATH}/common/RadioStateWidgets.pio)
+pico_generate_pio_header(ric_fw ${COMMON_SRC_PATH}/i2c_sniffer.pio)
 
-pico_enable_stdio_uart(ric_app 1)
+pico_enable_stdio_uart(ric_fw 1)
  
 # Enable extra outputs (SWD?)
-pico_add_extra_outputs(ric_app)
+pico_add_extra_outputs(ric_fw)
 
 # Report Flash/RAM usage (with size, percentage of total, and diff vs. the previous build)
 # after every build. History is tracked per-target in the build directory.
 set(FIRMWARE_SIZE_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/../../scripts/firmware_size.py")
-add_custom_command(TARGET ric_app POST_BUILD
+add_custom_command(TARGET ric_fw POST_BUILD
     COMMAND ${FIRMWARE_SIZE_SCRIPT}
-        --elf $<TARGET_FILE:ric_app>
+        --elf $<TARGET_FILE:ric_fw>
         --readelf ${CMAKE_READELF}
         --nm ${CMAKE_NM}
-        --name $<TARGET_FILE_NAME:ric_app>
+        --name $<TARGET_FILE_NAME:ric_fw>
         --history ${CMAKE_BINARY_DIR}/firmware_size_history.csv
     VERBATIM
 )
@@ -144,5 +144,5 @@ add_custom_command(TARGET ric_app POST_BUILD
 # Sets the custom linker script that makes the binary compatible with our serial bootloader as opposed
 # to the default standalone run location.
 if(BUILD_BOOTLOADER_COMBINED)
-    bootloader_build_combined(ric_app)
+    bootloader_build_combined(ric_fw)
 endif()
