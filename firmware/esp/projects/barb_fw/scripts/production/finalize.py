@@ -25,6 +25,7 @@ def get_model_string_from_product_id(prod_id):
 
     # add additional mappings from prod_id -> model name for future products
     switch_dict = {
+          10:  'B001',
           208: 'A208'
           }
     result = switch_dict.get(prod_id, 'UNKNOWN')
