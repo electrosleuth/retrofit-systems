@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       is-release: ${{ steps.metadata.outputs.is-release }}
+      release: ${{ steps.metadata.outputs.release }}
       artifact-name: ${{ steps.metadata.outputs.artifact-name }}
       archive-name: ${{ steps.metadata.outputs.archive-name }}
 
@@ -88,21 +89,14 @@ jobs:
           RELEASE: ${{ steps.metadata.outputs.release }}
         run: python3 firmware/scripts/build-rs1-fw-package.py --release "${RELEASE}" --output firmware/release
 
-      - name: Create firmware archive
-        env:
-          RELEASE: ${{ steps.metadata.outputs.release }}
-          ARCHIVE_NAME: ${{ steps.metadata.outputs.archive-name }}
-        run: |
-          cd firmware/release
-          zip -r "${ARCHIVE_NAME}" "rs1_fw_${RELEASE}"
-
       - name: Upload firmware package artifact
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.metadata.outputs.artifact-name }}
-          path: firmware/release/${{ steps.metadata.outputs.archive-name }}
+          path: firmware/release
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
 
   release:
     name: Publish GitHub release
@@ -125,9 +119,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ARCHIVE_NAME: ${{ needs.package.outputs.archive-name }}
+          RELEASE: ${{ needs.package.outputs.release }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          archive_path="release-assets/${ARCHIVE_NAME}"
+          archive_path="${RUNNER_TEMP}/${ARCHIVE_NAME}"
+          cd release-assets
+          zip -r "${archive_path}" "rs1_fw_${RELEASE}"
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
             gh release upload "${TAG_NAME}" "${archive_path}" --clobber
           else
