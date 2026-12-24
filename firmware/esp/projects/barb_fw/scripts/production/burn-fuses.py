@@ -51,8 +51,8 @@ if __name__ == "__main__":
     block3Array[0] = prodClass
     block3Array[1] = (prodNum >> 8)
     block3Array[2] = (prodNum & 0xFF)
-    block3Array[4] = hwVariant
-    block3Array[3] = hwRev
+    block3Array[3] = hwVariant
+    block3Array[4] = hwRev
     block3Array[5] = cmCode
     block3Array[6] = buildWeek
     block3Array[7] = buildYear

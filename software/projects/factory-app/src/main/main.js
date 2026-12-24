@@ -7,6 +7,7 @@ const { register_ipc_handlers } = require('./ipc');
 const { Hardware_Service } = require('./services/hardware-service');
 const { Factory_Database } = require('./services/factory-database');
 const { Preparation_Service } = require('./services/preparation-service');
+const { Finalization_Service } = require('./services/finalization-service');
 
 const RENDERER_DEV_URL = process.env.RS_RENDERER_DEV_URL || null;
 const RENDERER_INDEX = path.join(__dirname, '..', '..', 'build', 'renderer', 'index.html');
@@ -81,7 +82,8 @@ if (!app.requestSingleInstanceLock()) {
     app.whenReady().then(() => {
         factory_database = new Factory_Database(path.join(app.getPath('userData'), 'factory.sqlite'));
         const preparation = new Preparation_Service(factory_database);
-        register_ipc_handlers({ is_trusted_url, hardware, preparation, get_window });
+        const finalization = new Finalization_Service({ hardware, preparation });
+        register_ipc_handlers({ is_trusted_url, hardware, preparation, finalization, get_window });
         hardware.start();
         create_window();
         app.on('activate', () => {

@@ -12,6 +12,7 @@
         Preparation_State,
         Preparation_Steps,
         Programmer_State,
+        Otp_Write_Result,
         Serial_Fields,
     } from '../shared/types';
     import { error_message, factory } from './lib/bridge';
@@ -20,6 +21,8 @@
     let preparation = $state<Preparation_State | null>(null);
     let action_error = $state<string | null>(null);
     let refreshing = $state(false);
+    let otp_writing = $state(false);
+    let otp_write_result = $state<Otp_Write_Result | null>(null);
 
     factory.on_state_changed(next => {
         app_state = next;
@@ -39,8 +42,9 @@
         && app_state?.barb_otp.state === 'ready',
     ));
     const setup_ready = $derived(Boolean(
-        both_resolved
-        && preparation?.ready
+        app_state?.programmers.barb.connection === 'resolved'
+        && app_state?.barb_otp.state === 'virgin'
+        && preparation?.execution_available
         && !otp_conflicts,
     ));
 
@@ -113,6 +117,24 @@
         }
     }
 
+    async function write_barb_otp() {
+        if (!setup_ready || otp_writing) return;
+        otp_writing = true;
+        action_error = null;
+        otp_write_result = null;
+        try {
+            const result = await factory.write_barb_otp();
+            if (result) {
+                otp_write_result = result;
+                preparation = result.preparation;
+            }
+        } catch (error) {
+            action_error = error_message(error);
+        } finally {
+            otp_writing = false;
+        }
+    }
+
     function connection_label(programmer: Programmer_State) {
         if (programmer.connection === 'resolved') return programmer.selected_port;
         if (programmer.connection === 'detected') return 'USB device detected';
@@ -164,6 +186,18 @@
 
         {#if action_error || app_state?.discovery_error}
             <div class="error-banner" role="alert">{action_error || app_state?.discovery_error}</div>
+        {/if}
+        {#if otp_write_result}
+            <div class={otp_write_result.verified ? 'success-banner' : 'warning-banner'} role="status">
+                {#if otp_write_result.verified}
+                    <Check size={16} />
+                    Wrote and verified BARB OTP: {otp_write_result.serial} / product ID {otp_write_result.product_id}.
+                    Power-cycle the DUT and reload the OTP values for the final physical check.
+                {:else}
+                    <TriangleAlert size={16} />
+                    OTP write command succeeded, but verification needs attention: {otp_write_result.warning}
+                {/if}
+            </div>
         {/if}
 
         <section class="programmer-grid">
@@ -315,9 +349,9 @@
                         <div class="steps">
                             <span class="label">Operations to include</span>
                             <label><input type="checkbox" checked={preparation.steps.write_barb_otp} onchange={event => update_step('write_barb_otp', event.currentTarget.checked)} /><span><b>Write BARB OTP</b><small>Burn the prepared product ID and serial</small></span></label>
-                            <label><input type="checkbox" checked={preparation.steps.program_barb} onchange={event => update_step('program_barb', event.currentTarget.checked)} /><span><b>Program BARB</b><small>Bootloader, partition table, OTA data, and app</small></span></label>
-                            <label><input type="checkbox" checked={preparation.steps.program_ric} onchange={event => update_step('program_ric', event.currentTarget.checked)} /><span><b>Program RIC</b><small>Combined RIC firmware ELF over SWD</small></span></label>
-                            <label><input type="checkbox" checked={preparation.steps.execute_tests} onchange={event => update_step('execute_tests', event.currentTarget.checked)} /><span><b>Execute tests</b><small>Reserved for the later self-test workflow</small></span></label>
+                            <label><input type="checkbox" disabled checked={preparation.steps.program_barb} /><span><b>Program BARB</b><small>Not implemented in this milestone</small></span></label>
+                            <label><input type="checkbox" disabled checked={preparation.steps.program_ric} /><span><b>Program RIC</b><small>Not implemented in this milestone</small></span></label>
+                            <label><input type="checkbox" disabled checked={preparation.steps.execute_tests} /><span><b>Execute tests</b><small>Not implemented in this milestone</small></span></label>
                         </div>
                     </div>
                 </div>
@@ -328,11 +362,11 @@
 
                 <div class="launch-row">
                     <div>
-                        <strong>{setup_ready ? 'Configuration is ready for the programming milestone.' : 'Complete the required fields and select a valid firmware package.'}</strong>
+                        <strong>{setup_ready ? 'BARB is virgin and the identity is ready to burn.' : 'Connect a virgin BARB and complete a valid, unallocated identity.'}</strong>
                         <small>{preparation.execution_message}</small>
                     </div>
-                    <button class="btn primary launch" disabled title={preparation.execution_message}>
-                        <Play size={15} />Start finalization
+                    <button class="btn primary launch" disabled={!setup_ready || otp_writing} title={preparation.execution_message} onclick={write_barb_otp}>
+                        <Play size={15} />{otp_writing ? 'Writing BARB OTP…' : 'Write BARB OTP'}
                     </button>
                 </div>
                 <div class="database-note">
@@ -519,6 +553,7 @@
     .steps b { color: var(--text-secondary); font-weight: 500; }
     .steps small { margin-top: 2px; color: var(--text-muted); }
     .warning-banner { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 11px 13px; border: 1px solid color-mix(in srgb, #ffad33 45%, transparent); border-radius: var(--radius-sm); background: rgb(255 173 51 / 0.07); color: #ffd18a; }
+    .success-banner { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 11px 13px; border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); border-radius: var(--radius-sm); background: rgb(0 204 102 / 0.07); color: #9cf0bf; }
     .launch-row { gap: 20px; margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--border); }
     .launch-row strong, .launch-row small { display: block; }
     .launch-row small { margin-top: 4px; color: var(--text-muted); }

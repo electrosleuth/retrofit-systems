@@ -75,5 +75,12 @@ npm run build
 ```
 
 The current milestone stops after programmer detection, BARB OTP inspection, serial preparation,
-and firmware-package validation. It does not yet write fuses, flash RIC/BARB, reserve serials, or run
-DUT tests.
+firmware-package validation, and BARB OTP writing. OTP writing is available only when the app has
+successfully read an all-zero BLOCK3, the prepared serial is valid and unallocated, and all other
+operations are disabled. Electron displays a separate irreversible-operation confirmation containing
+the exact serial, product ID, and serial port before invoking `espefuse`.
+
+After a successful burn command, the app records the allocated identity in SQLite, increments the
+product sequence, and immediately reads BLOCK3 back for verification. Power-cycle the DUT and reload
+OTP in the app as the final physical confirmation. Firmware programming and DUT tests remain
+disabled.

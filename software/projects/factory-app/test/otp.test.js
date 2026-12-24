@@ -2,9 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
     decode_block_3,
+    encode_block_3,
     parse_block_3_json,
     parse_block_3_text,
     read_barb_otp,
+    write_barb_otp,
 } = require('../src/main/hardware/otp');
 
 function sample_block() {
@@ -31,6 +33,22 @@ test('decodes BLOCK3 using BARB firmware field order', () => {
         state: 'ready',
         product_id: 208,
         serial: 'A208FZJ01260001',
+    });
+
+    test('encodes serial fields in canonical variant/revision order', () => {
+        const bytes = encode_block_3('B001ZFJ01260007', 10);
+        assert.equal(String.fromCharCode(bytes[3]), 'Z');
+        assert.equal(String.fromCharCode(bytes[4]), 'F');
+        assert.equal(bytes[10], 10);
+        assert.deepEqual(decode_block_3(bytes), {
+            state: 'ready',
+            product_id: 10,
+            serial: 'B001ZFJ01260007',
+        });
+    });
+
+    test('rejects an invalid serial before OTP writing', () => {
+        assert.throws(() => encode_block_3('B001Z01260007', 10), /Invalid serial layout/);
     });
 });
 
@@ -108,4 +126,23 @@ test('executes launcher scripts from their own directory', async () => {
         },
     });
     assert.deepEqual(cwd_values, ['/idf/esptool']);
+});
+
+test('writes a 32-byte canonical BLOCK3 file with explicit noninteractive confirmation', async () => {
+    let captured_bytes = null;
+    let captured_args = null;
+    await write_barb_otp('/dev/ttyUSB2', 'B001ZFJ01260007', 10, {
+        command: { command: 'espefuse', prefix_args: [] },
+        run: async (_command, args) => {
+            captured_args = args;
+            captured_bytes = [...require('fs').readFileSync(args.at(-1))];
+            return { code: 0, stdout: 'Successful', stderr: '' };
+        },
+    });
+    assert.equal(captured_args.includes('--do-not-confirm'), true);
+    assert.deepEqual(captured_args.slice(-5, -1), ['burn_block_data', '--offset', '0', 'BLOCK3']);
+    assert.equal(captured_bytes.length, 32);
+    assert.equal(String.fromCharCode(captured_bytes[3]), 'Z');
+    assert.equal(String.fromCharCode(captured_bytes[4]), 'F');
+    assert.equal(captured_bytes[10], 10);
 });

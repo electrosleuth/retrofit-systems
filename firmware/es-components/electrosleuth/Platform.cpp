@@ -403,8 +403,8 @@ std::string getSerialNumber()
     return emio::format("{}{:03}{}{}{}{:02}{:02}{:04}",
                             char(serialNum[0]),                 // product class char
                             serialNum[1] << 8 | serialNum[2],   // product number, 3 digits printed
-                            char(serialNum[3]),                 // hardware revision char
-                            char(serialNum[4]),                 // hardware variant char
+                            char(serialNum[3]),                 // hardware variant char
+                            char(serialNum[4]),                 // hardware revision char
                             char(serialNum[5]),                 // CM code char
                             serialNum[6],                       // build week, 2 digits printed
                             serialNum[7],                       // build year, 2 digits printed
@@ -415,7 +415,7 @@ std::string getSerialNumber()
 uint8_t getBoardRevision()
 {
     uint8_t boardRevCharData[1];
-    esp_efuse_read_block(EFUSE_BLK3, boardRevCharData, 24, 8 * sizeof(boardRevCharData));
+    esp_efuse_read_block(EFUSE_BLK3, boardRevCharData, 32, 8 * sizeof(boardRevCharData));
 
     // board revision is 1-indexed (A = 1, B = 2, etc)
     return (uint8_t)((char)boardRevCharData[0] - 'A') + 1;

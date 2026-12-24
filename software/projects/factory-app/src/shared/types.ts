@@ -96,9 +96,18 @@ export interface Preparation_State {
     firmware_package: Firmware_Package | null;
     steps: Preparation_Steps;
     ready: boolean;
+    otp_ready: boolean;
     database_path: string;
     execution_available: boolean;
     execution_message: string;
+}
+
+export interface Otp_Write_Result {
+    serial: string;
+    product_id: number;
+    verified: boolean;
+    warning: string | null;
+    preparation: Preparation_State;
 }
 
 export interface Factory_Bridge {
@@ -110,5 +119,6 @@ export interface Factory_Bridge {
     update_serial(fields: Partial<Serial_Fields>): Promise<Preparation_State>;
     choose_firmware_package(): Promise<Preparation_State | null>;
     update_steps(steps: Partial<Preparation_Steps>): Promise<Preparation_State>;
+    write_barb_otp(): Promise<Otp_Write_Result | null>;
     on_state_changed(callback: (state: Factory_State) => void): () => void;
 }

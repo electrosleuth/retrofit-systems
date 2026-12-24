@@ -96,6 +96,64 @@ class Factory_Database {
         return Boolean(this._db.prepare('SELECT 1 FROM finalized_units WHERE serial = ?').get(serial));
     }
 
+    /**
+     * @param {{
+     *   serial: string,
+     *   product_id: number,
+     *   fields: import('../../shared/types').Serial_Fields,
+     *   firmware_release: string,
+     * }} allocation
+     */
+    record_otp_write(allocation) {
+        const timestamp = new Date().toISOString();
+        this._db.exec('BEGIN IMMEDIATE');
+        try {
+            this._db.prepare(`
+                INSERT INTO finalized_units(
+                    serial, product_id, hw_variant, hw_revision, cm_id,
+                    week, year, sequence, firmware_release, finalized_at
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `).run(
+                allocation.serial,
+                allocation.product_id,
+                allocation.fields.hw_variant,
+                allocation.fields.hw_revision,
+                allocation.fields.cm_id,
+                Number(allocation.fields.week),
+                Number(allocation.fields.year),
+                Number(allocation.fields.sequence),
+                allocation.firmware_release,
+                timestamp,
+            );
+            this._db.prepare(`
+                INSERT INTO product_defaults(
+                    product_id, hw_variant, hw_revision, cm_id, week, year, last_sequence, updated_at
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(product_id) DO UPDATE SET
+                    hw_variant = excluded.hw_variant,
+                    hw_revision = excluded.hw_revision,
+                    cm_id = excluded.cm_id,
+                    week = excluded.week,
+                    year = excluded.year,
+                    last_sequence = MAX(product_defaults.last_sequence, excluded.last_sequence),
+                    updated_at = excluded.updated_at
+            `).run(
+                allocation.product_id,
+                allocation.fields.hw_variant,
+                allocation.fields.hw_revision,
+                allocation.fields.cm_id,
+                Number(allocation.fields.week),
+                Number(allocation.fields.year),
+                Number(allocation.fields.sequence),
+                timestamp,
+            );
+            this._db.exec('COMMIT');
+        } catch (error) {
+            this._db.exec('ROLLBACK');
+            throw error;
+        }
+    }
+
     close() {
         this._db.close();
     }

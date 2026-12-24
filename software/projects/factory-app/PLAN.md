@@ -73,7 +73,19 @@ The physical read was validated with the attached programmers and an RS-1 DUT.
 * [x] Store product defaults and finalized-unit history in a local SQLite database under Electron `userData`
 * [x] Select and validate top-level release or development package directories
 * [x] Expose operation checkboxes and a readiness summary without enabling destructive execution
-* [ ] Commit a serial allocation transactionally after successful finalization
+* [x] Commit a serial allocation transactionally after a successful BARB OTP write
+
+### Milestone 3: BARB OTP writing
+
+* [x] Require a virgin, successfully read BARB before writing
+* [x] Encode the displayed serial as variant then revision in BLOCK3 bytes 3 and 4
+* [x] Require a native irreversible-operation confirmation with the exact serial, product ID, and port
+* [x] Invoke `espefuse burn_block_data --offset 0 BLOCK3`
+* [x] Read the values back and verify exact serial/product ID agreement
+* [x] Allocate the serial and advance product defaults only after the burn command succeeds
+* [ ] Physical validation on a virgin DUT, including power cycle and re-read
+
+No RIC/BARB firmware programming, serial monitor, or self-test action is enabled in this milestone.
 
 The local database is intentionally single-workstation for now. Product definitions and serial formatting are independent of the storage implementation, so a future shared database can be introduced without changing the OTP or release-package workflow.
 

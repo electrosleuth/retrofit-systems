@@ -2,6 +2,7 @@
 
 const { execFile } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const BLOCK_3_LENGTH = 32;
@@ -249,7 +250,7 @@ function parse_block_3_text(text) {
 
 /**
  * The byte layout is intentionally decoded exactly like BARB's Platform::getSerialNumber()
- * and Platform::getProductId(), including byte 3 being the displayed hardware revision.
+ * and Platform::getProductId(). Bytes 3 and 4 are hardware variant and revision.
  * @param {number[]} bytes
  */
 function decode_block_3(bytes) {
@@ -286,6 +287,88 @@ function decode_block_3(bytes) {
             + `${String.fromCharCode(block[3])}${String.fromCharCode(block[4])}${String.fromCharCode(block[5])}`
             + `${String(week).padStart(2, '0')}${String(year).padStart(2, '0')}${String(sequence).padStart(4, '0')}`,
     };
+}
+
+/**
+ * Canonical on-device layout: model class/number, variant, revision, CM,
+ * week, year, sequence, little-endian product ID.
+ * @param {string} serial
+ * @param {number} product_id
+ */
+function encode_block_3(serial, product_id) {
+    if (!/^[A-Z][0-9]{3}[A-Z]{3}[0-9]{8}$/.test(serial)) {
+        throw new Error(`Invalid serial layout: ${serial}`);
+    }
+    if (!Number.isInteger(product_id) || product_id < 1 || product_id > 0xffffffff) {
+        throw new Error('Product ID must be an unsigned 32-bit integer greater than zero');
+    }
+    const model_number = Number(serial.slice(1, 4));
+    const sequence = Number(serial.slice(11, 15));
+    const week = Number(serial.slice(7, 9));
+    const year = Number(serial.slice(9, 11));
+    const bytes = new Array(BLOCK_3_LENGTH).fill(0);
+    bytes[0] = serial.charCodeAt(0);
+    bytes[1] = model_number >>> 8;
+    bytes[2] = model_number & 0xff;
+    bytes[3] = serial.charCodeAt(4);
+    bytes[4] = serial.charCodeAt(5);
+    bytes[5] = serial.charCodeAt(6);
+    bytes[6] = week;
+    bytes[7] = year;
+    bytes[8] = sequence >>> 8;
+    bytes[9] = sequence & 0xff;
+    bytes[10] = product_id & 0xff;
+    bytes[11] = (product_id >>> 8) & 0xff;
+    bytes[12] = (product_id >>> 16) & 0xff;
+    bytes[13] = (product_id >>> 24) & 0xff;
+    return bytes;
+}
+
+/**
+ * @param {string} port
+ * @param {string} serial
+ * @param {number} product_id
+ * @param {{
+ *   command?: Tool_Command | null,
+ *   run?: (command: string, args: string[], cwd?: string) => Promise<Command_Result>,
+ * }} [options]
+ */
+async function write_barb_otp(port, serial, product_id, options = {}) {
+    const tool = options.command === undefined ? resolve_espefuse() : options.command;
+    if (!tool) {
+        throw new Error('espefuse is not available for BARB OTP writing');
+    }
+    const run = options.run ?? execute;
+    const temp_directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rs1-barb-otp-'));
+    const data_path = path.join(temp_directory, 'block3.bin');
+    fs.writeFileSync(data_path, Buffer.from(encode_block_3(serial, product_id)), { mode: 0o600 });
+    try {
+        const result = await run(tool.command, [
+            ...tool.prefix_args,
+            '--chip',
+            'esp32',
+            '--port',
+            port,
+            '--do-not-confirm',
+            'burn_block_data',
+            '--offset',
+            '0',
+            'BLOCK3',
+            data_path,
+        ], tool.cwd);
+        return {
+            serial,
+            product_id,
+            output: `${result.stdout}${result.stderr}`,
+        };
+    } catch (error) {
+        /** @type {any} */
+        const failure = error;
+        const detail = String(failure.stderr ?? failure.stdout ?? failure.message ?? '').trim();
+        throw new Error(`BARB OTP write failed: ${detail.split('\n').slice(-6).join(' ')}`, { cause: error });
+    } finally {
+        fs.rmSync(temp_directory, { recursive: true, force: true });
+    }
 }
 
 /**
@@ -342,6 +425,7 @@ async function read_barb_otp(port, options = {}) {
 module.exports = {
     coerce_bytes,
     decode_block_3,
+    encode_block_3,
     executable_exists,
     find_repository_venv_tool,
     find_block_3,
@@ -350,4 +434,5 @@ module.exports = {
     parse_block_3_text,
     read_barb_otp,
     resolve_espefuse,
+    write_barb_otp,
 };

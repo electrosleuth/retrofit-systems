@@ -7,9 +7,9 @@ const { inspect_firmware_package } = require('../firmware-package');
 
 const DEFAULT_STEPS = {
     write_barb_otp: true,
-    program_barb: true,
-    program_ric: true,
-    execute_tests: true,
+    program_barb: false,
+    program_ric: false,
+    execute_tests: false,
 };
 
 class Preparation_Service {
@@ -38,8 +38,11 @@ class Preparation_Service {
         if (serial && duplicate) {
             field_errors.sequence = 'Serial number is already finalized';
         }
-        const missing_programming = this._steps.write_barb_otp || this._steps.program_barb
-            || this._steps.program_ric || this._steps.execute_tests;
+        const has_only_otp = this._steps.write_barb_otp
+            && !this._steps.program_barb
+            && !this._steps.program_ric
+            && !this._steps.execute_tests;
+        const identity_ready = Boolean(serial && !duplicate);
         return {
             products: PRODUCTS,
             selected_product: this._product,
@@ -48,12 +51,17 @@ class Preparation_Service {
             field_errors,
             firmware_package: structuredClone(this._package),
             steps: { ...this._steps },
-            ready: Boolean(serial && this._package?.valid && !duplicate),
+            ready: Boolean(identity_ready && this._package?.valid),
+            otp_ready: Boolean(identity_ready && has_only_otp),
             database_path: this._database.database_path(),
-            execution_available: false,
-            execution_message: missing_programming
-                ? 'Execution is intentionally disabled until the programming pipeline is implemented.'
-                : 'Select at least one programming step before execution can be enabled.',
+            execution_available: Boolean(identity_ready && has_only_otp),
+            execution_message: !identity_ready
+                ? 'Enter a valid, unallocated BARB serial identity.'
+                : !this._steps.write_barb_otp
+                    ? 'Enable “Write BARB OTP” to continue.'
+                    : !has_only_otp
+                        ? 'Firmware programming and tests are not implemented yet. Disable those operations.'
+                        : 'Ready to permanently write BARB BLOCK3 OTP.',
         };
     }
 
@@ -83,6 +91,28 @@ class Preparation_Service {
     /** @param {Partial<import('../../shared/types').Preparation_Steps>} steps */
     update_steps(steps) {
         this._steps = { ...this._steps, ...steps };
+        return this.snapshot();
+    }
+
+    otp_write_plan() {
+        const state = this.snapshot();
+        if (!state.otp_ready || !state.serial_preview) {
+            throw new Error(state.execution_message);
+        }
+        return {
+            serial: state.serial_preview,
+            product_id: state.selected_product.product_id,
+            fields: structuredClone(state.serial_fields),
+        };
+    }
+
+    /** @param {ReturnType<Preparation_Service['otp_write_plan']>} plan */
+    complete_otp_write(plan) {
+        this._database.record_otp_write({
+            ...plan,
+            firmware_release: 'OTP_ONLY',
+        });
+        this._serial = this._database.serial_defaults(this._product);
         return this.snapshot();
     }
 }

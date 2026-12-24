@@ -7,10 +7,11 @@ const { dialog, ipcMain } = require('electron');
  *   is_trusted_url: (url: string) => boolean,
  *   hardware: import('./services/hardware-service').Hardware_Service,
  *   preparation: import('./services/preparation-service').Preparation_Service,
+ *   finalization: import('./services/finalization-service').Finalization_Service,
  *   get_window: () => Electron.BrowserWindow | null,
  * }} deps
  */
-function register_ipc_handlers({ is_trusted_url, hardware, preparation, get_window }) {
+function register_ipc_handlers({ is_trusted_url, hardware, preparation, finalization, get_window }) {
     /**
      * @param {string} channel
      * @param {(...args: any[]) => any} handler
@@ -63,6 +64,28 @@ function register_ipc_handlers({ is_trusted_url, hardware, preparation, get_wind
             throw new Error('Invalid programming steps');
         }
         return preparation.update_steps(steps);
+    });
+    handle('finalization:write-barb-otp', async () => {
+        const plan = finalization.create_otp_write_plan();
+        const options = {
+            type: /** @type {const} */ ('warning'),
+            title: 'Permanently write BARB OTP',
+            message: `Write ${plan.serial} with product ID ${plan.product_id}?`,
+            detail: `This permanently burns BARB BLOCK3 through ${plan.port}. `
+                + 'The values can only change from 0 bits to 1 bits and cannot be erased. '
+                + 'Verify the serial carefully before continuing.',
+            buttons: ['Cancel', 'Write BARB OTP'],
+            defaultId: 0,
+            cancelId: 0,
+            noLink: true,
+        };
+        const window = get_window();
+        const result = window
+            ? await dialog.showMessageBox(window, options)
+            : await dialog.showMessageBox(options);
+        return result.response === 1
+            ? finalization.execute_otp_write(plan)
+            : null;
     });
 }
 
