@@ -87,6 +87,16 @@ The physical read was validated with the attached programmers and an RS-1 DUT.
 
 No RIC/BARB firmware programming, serial monitor, or self-test action is enabled in this milestone.
 
+### Milestone 4: BARB firmware programming
+
+* [x] Resolve and package standalone `esptool` alongside `espefuse`
+* [x] Enable BARB programming independently or after OTP writing
+* [x] Use current ESP-IDF offsets from `flasher_args.json`
+* [x] Stream command output into a BARB programming console
+* [x] Require a valid package and successful OTP read preflight
+* [x] Keep RIC programming and tests disabled
+* [ ] Physical validation of BARB programming on a DUT
+
 The local database is intentionally single-workstation for now. Product definitions and serial formatting are independent of the storage implementation, so a future shared database can be introduced without changing the OTP or release-package workflow.
 
 ## Open Questions / Need Help

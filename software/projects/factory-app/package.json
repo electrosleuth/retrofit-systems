@@ -13,7 +13,7 @@
     "dist": "npm run build && npm run tools:bundle && electron-builder",
     "tools:install": "python -m pip install -r tools/requirements.txt",
     "tools:install-build": "python -m pip install -r tools/requirements-build.txt",
-    "tools:bundle": "python -m PyInstaller --clean --noconfirm --onefile --collect-data espefuse --name espefuse --distpath tools/dist tools/espefuse_entry.py"
+    "tools:bundle": "python -m PyInstaller --clean --noconfirm --onefile --collect-data espefuse --name espefuse --distpath tools/dist tools/espefuse_entry.py && python -m PyInstaller --clean --noconfirm --onefile --name esptool --distpath tools/dist tools/esptool_entry.py"
   },
   "author": "Jay Coggin",
   "license": "ISC",

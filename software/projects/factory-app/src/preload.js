@@ -16,5 +16,7 @@ contextBridge.exposeInMainWorld('factory', {
     choose_firmware_package: () => ipcRenderer.invoke('preparation:choose-package'),
     update_steps: steps => ipcRenderer.invoke('preparation:update-steps', steps),
     write_barb_otp: () => ipcRenderer.invoke('finalization:write-barb-otp'),
+    start_finalization: () => ipcRenderer.invoke('finalization:start'),
+    on_finalization_output: callback => subscribe('finalization:output', callback),
     on_state_changed: callback => subscribe('hardware:state-changed', callback),
 });

@@ -97,6 +97,7 @@ export interface Preparation_State {
     steps: Preparation_Steps;
     ready: boolean;
     otp_ready: boolean;
+    barb_ready: boolean;
     database_path: string;
     execution_available: boolean;
     execution_message: string;
@@ -107,6 +108,8 @@ export interface Otp_Write_Result {
     product_id: number;
     verified: boolean;
     warning: string | null;
+    wrote_otp: boolean;
+    programmed_barb: boolean;
     preparation: Preparation_State;
 }
 
@@ -120,5 +123,7 @@ export interface Factory_Bridge {
     choose_firmware_package(): Promise<Preparation_State | null>;
     update_steps(steps: Partial<Preparation_Steps>): Promise<Preparation_State>;
     write_barb_otp(): Promise<Otp_Write_Result | null>;
+    start_finalization(): Promise<Otp_Write_Result | null>;
+    on_finalization_output(callback: (chunk: string) => void): () => void;
     on_state_changed(callback: (state: Factory_State) => void): () => void;
 }

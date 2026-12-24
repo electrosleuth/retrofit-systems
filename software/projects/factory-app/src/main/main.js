@@ -83,6 +83,7 @@ if (!app.requestSingleInstanceLock()) {
         factory_database = new Factory_Database(path.join(app.getPath('userData'), 'factory.sqlite'));
         const preparation = new Preparation_Service(factory_database);
         const finalization = new Finalization_Service({ hardware, preparation });
+        finalization.on('output', chunk => send_to_window('finalization:output', chunk));
         register_ipc_handlers({ is_trusted_url, hardware, preparation, finalization, get_window });
         hardware.start();
         create_window();

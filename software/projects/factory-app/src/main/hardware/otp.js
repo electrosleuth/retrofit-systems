@@ -4,6 +4,11 @@ const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const {
+    executable_exists,
+    find_repository_venv_tool,
+    resolve_tool,
+} = require('./tool-resolver');
 
 const BLOCK_3_LENGTH = 32;
 
@@ -12,105 +17,15 @@ const BLOCK_3_LENGTH = 32;
  * @typedef {{ code: number, stdout: string, stderr: string }} Command_Result
  */
 
-/** @param {string} command */
-function executable_exists(command) {
-    if (command.includes(path.sep)) {
-        try {
-            fs.accessSync(command, fs.constants.X_OK);
-            return true;
-        } catch {
-            return false;
-        }
-    }
-
-    const extensions = process.platform === 'win32'
-        ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';')
-        : [''];
-    for (const directory of (process.env.PATH ?? '').split(path.delimiter)) {
-        for (const extension of extensions) {
-            try {
-                fs.accessSync(path.join(directory, `${command}${extension}`), fs.constants.X_OK);
-                return true;
-            } catch {
-                // Continue searching.
-            }
-        }
-    }
-    return false;
-}
-
-/**
- * @param {string} start
- * @returns {string | null}
- */
-function find_repository_venv_tool(start) {
-    const names = process.platform === 'win32'
-        ? [['.venv', 'Scripts', 'espefuse.exe'], ['.venv', 'Scripts', 'espefuse.py']]
-        : [['.venv', 'bin', 'espefuse'], ['.venv', 'bin', 'espefuse.py']];
-    let directory = path.resolve(start);
-    while (true) {
-        for (const parts of names) {
-            const candidate = path.join(directory, ...parts);
-            if (executable_exists(candidate)) {
-                return candidate;
-            }
-        }
-        const parent = path.dirname(directory);
-        if (parent === directory) {
-            return null;
-        }
-        directory = parent;
-    }
-}
-
 /**
  * @returns {Tool_Command | null}
  */
 function resolve_espefuse() {
-    const configured_path = process.env.RS_ESPEFUSE_PATH;
-    if (configured_path) {
-        if (!fs.existsSync(configured_path)) {
-            throw new Error(`RS_ESPEFUSE_PATH does not exist: ${configured_path}`);
-        }
-        return path.extname(configured_path).toLowerCase() === '.py'
-            ? {
-                command: process.env.RS_PYTHON_PATH || (process.platform === 'win32' ? 'python.exe' : 'python3'),
-                prefix_args: [configured_path],
-                cwd: path.dirname(configured_path),
-            }
-            : { command: configured_path, prefix_args: [] };
-    }
-
-    const executable_name = process.platform === 'win32' ? 'espefuse.exe' : 'espefuse';
-    const resources_path = /** @type {NodeJS.Process & { resourcesPath?: string }} */ (process).resourcesPath;
-    if (resources_path) {
-        const bundled = path.join(resources_path, 'tools', executable_name);
-        if (executable_exists(bundled)) {
-            return { command: bundled, prefix_args: [] };
-        }
-    }
-
-    for (const command of ['espefuse.py', 'espefuse']) {
-        if (executable_exists(command)) {
-            return { command, prefix_args: [] };
-        }
-    }
-
-    const idf_environment = process.env.IDF_PYTHON_ENV_PATH;
-    if (idf_environment) {
-        const candidate = process.platform === 'win32'
-            ? path.join(idf_environment, 'Scripts', 'espefuse.exe')
-            : path.join(idf_environment, 'bin', 'espefuse');
-        if (executable_exists(candidate)) {
-            return { command: candidate, prefix_args: [] };
-        }
-    }
-
-    const repository_tool = find_repository_venv_tool(__dirname);
-    if (repository_tool) {
-        return { command: repository_tool, prefix_args: [] };
-    }
-    return null;
+    return resolve_tool({
+        tool: 'espefuse',
+        environment_variable: 'RS_ESPEFUSE_PATH',
+        start: __dirname,
+    });
 }
 
 /**

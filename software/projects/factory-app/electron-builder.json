@@ -17,7 +17,9 @@
       "to": "tools",
       "filter": [
         "espefuse",
-        "espefuse.exe"
+        "espefuse.exe",
+        "esptool",
+        "esptool.exe"
       ]
     }
   ],

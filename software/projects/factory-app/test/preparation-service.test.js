@@ -19,7 +19,7 @@ test('starts with the forward-looking RS-1 B001 product identity', () => {
     assert.equal(state.selected_product.product_id, 10);
     assert.equal(state.selected_product.model, 'B001');
     assert.equal(state.serial_preview, `B001ZFJ${state.serial_fields.week}${state.serial_fields.year}0001`);
-    assert.equal(state.ready, false);
+    assert.equal(state.ready, true);
     assert.equal(state.otp_ready, true);
     db.close();
 });

@@ -38,11 +38,11 @@ class Preparation_Service {
         if (serial && duplicate) {
             field_errors.sequence = 'Serial number is already finalized';
         }
-        const has_only_otp = this._steps.write_barb_otp
-            && !this._steps.program_barb
-            && !this._steps.program_ric
-            && !this._steps.execute_tests;
+        const unsupported_steps = this._steps.program_ric || this._steps.execute_tests;
         const identity_ready = Boolean(serial && !duplicate);
+        const otp_ready = Boolean(identity_ready && this._steps.write_barb_otp);
+        const barb_ready = Boolean(this._steps.program_barb && this._package?.valid);
+        const operation_ready = Boolean(otp_ready || barb_ready);
         return {
             products: PRODUCTS,
             selected_product: this._product,
@@ -51,17 +51,24 @@ class Preparation_Service {
             field_errors,
             firmware_package: structuredClone(this._package),
             steps: { ...this._steps },
-            ready: Boolean(identity_ready && this._package?.valid),
-            otp_ready: Boolean(identity_ready && has_only_otp),
+            ready: Boolean(operation_ready && !unsupported_steps),
+            otp_ready,
+            barb_ready,
             database_path: this._database.database_path(),
-            execution_available: Boolean(identity_ready && has_only_otp),
-            execution_message: !identity_ready
-                ? 'Enter a valid, unallocated BARB serial identity.'
-                : !this._steps.write_barb_otp
-                    ? 'Enable “Write BARB OTP” to continue.'
-                    : !has_only_otp
-                        ? 'Firmware programming and tests are not implemented yet. Disable those operations.'
-                        : 'Ready to permanently write BARB BLOCK3 OTP.',
+            execution_available: Boolean(operation_ready && !unsupported_steps),
+            execution_message: unsupported_steps
+                ? 'RIC programming and tests are not implemented yet. Disable those operations.'
+                : this._steps.write_barb_otp && !identity_ready
+                    ? 'Enter a valid, unallocated BARB serial identity.'
+                    : this._steps.program_barb && !this._package?.valid
+                        ? 'Select a valid RS-1 firmware package for BARB programming.'
+                        : operation_ready
+                            ? this._steps.write_barb_otp && this._steps.program_barb
+                                ? 'Ready to write BARB OTP and program BARB firmware.'
+                                : this._steps.write_barb_otp
+                                    ? 'Ready to permanently write BARB BLOCK3 OTP.'
+                                    : 'Ready to program BARB firmware.'
+                            : 'Enable BARB OTP writing or BARB programming.',
         };
     }
 
@@ -106,11 +113,29 @@ class Preparation_Service {
         };
     }
 
+    finalization_plan() {
+        const state = this.snapshot();
+        if (!state.execution_available) {
+            throw new Error(state.execution_message);
+        }
+        return {
+            serial: state.serial_preview,
+            product_id: state.selected_product.product_id,
+            fields: structuredClone(state.serial_fields),
+            write_otp: state.steps.write_barb_otp,
+            program_barb: state.steps.program_barb,
+            barb_assets: state.steps.program_barb
+                ? structuredClone(state.firmware_package?.barb ?? null)
+                : null,
+            firmware_release: state.firmware_package?.name ?? 'OTP_ONLY',
+        };
+    }
+
     /** @param {ReturnType<Preparation_Service['otp_write_plan']>} plan */
     complete_otp_write(plan) {
         this._database.record_otp_write({
             ...plan,
-            firmware_release: 'OTP_ONLY',
+            firmware_release: plan.firmware_release ?? 'OTP_ONLY',
         });
         this._serial = this._database.serial_defaults(this._product);
         return this.snapshot();

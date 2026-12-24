@@ -65,16 +65,21 @@ function register_ipc_handlers({ is_trusted_url, hardware, preparation, finaliza
         }
         return preparation.update_steps(steps);
     });
-    handle('finalization:write-barb-otp', async () => {
-        const plan = finalization.create_otp_write_plan();
+    async function confirm_and_execute(plan) {
+        const operations = [
+            plan.write_otp ? `write BARB OTP ${plan.serial} (product ID ${plan.product_id})` : null,
+            plan.program_barb ? `program BARB from ${plan.firmware_release}` : null,
+        ].filter(Boolean);
         const options = {
             type: /** @type {const} */ ('warning'),
-            title: 'Permanently write BARB OTP',
-            message: `Write ${plan.serial} with product ID ${plan.product_id}?`,
-            detail: `This permanently burns BARB BLOCK3 through ${plan.port}. `
-                + 'The values can only change from 0 bits to 1 bits and cannot be erased. '
-                + 'Verify the serial carefully before continuing.',
-            buttons: ['Cancel', 'Write BARB OTP'],
+            title: plan.write_otp ? 'Finalize BARB' : 'Program BARB',
+            message: `Proceed through ${plan.port}?`,
+            detail: `${operations.join('\n')}.\n\n`
+                + (plan.write_otp
+                    ? 'OTP writes permanently burn BLOCK3; values cannot be erased. Verify the serial carefully.\n\n'
+                    : '')
+                + 'BARB firmware programming overwrites the selected flash images.',
+            buttons: ['Cancel', 'Proceed'],
             defaultId: 0,
             cancelId: 0,
             noLink: true,
@@ -84,8 +89,15 @@ function register_ipc_handlers({ is_trusted_url, hardware, preparation, finaliza
             ? await dialog.showMessageBox(window, options)
             : await dialog.showMessageBox(options);
         return result.response === 1
-            ? finalization.execute_otp_write(plan)
+            ? finalization.execute(plan)
             : null;
+    }
+
+    handle('finalization:write-barb-otp', () => {
+        return confirm_and_execute(finalization.create_otp_write_plan());
+    });
+    handle('finalization:start', () => {
+        return confirm_and_execute(finalization.create_plan());
     });
 }
 

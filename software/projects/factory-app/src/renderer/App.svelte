@@ -7,6 +7,7 @@
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
     import Usb from '@lucide/svelte/icons/usb';
+    import { tick } from 'svelte';
     import type {
         Factory_State,
         Preparation_State,
@@ -21,8 +22,38 @@
     let preparation = $state<Preparation_State | null>(null);
     let action_error = $state<string | null>(null);
     let refreshing = $state(false);
-    let otp_writing = $state(false);
+    let finalizing = $state(false);
     let otp_write_result = $state<Otp_Write_Result | null>(null);
+    let finalization_output = $state('');
+    let console_element = $state<HTMLPreElement | null>(null);
+    let follow_output = $state(true);
+    factory.on_finalization_output(chunk => {
+        finalization_output += chunk;
+    });
+
+    $effect(() => {
+        if (finalization_output && follow_output) {
+            void scroll_console_to_end();
+        }
+    });
+
+    async function scroll_console_to_end() {
+        await tick();
+        console_element?.scrollTo({ top: console_element.scrollHeight });
+    }
+
+    function update_console_follow() {
+        if (!console_element) return;
+        const distance_from_bottom = console_element.scrollHeight
+            - console_element.scrollTop
+            - console_element.clientHeight;
+        follow_output = distance_from_bottom < 24;
+    }
+
+    function resume_following_output() {
+        follow_output = true;
+        void scroll_console_to_end();
+    }
 
     factory.on_state_changed(next => {
         app_state = next;
@@ -43,7 +74,14 @@
     ));
     const setup_ready = $derived(Boolean(
         app_state?.programmers.barb.connection === 'resolved'
-        && app_state?.barb_otp.state === 'virgin'
+        && (
+            app_state?.barb_otp.state === 'virgin'
+            || app_state?.barb_otp.state === 'ready'
+        )
+        && (
+            !preparation?.steps.write_barb_otp
+            || app_state?.barb_otp.state === 'virgin'
+        )
         && preparation?.execution_available
         && !otp_conflicts,
     ));
@@ -117,13 +155,15 @@
         }
     }
 
-    async function write_barb_otp() {
-        if (!setup_ready || otp_writing) return;
-        otp_writing = true;
+    async function start_finalization() {
+        if (!setup_ready || finalizing) return;
+        finalizing = true;
         action_error = null;
         otp_write_result = null;
+        finalization_output = '';
+        follow_output = true;
         try {
-            const result = await factory.write_barb_otp();
+            const result = await factory.start_finalization();
             if (result) {
                 otp_write_result = result;
                 preparation = result.preparation;
@@ -131,7 +171,7 @@
         } catch (error) {
             action_error = error_message(error);
         } finally {
-            otp_writing = false;
+            finalizing = false;
         }
     }
 
@@ -191,8 +231,12 @@
             <div class={otp_write_result.verified ? 'success-banner' : 'warning-banner'} role="status">
                 {#if otp_write_result.verified}
                     <Check size={16} />
-                    Wrote and verified BARB OTP: {otp_write_result.serial} / product ID {otp_write_result.product_id}.
-                    Power-cycle the DUT and reload the OTP values for the final physical check.
+                    {#if otp_write_result.wrote_otp}
+                        Wrote and verified BARB OTP: {otp_write_result.serial} / product ID {otp_write_result.product_id}.
+                    {/if}
+                    {#if otp_write_result.programmed_barb}
+                        BARB firmware programming completed.
+                    {/if}
                 {:else}
                     <TriangleAlert size={16} />
                     OTP write command succeeded, but verification needs attention: {otp_write_result.warning}
@@ -349,7 +393,7 @@
                         <div class="steps">
                             <span class="label">Operations to include</span>
                             <label><input type="checkbox" checked={preparation.steps.write_barb_otp} onchange={event => update_step('write_barb_otp', event.currentTarget.checked)} /><span><b>Write BARB OTP</b><small>Burn the prepared product ID and serial</small></span></label>
-                            <label><input type="checkbox" disabled checked={preparation.steps.program_barb} /><span><b>Program BARB</b><small>Not implemented in this milestone</small></span></label>
+                            <label><input type="checkbox" checked={preparation.steps.program_barb} onchange={event => update_step('program_barb', event.currentTarget.checked)} /><span><b>Program BARB</b><small>Flash bootloader, partitions, OTA data, and app</small></span></label>
                             <label><input type="checkbox" disabled checked={preparation.steps.program_ric} /><span><b>Program RIC</b><small>Not implemented in this milestone</small></span></label>
                             <label><input type="checkbox" disabled checked={preparation.steps.execute_tests} /><span><b>Execute tests</b><small>Not implemented in this milestone</small></span></label>
                         </div>
@@ -362,11 +406,11 @@
 
                 <div class="launch-row">
                     <div>
-                        <strong>{setup_ready ? 'BARB is virgin and the identity is ready to burn.' : 'Connect a virgin BARB and complete a valid, unallocated identity.'}</strong>
+                        <strong>{setup_ready ? 'Selected BARB operations are ready to run.' : 'Complete the required BARB operation preconditions.'}</strong>
                         <small>{preparation.execution_message}</small>
                     </div>
-                    <button class="btn primary launch" disabled={!setup_ready || otp_writing} title={preparation.execution_message} onclick={write_barb_otp}>
-                        <Play size={15} />{otp_writing ? 'Writing BARB OTP…' : 'Write BARB OTP'}
+                    <button class="btn primary launch" disabled={!setup_ready || finalizing} title={preparation.execution_message} onclick={start_finalization}>
+                        <Play size={15} />{finalizing ? 'Running…' : 'Start selected operations'}
                     </button>
                 </div>
                 <div class="database-note">
@@ -375,6 +419,22 @@
                     <span>Defaults and finalized-unit history stay outside the repository.</span>
                 </div>
             {/if}
+        </section>
+
+        <section class="panel output-panel">
+            <div class="section-heading">
+                <div>
+                    <div class="label">BARB programming output</div>
+                    <h2>Command console</h2>
+                </div>
+                <div class="console-status">
+                    {#if !follow_output}
+                        <button class="follow-button" onclick={resume_following_output}>Follow latest output</button>
+                    {/if}
+                    {#if finalizing}<span class="running-label"><span class="led online"></span>Running</span>{/if}
+                </div>
+            </div>
+            <pre bind:this={console_element} onscroll={update_console_follow}>{finalization_output || 'BARB programming output will appear here.'}</pre>
         </section>
     </main>
 </div>
@@ -561,6 +621,39 @@
     .database-note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin-top: 15px; color: var(--text-muted); font-size: 11px; }
     .database-note code { overflow-wrap: anywhere; }
     .database-note > span:last-child { grid-column: 1 / -1; }
+    .output-panel { margin-top: 16px; padding: 20px; }
+    .output-panel pre {
+        min-height: 150px;
+        max-height: 320px;
+        margin: 16px 0 0;
+        padding: 14px;
+        overflow: auto;
+        border: 1px solid var(--glass-edge);
+        border-radius: var(--radius-sm);
+        background: #030606;
+        color: #9cd9b5;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.45;
+        white-space: pre-wrap;
+        user-select: text;
+    }
+    .running-label { display: flex; align-items: center; gap: 8px; color: var(--ok); font-family: var(--font-label); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+    .console-status { display: flex; align-items: center; gap: 12px; }
+    .follow-button {
+        padding: 4px 9px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--surface-raised);
+        color: var(--text-secondary);
+        font-family: var(--font-label);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        cursor: pointer;
+    }
+    .follow-button:hover { color: var(--text); border-color: var(--accent); }
 
     .led {
         display: inline-block;

@@ -78,6 +78,54 @@ test('rejects execution if firmware or tests were selected', () => {
     });
     preparation.update_steps({ program_barb: true });
     const finalization = new Finalization_Service({ hardware, preparation, write_otp: async () => {} });
-    assert.throws(() => finalization.create_otp_write_plan(), /not implemented/);
+    assert.throws(() => finalization.create_otp_write_plan(), /only operation/);
+    database.close();
+});
+
+test('programs BARB without rewriting an existing OTP identity', async () => {
+    const { database, preparation, hardware } = fixtures({
+        state: 'ready',
+        product_id: 10,
+        serial: 'B001ZFJ01260007',
+        error: null,
+    });
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rs1-package-'));
+    for (const [directory, files] of Object.entries({
+        ric: ['ric_fw_combined_v1.0.0.elf', 'ric_fw_app_only_v1.0.0.bin'],
+        barb: [
+            'barb_fw_app_v1.0.0.bin',
+            'barb_fw_bootloader_v1.0.0.bin',
+            'barb_fw_partition_table_v1.0.0.bin',
+            'barb_fw_ota_data_v1.0.0.bin',
+        ],
+    })) {
+        fs.mkdirSync(path.join(root, directory), { recursive: true });
+        for (const file of files) fs.writeFileSync(path.join(root, directory, file), '');
+    }
+    preparation.select_package(root);
+    preparation.update_steps({ write_barb_otp: false, program_barb: true });
+    let flashed = false;
+    let output = '';
+    const finalization = new Finalization_Service({
+        hardware,
+        preparation,
+        write_otp: async () => assert.fail('OTP should not be rewritten'),
+        flash_barb: async (port, selected_assets, options) => {
+            assert.equal(port, '/dev/ttyUSB2');
+            assert.ok(selected_assets.app);
+            options.on_output('flash progress\n');
+            flashed = true;
+        },
+    });
+    finalization.on('output', chunk => {
+        output += chunk;
+    });
+
+    const result = await finalization.execute(finalization.create_plan());
+    assert.equal(flashed, true);
+    assert.equal(result.wrote_otp, false);
+    assert.equal(result.programmed_barb, true);
+    assert.match(output, /Programming BARB/);
+    assert.match(output, /flash progress/);
     database.close();
 });

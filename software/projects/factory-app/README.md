@@ -19,16 +19,17 @@ The app automatically recognizes:
 - Pico Debug Probe for RIC: USB `2e8a:000c`
 - ESP-PROG for BARB: USB `0403:6010`
 
-BARB OTP reads use the pinned `esptool` dependency in `tools/requirements.txt`. The app discovers
-`espefuse` from an active ESP-IDF environment, `PATH`, or the repository `.venv`. You can override
-it with `RS_ESPEFUSE_PATH`; Python script overrides can additionally use `RS_PYTHON_PATH`.
+BARB OTP reads and firmware programming use the pinned `esptool` dependency in
+`tools/requirements.txt`. The app discovers `espefuse` and `esptool` from an active ESP-IDF
+environment, `PATH`, or the repository `.venv`. Override them with `RS_ESPEFUSE_PATH` and
+`RS_ESPTOOL_PATH`; Python script overrides can additionally use `RS_PYTHON_PATH`.
 
 `npm run tools:install` expects an active isolated Python environment. It does not install anything
 globally.
 
 ## Packaging
 
-Production packages do not require Python or an ESP-IDF checkout. Build the standalone helper and
+Production packages do not require Python or an ESP-IDF checkout. Build the standalone helpers and
 Electron distribution with:
 
 ```bash
@@ -37,12 +38,12 @@ npm run tools:install-build
 npm run dist
 ```
 
-`npm run dist` rebuilds the bundled `espefuse` helper before packaging, so it fails if the helper
-cannot be created rather than silently producing an incomplete installer.
+`npm run dist` rebuilds the bundled `espefuse` and `esptool` helpers before packaging, so it fails if
+either helper cannot be created rather than silently producing an incomplete installer.
 
 PyInstaller and serial-native binaries must be built on their target OS. Release CI should therefore
 run this sequence separately on Linux, macOS, and Windows. `electron-builder` copies the generated
-helper from `tools/dist/` into the app's resources, and the runtime prefers that bundled executable.
+helpers from `tools/dist/` into the app's resources, and the runtime prefers those bundled executables.
 
 ## Finalization Data
 
@@ -75,12 +76,25 @@ npm run build
 ```
 
 The current milestone stops after programmer detection, BARB OTP inspection, serial preparation,
-firmware-package validation, and BARB OTP writing. OTP writing is available only when the app has
-successfully read an all-zero BLOCK3, the prepared serial is valid and unallocated, and all other
-operations are disabled. Electron displays a separate irreversible-operation confirmation containing
-the exact serial, product ID, and serial port before invoking `espefuse`.
+firmware-package validation, BARB OTP writing, and BARB firmware programming. OTP and BARB programming
+can be selected independently or run sequentially. RIC programming and DUT tests remain disabled.
+Electron displays a separate operation confirmation containing the selected actions and serial port.
 
 After a successful burn command, the app records the allocated identity in SQLite, increments the
 product sequence, and immediately reads BLOCK3 back for verification. Power-cycle the DUT and reload
-OTP in the app as the final physical confirmation. Firmware programming and DUT tests remain
-disabled.
+OTP in the app as the final physical confirmation.
+
+BARB programming streams `esptool` output into the command console and flashes the package at the
+generated ESP-IDF offsets:
+
+- Bootloader: `0x1000`
+- Partition table: `0xb000`
+- OTA data: `0xc000`
+- Application: `0xe0000`
+
+Flash size is detected by `esptool`, matching the release package's generated
+`flash_project_args`, rather than being hard-coded. The programming baud matches ESP-IDF's default
+of 460800.
+
+Programming is limited to five minutes and reports the captured command failure if `esptool` exits
+unsuccessfully.
